@@ -149,6 +149,8 @@
   const liveryFieldWrap = document.getElementById('liveryFieldWrap');
   const spLivery = document.getElementById('spLivery');
   const btnLineupCmd = document.querySelector('.cmd-btn[data-cmd="LINEUP"]');
+  const btnFastTaxiCmd = document.querySelector('.cmd-btn[data-cmd="FASTTAXI"]');
+  const taxiSplitBox = document.getElementById('taxiSplit');
   const btnPushbackCmd = document.querySelector('.cmd-btn[data-cmd="PUSHBACK"]');
   const heliControlsBox = document.getElementById('heliControlsBox');
   const lblHeliAltMeters = document.getElementById('lblHeliAltMeters');
@@ -1043,21 +1045,41 @@
 
     // Update One-Click LINE UP button state dynamically
     if (btnLineupCmd) {
-      const depRwy = ac.departureRunway || '03R';
+      const depRwy = ac.lineupRunway || ac.departureRunway || '03R';
       const canUseLineup = !isVeh && !ac.crashed && ac.z <= 2.5;
       btnLineupCmd.disabled = !canUseLineup;
       btnLineupCmd.classList.toggle('lineup-ready', canUseLineup && !!ac.lineupReady && !ac.linedUpRunway);
       btnLineupCmd.classList.toggle('lined-up', canUseLineup && !!ac.linedUpRunway);
+      const luRev = canUseLineup && !!ac.lineupReverse;
+      let luText;
       if (ac.linedUpRunway) {
-        btnLineupCmd.textContent = `✓ ${ac.linedUpRunway} HİZALI`;
+        luText = `✓ ${ac.linedUpRunway} HİZALI`;
         btnLineupCmd.title = `${ac.linedUpRunway} pistinde kalkışa hazır! FLY butonuna basarak kalkış verebilirsiniz.`;
       } else if (canUseLineup && ac.lineupReady) {
-        btnLineupCmd.textContent = `LINE UP ${depRwy}`;
+        luText = `LINE UP ${depRwy}`;
         btnLineupCmd.title = `Hazır: Tek tıkla ${depRwy} pistine gir ve hizalan!`;
       } else {
-        btnLineupCmd.textContent = `LINE UP (${depRwy})`;
+        luText = `LINE UP (${depRwy})`;
         btnLineupCmd.title = `${depRwy} pist başı bekleme noktasına gelince tek tıkla hizalanır.`;
       }
+      const luKey = (luRev ? 'R|' : 'N|') + luText;
+      if (btnLineupCmd.dataset.luKey !== luKey) {
+        btnLineupCmd.dataset.luKey = luKey;
+        btnLineupCmd.classList.toggle('lineup-reverse', luRev);
+        if (luRev) {
+          btnLineupCmd.innerHTML = '<span class="lu-main"></span><span class="lu-rev">TERS PİST KALKIŞI</span>';
+          btnLineupCmd.querySelector('.lu-main').textContent = luText;
+        } else {
+          btnLineupCmd.textContent = luText;
+        }
+      }
+    }
+
+    // HIZLI TAKSİ yalnızca yerdeki uçaklarda görünür
+    if (btnFastTaxiCmd) {
+      const showFast = !isVeh && !ac.crashed && ac.z <= 2.5;
+      btnFastTaxiCmd.style.display = showFast ? '' : 'none';
+      if (taxiSplitBox) taxiSplitBox.classList.toggle('fast-off', !showFast);
     }
 
     document.querySelectorAll('.strip-cat-btn[data-strip-cat]').forEach((btn) => {
@@ -1215,6 +1237,24 @@
           id: selectedAircraftId,
           command: 'TELEPORT',
           route: draftRoute.slice()
+        });
+        return;
+      }
+
+      if (cmd === 'FASTTAXI') {
+        const fastDest = draftRoute[draftRoute.length - 1];
+        if (!ac || !window.TAXI_ROUTE) return;
+        if (typeof fastDest !== 'string') {
+          showToast('Hızlı taksi için önce haritadan varış noktasına tıklayın!', true);
+          return;
+        }
+        const fr = window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, fastDest);
+        if (fr.error) { showToast(fr.error, true); return; }
+        sendNet({
+          type: 'ASSIGN_COMMAND',
+          id: selectedAircraftId,
+          command: 'TAXI',
+          route: fr.ids.slice()
         });
         return;
       }
@@ -1964,7 +2004,8 @@
     if (wp.type !== 'ground') return false;
     // Havadaki (inişe gelen) uçak seçiliyken yalnızca 21L / 03R pisti üstündeki noktalar görünür
     if (dc.airSel && !isLowerRunwayDot(wp)) return true;
-    if (dc.pattern && isRunwaySurfaceDot(wp)) {
+    // Patern uzaklığında ve daha uzakta: pist üstündeki yeşil noktalar hariç tüm yer noktaları gizli (uçak seçili olsun olmasın)
+    if (dc.pattern) {
       if (!PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
       if (hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id)) return true;
     }
@@ -3587,7 +3628,7 @@
       if ((isHiddenAirDot(wp) || isHiddenGroundDot(wp)) && inDraftIdx < 0) return;
       if (isDotSuppressedByContext(wp, dotCtxNow) && inDraftIdx < 0) return;
       const patternKeepDot = dotCtxNow.pattern && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
-      if (wp.type === 'ground' && camera.scale < 0.055 && !isHovered && inDraftIdx < 0) return;
+      if (wp.type === 'ground' && camera.scale < 0.055 && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
       if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
       if ((wp.category === 'stand' || wp.category === 'pushback') && camera.scale < 0.13 && !isHovered && inDraftIdx < 0) return;
 
@@ -3601,7 +3642,7 @@
         const baseR = isStand
           ? Math.max(2.8, Math.min(4.8, camera.scale * 13))
           : Math.max(2.4, Math.min(4.0, camera.scale * 11));
-        const greenR = 2.5 * Math.max(1.8, Math.min(4.0, camera.scale * 20));
+        const greenR = Math.max(4, Math.min(6, camera.scale * 22)); // yakınlaşınca aşırı büyümesin, uzakta da fark edilsin
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);

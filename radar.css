@@ -1410,3 +1410,26 @@ html.panel-clear .help-panel { backdrop-filter: none; -webkit-backdrop-filter: n
   .command-buttons-row > .cmd-kill { padding: 3px 6px; font-size: 11px; }
   .heli-btn { padding: 3px 4px; font-size: 9px; }
 }
+
+
+/* TAXI kutucuğu ikiye bölündü: sol normal TAXI, sağ HIZLI taksi (hücre boyutu değişmez) */
+.cmd-main-grid .cmd-taxi-split { display: flex; gap: 2px; min-width: 0; }
+.cmd-main-grid .cmd-taxi-split .cmd-btn { flex: 1 1 0; min-width: 0; padding-left: 0; padding-right: 0; }
+.cmd-main-grid .cmd-taxi-split .cmd-taxi { font-size: 8.5px; }
+.cmd-main-grid .cmd-taxi-split .cmd-key { display: none; }
+.cmd-main-grid .cmd-taxi-split .cmd-fasttaxi {
+  background: #ffe600; border-color: #fff59d; color: #1c1500;
+  font-size: 7px; letter-spacing: 0;
+}
+.cmd-main-grid .cmd-taxi-split .cmd-fasttaxi:hover { filter: brightness(1.08); }
+/* Hızlı taksi gizliyken (havadaki uçak / araç) TAXI eskisi gibi tam hücreyi doldurur */
+.cmd-main-grid .cmd-taxi-split.fast-off .cmd-taxi { font-size: 9.5px; }
+.cmd-main-grid .cmd-taxi-split.fast-off .cmd-key { display: block; }
+
+/* Ters pist kalkışı: LINE UP yazısı küçülür, altına sarı uyarı gelir (kutucuk boyutu aynı kalır) */
+.cmd-main-grid .cmd-lineup.lineup-reverse {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding-top: 0; padding-bottom: 0; line-height: 1.05; gap: 1px;
+}
+.cmd-main-grid .cmd-lineup.lineup-reverse .lu-main { font-size: 7.5px; }
+.cmd-main-grid .cmd-lineup.lineup-reverse .lu-rev { font-size: 5.5px; font-weight: 800; color: #ffe600; letter-spacing: 0; }

@@ -227,7 +227,10 @@
           <div class="cmd-main-grid">
             <button type="button" class="cmd-btn cmd-pas" data-cmd="GOAROUND" title="PAS — Pas geç (go-around): inişi iptal et, mevcut yönde tırman" aria-label="Pas geç"><span>P</span><span>A</span><span>S</span></button>
             <button type="button" class="cmd-btn cmd-tag" data-cmd="TOUCHGO" title="TAG — Touch and go: piste teker koy (~3 sn), tekrar kalk ve devam et" aria-label="Touch and go"><span>T</span><span>A</span><span>G</span></button>
-            <button type="button" class="cmd-btn cmd-taxi" data-cmd="TAXI" title="Kısayol: T">TAXI<span class="cmd-key" aria-hidden="true">T</span></button>
+            <div class="cmd-taxi-split" id="taxiSplit">
+              <button type="button" class="cmd-btn cmd-taxi" data-cmd="TAXI" title="Kısayol: T">TAXI<span class="cmd-key" aria-hidden="true">T</span></button>
+              <button type="button" class="cmd-btn cmd-fasttaxi" data-cmd="FASTTAXI" title="HIZLI TAKSİ — önce haritadan varış noktasına tıklayın, sonra buna basın: en kısa yoldan taksi" aria-label="Hızlı taksi">HIZLI</button>
+            </div>
             <button type="button" class="cmd-btn cmd-tp" data-cmd="TELEPORT" title="Kısayol: G — Hedef noktaya ışınla (Bekleme noktalarında piste giriş yönünde)">IŞINLA<span class="cmd-key" aria-hidden="true">G</span></button>
             <button type="button" class="cmd-btn cmd-orbit-r" data-cmd="ORBIT_R" title="Sağa (Saat yönünde) 360° Orbit">↻ SAĞ ORB</button>
             <button type="button" class="cmd-btn cmd-pushback" data-cmd="PUSHBACK" title="Önüne Pushback Tug takarak seçili PB noktalarına gerçekçi geri itme yap">PUSHBACK</button>

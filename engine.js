@@ -1544,7 +1544,7 @@
   // ============================================================================
   // DEPARTURE RUNWAY HOLDING-POINT & ONE-CLICK LINE-UP PLANNER
   // ============================================================================
-  function getLineupPlan(ac) {
+  function getLineupPlanFor(ac, forcedRwyId) {
     if (!ac || isGroundVehicleUnit(ac.unitType)) {
       return { ready: false, reason: 'Yer araçları piste line-up yapamaz.' };
     }
@@ -1555,7 +1555,7 @@
       return { ready: false, reason: 'Havadaki uçak LINE UP yapamaz!' };
     }
 
-    const rwyId = DEPARTURE_RUNWAYS[ac.departureRunway] ? ac.departureRunway : '03R';
+    const rwyId = (forcedRwyId && DEPARTURE_RUNWAYS[forcedRwyId]) ? forcedRwyId : (DEPARTURE_RUNWAYS[ac.departureRunway] ? ac.departureRunway : '03R');
     const rwy = DEPARTURE_RUNWAYS[rwyId];
 
     // Ignore aircraft still deep inside apron parking stands
@@ -1662,6 +1662,19 @@
       entryX: matchedEntryX,
       waypoints
     };
+  }
+
+  // Aktif pist ne olursa olsun: uçak hangi pistin başında/bekleme noktasındaysa o pistte LINE UP yapar
+  // (ters pist kalkışı dahil). Önce uçağın kayıtlı kalkış pisti denenir, olmazsa diğer pistler.
+  function getLineupPlan(ac) {
+    const first = getLineupPlanFor(ac, null);
+    if (first.ready || !first.rwyId) return first;
+    for (const id of Object.keys(DEPARTURE_RUNWAYS)) {
+      if (id === first.rwyId) continue;
+      const alt = getLineupPlanFor(ac, id);
+      if (alt.ready) return alt;
+    }
+    return first;
   }
 
   // ============================================================================
@@ -2909,6 +2922,7 @@
         if (!plan.ready) {
           return { ok: false, error: plan.reason };
         }
+        ac.departureRunway = plan.rwyId;
         if (plan.alreadyAligned) {
           ac.y = plan.rwy.rwyY;
           ac.headingRad = plan.rwy.headingRad;
@@ -5188,6 +5202,12 @@
         departureRunway: ac.departureRunway || '03R',
         linedUpRunway: ac.linedUpRunway || (luPlan.alreadyAligned ? luPlan.rwyId : null),
         lineupReady: !!luPlan.ready,
+        lineupRunway: luPlan.ready ? luPlan.rwyId : null,
+        lineupReverse: (function () {
+          const rid = ac.linedUpRunway || (luPlan.ready ? luPlan.rwyId : null);
+          const act = DEPARTURE_RUNWAYS[getDefaultDepRunway()];
+          return !!(rid && DEPARTURE_RUNWAYS[rid] && act && DEPARTURE_RUNWAYS[rid].dirX !== act.dirX);
+        })(),
         stripCategory: ac.stripCategory || null,
         x: Math.round(ac.x * 10) / 10,
         y: Math.round(ac.y * 10) / 10,
