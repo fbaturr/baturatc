@@ -2009,7 +2009,7 @@
   }
   function isDotSuppressedByContext(wp, dc) {
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
-    if (wp.type === 'air') return !!dc.pattern && !dc.airSel; // havadaki uçak seçiliyken hava noktaları (5NM, 10NM, downwind…) görünür kalır
+    if (wp.type === 'air') return false; // hava noktaları hiçbir zaman bağlama göre gizlenmez
     if (wp.type !== 'ground') return false;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
     // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
