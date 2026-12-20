@@ -3276,14 +3276,28 @@
         ctx.stroke();
         ctx.restore();
       }
-      if (camera.scale > 0.13 && !isFarLabelZoom()) {
-        const lp = worldToScreen(ap.labelPos[0], ap.labelPos[1]);
-        ctx.fillStyle = 'rgba(239, 108, 92, 0.76)';
+    });
+    // Apron yazıları tüm apronlar çizildikten sonra (üstte kalsın), beyaz; 1/2/4 çizgi boyunca eğik
+    if (camera.scale > 0.13 && !isFarLabelZoom()) {
+      const APRON_LABEL_OVERRIDE = {
+        'APRON 4': { x: -740, y: 524, ang: 0.727 },
+        'APRON 1': { x: 14, y: 401, ang: 0.77 },
+        'APRON 2': { x: -233, y: 894, ang: -0.574 }
+      };
+      AIRPORT.APRONS.forEach((ap) => {
+        const ov = APRON_LABEL_OVERRIDE[ap.name];
+        const lp = ov ? worldToScreen(ov.x, ov.y) : worldToScreen(ap.labelPos[0], ap.labelPos[1]);
+        ctx.save();
+        ctx.translate(lp.sx, lp.sy);
+        if (ov) ctx.rotate(ov.ang);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
         ctx.font = `bold ${Math.max(9, Math.min(13, camera.scale * 38))}px Segoe UI, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(ap.name, lp.sx, lp.sy);
-      }
-    });
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ap.name, 0, 0);
+        ctx.restore();
+      });
+    }
 
     // Equipment Restraint Area (ERA) Chamfered White & Red Safety Lines for EVERY parking stand (matching 1000248835.jpg!)
     if (camera.scale > 0.17 && !isFarLabelZoom()) {
@@ -4536,7 +4550,7 @@
     ctx.rotate(ac.rHeading);
     if (!isVeh) {
       // Uçak sembolü zoom ile ölçeklenir (varsayılan zoom 0.19 = mevcut boyut)
-      const acK = Math.max(0.3, Math.min(1.2, camera.scale / 0.19)); // en büyük hali eski varsayılanın 1,2 katı
+      const acK = Math.max(0.3, Math.min(1.09, camera.scale / 0.19)); // en büyük hali: patern zoomundaki (~0.208) boyut
       ctx.scale(acK, acK);
     }
     ctx.fillStyle = color;
