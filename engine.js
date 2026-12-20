@@ -2529,6 +2529,23 @@
       return ac.lastActionState ? deepClone(ac.lastActionState) : null;
     }
 
+    // Uçak bir park pozisyonunda durduğunda (ışınlama ya da taksi ile) Stand Number o pozisyona güncellenir.
+    let _standWpList = null;
+    function syncGateToStand(ac) {
+      if (!ac || ac.crashed || ac.z > 2.5 || ac.speedKt > 1.5 || isGroundVehicleUnit(ac.unitType)) return;
+      if (!_standWpList) _standWpList = AIRPORT.WAYPOINTS.filter((w) => w.category === 'stand' && w.standNum);
+      let best = null;
+      let bestD = 10;
+      for (let i = 0; i < _standWpList.length; i++) {
+        const d = Math.hypot(_standWpList[i].x - ac.x, _standWpList[i].y - ac.y);
+        if (d < bestD) { bestD = d; best = _standWpList[i]; }
+      }
+      if (best && ac.standId !== best.id) {
+        ac.standId = best.id;
+        ac.gate = String(best.standNum).toUpperCase().slice(0, 8);
+      }
+    }
+
     function teleportAircraft(ac, waypointInputs, keepSavedAction = true) {
       const list = Array.isArray(waypointInputs) ? waypointInputs : [waypointInputs];
       const valid = list.map(resolvePointInput).filter(Boolean);
@@ -2550,6 +2567,10 @@
 
       ac.x = targetWp.x;
       ac.y = targetWp.y;
+      if (targetWp.category === 'stand' && targetWp.standNum && !env.isVehicle) {
+        ac.gate = String(targetWp.standNum).toUpperCase().slice(0, 8);
+        ac.standId = targetWp.id;
+      }
       ac.vzMps = 0;
       ac.activeRoute = [];
       ac.routeIndex = 0;
@@ -3364,10 +3385,25 @@
     // ========================================================================
     // GROUND TAXI ANTI-OVERLAP SEPARATION (Prevents taxiing units from stacking)
     // ========================================================================
+    // Otomatik durma yalnızca yerdeki uçaklar için; taxi yolu / apron / ara taksi yollarında geçerli.
+    // Pist yüzeyi (ve kenar payı) üzerindeki veya havadaki unsurlar bu mantığa girmez.
+    function isOnRunwaySurface(u) {
+      const rwys = AIRPORT.RUNWAYS || [];
+      for (let i = 0; i < rwys.length; i++) {
+        const rw = rwys[i];
+        if (u.x >= rw.xStart - 40 && u.x <= rw.xEnd + 40 && Math.abs(u.y - rw.y) <= rw.width / 2 + 12) return true;
+      }
+      return false;
+    }
+    function taxiSeparationApplies(ac, other) {
+      if (other.z > 2.5) return false;
+      return !isOnRunwaySurface(ac) && !isOnRunwaySurface(other);
+    }
+
     function computeTaxiSeparationCap(ac, env) {
       ac.taxiYielding = false;
       ac.yieldToCallsign = '';
-      if (!autoTaxiYield || ac.z > 2.5 || (ac.activeCommand !== 'TAXI' && ac.activeCommand !== 'LINEUP')) {
+      if (!autoTaxiYield || ac.z > 2.5 || ac.activeCommand !== 'TAXI') {
         return Infinity;
       }
 
@@ -3388,7 +3424,7 @@
       let capKt = Infinity;
 
       for (const other of aircraftMap.values()) {
-        if (other.id === ac.id || other.z > 5.0) continue;
+        if (other.id === ac.id || !taxiSeparationApplies(ac, other)) continue;
         const otherR = getUnitRadiusM(other);
         const minSep = myR + otherR + 12;
         const dx = other.x - ac.x;
@@ -3427,10 +3463,10 @@
     }
 
     function wouldTaxiOverlap(ac, nextX, nextY) {
-      if (!autoTaxiYield || ac.z > 2.5 || (ac.activeCommand !== 'TAXI' && ac.activeCommand !== 'LINEUP')) return null;
+      if (!autoTaxiYield || ac.z > 2.5 || ac.activeCommand !== 'TAXI') return null;
       const myR = getUnitRadiusM(ac);
       for (const other of aircraftMap.values()) {
-        if (other.id === ac.id || other.z > 5.0) continue;
+        if (other.id === ac.id || !taxiSeparationApplies(ac, other)) continue;
         const minSep = (myR + getUnitRadiusM(other) + 10) * 0.90;
         const curD = Math.hypot(other.x - ac.x, other.y - ac.y);
         const nextD = Math.hypot(other.x - nextX, other.y - nextY);
@@ -5081,6 +5117,7 @@
         }
         for (const ac of aircraftMap.values()) {
           stepAircraft(ac, dt);
+          syncGateToStand(ac);
         }
         checkAllCollisions(prevPos);
         recordKeyframe(false);

@@ -1295,7 +1295,7 @@
     } else if (preset === 'pattern') {
       camera.x = 0;
       camera.y = 20;
-      camera.scale = Math.max(camera.minScale, Math.min(w / 12000, h / 4400));
+      camera.scale = Math.max(camera.minScale, Math.min(w / 8900, h / 3300));
     } else if (preset === 'ground') {
       camera.x = -50;
       camera.y = 145;
@@ -1635,6 +1635,20 @@
     if (e.touches.length === 1) {
       const mx = e.touches[0].clientX - rect.left;
       const my = e.touches[0].clientY - rect.top;
+      if (!placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
+        const whit = windWidgetHit(mx, my);
+        if (whit === 'speed') {
+          touchState = { mode: 'windSpeed', startX: mx, startY: my, dragged: false };
+          return;
+        }
+        if (whit === 'dial') {
+          windDragDeg = windDegFromMouse(mx, my);
+          windDragLastSend = performance.now();
+          sendWindDir(windDragDeg);
+          touchState = { mode: 'windDial', dragged: false };
+          return;
+        }
+      }
       const hitTagId = findHitTagBox(mx, my);
       if (hitTagId && !placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
         const ac = renderAcMap.get(hitTagId);
@@ -1671,6 +1685,19 @@
     e.preventDefault();
     if (!touchState) return;
     const rect = canvas.getBoundingClientRect();
+    if (touchState.mode === 'windDial' && e.touches.length === 1) {
+      const wx = e.touches[0].clientX - rect.left;
+      const wy = e.touches[0].clientY - rect.top;
+      windDragDeg = windDegFromMouse(wx, wy);
+      touchState.dragged = true;
+      const nowT = performance.now();
+      if (nowT - windDragLastSend > 120) {
+        windDragLastSend = nowT;
+        sendWindDir(windDragDeg);
+      }
+      return;
+    }
+    if (touchState.mode === 'windSpeed') return;
     if (touchState.mode === 'dragTag' && e.touches.length === 1) {
       const mx = e.touches[0].clientX - rect.left;
       const my = e.touches[0].clientY - rect.top;
@@ -1708,12 +1735,35 @@
   }, { passive: false });
 
   canvas.addEventListener('touchend', (e) => {
+    if (touchState && touchState.mode === 'windDial') {
+      if (e.touches.length === 0) {
+        if (windDragDeg !== null) {
+          sendWindDir(windDragDeg);
+          showToast('Rüzgar yönü ' + String(windDragDeg).padStart(3, '0') + '° olarak güncellendi.');
+        }
+        setTimeout(() => { windDragDeg = null; }, 600);
+        touchState = null;
+      }
+      return;
+    }
+    if (touchState && touchState.mode === 'windSpeed') {
+      if (e.touches.length === 0) {
+        touchState = null;
+        openWindSpeedInput();
+      }
+      return;
+    }
     if (touchState && touchState.mode === 'dragTag' && !touchState.dragged && e.touches.length === 0) {
       selectAircraft(touchState.id);
     } else if (touchState && touchState.mode === 'single' && !touchState.dragged && e.touches.length === 0) {
       handleRadarClick(touchState.startX, touchState.startY, true, false);
     }
     if (e.touches.length === 0) touchState = null;
+  });
+
+  canvas.addEventListener('touchcancel', () => {
+    if (touchState && touchState.mode === 'windDial') windDragDeg = null;
+    touchState = null;
   });
 
   function findHitTagBox(mx, my) {
@@ -1874,13 +1924,46 @@
     return !!wp.isSubNode && Math.abs(wp.x) <= (AIRPORT.PAT_X || 3404) && Math.abs(wp.y) <= (AIRPORT.PAT_Y || 1460);
   }
 
+  // PATERN zoomunda (ve daha uzakta) pist üzerindeki kırmızı noktalar gizlenir; yalnızca bu 6 nokta yeşil kalır.
+  const PATTERN_ZOOM_KEEP_IDS = new Set([
+    'R03R_TDZ__R03R_E_2',
+    'R03R_D1',
+    'R03R_D__R03R_V_2',
+    'R03R_C__R03R_MID_2',
+    'R03R_MID__R03R_B_1',
+    'R03R_B__R03R_F_2'
+  ]);
+  function isRunwaySurfaceDot(wp) {
+    return wp.type === 'ground' && Math.abs(wp.x) <= 1880 && (Math.abs(wp.y) <= 23 || Math.abs(wp.y + 210) <= 23);
+  }
+  function isLowerRunwayDot(wp) {
+    return wp.type === 'ground' && Math.abs(wp.x) <= 1880 && Math.abs(wp.y) <= 23;
+  }
+  // Her karede bir kez hesaplanır: seçili uçak havada mı, zoom patern uzaklığında mı?
+  function dotContext() {
+    const sel = selectedAircraftId ? renderAcMap.get(selectedAircraftId) : null;
+    return {
+      airSel: !!(sel && sel.z > 2.5 && !SIM.isGroundVehicleUnit(sel.unitType)),
+      pattern: camera.scale <= (cssW || window.innerWidth) / 7000
+    };
+  }
+  function isDotSuppressedByContext(wp, dc) {
+    if (wp.type !== 'ground') return false;
+    // Havadaki (inişe gelen) uçak seçiliyken yalnızca 21L / 03R pisti üstündeki noktalar görünür
+    if (dc.airSel && !isLowerRunwayDot(wp)) return true;
+    if (dc.pattern && isRunwaySurfaceDot(wp) && !PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
+    return false;
+  }
+
   function findHitWaypoint(mx, my, isTouch) {
     let bestWp = null;
     let bestDist = isTouch ? 26 : 17;
+    const dcHit = dotContext();
     for (const wp of AIRPORT.WAYPOINTS) {
       if (wp.type === 'ground' && !layers.groundNodes) continue;
       if (wp.type === 'air' && !layers.airNodes) continue;
       if (isHiddenAirDot(wp) || isHiddenGroundDot(wp)) continue;
+      if (isDotSuppressedByContext(wp, dcHit) && draftRoute.indexOf(wp.id) < 0) continue;
       const p = worldToScreen(wp.x, wp.y);
       const d = Math.hypot(mx - p.sx, my - p.sy);
       if (d < bestDist) {
@@ -2006,6 +2089,17 @@
     try { localStorage.setItem('baturatc_focus', focusMode ? '1' : '0'); } catch (_) { /* yoksay */ }
   }
   try { setFocusMode(localStorage.getItem('baturatc_focus') === '1'); } catch (_) { /* yoksay */ }
+
+  // ---------- STABİL MODU: seçili uçağı ekranın ortasında tutar ve takip eder ----------
+  var stabilMode = false;
+  const chkStabilMode = document.getElementById('chkStabilMode');
+  function setStabilMode(on) {
+    stabilMode = !!on;
+    if (chkStabilMode) chkStabilMode.checked = stabilMode;
+    try { localStorage.setItem('baturatc_stabil', stabilMode ? '1' : '0'); } catch (_) { /* yoksay */ }
+  }
+  try { setStabilMode(localStorage.getItem('baturatc_stabil') === '1'); } catch (_) { /* yoksay */ }
+  if (chkStabilMode) chkStabilMode.addEventListener('change', () => setStabilMode(chkStabilMode.checked));
   if (btnFocusMode) btnFocusMode.addEventListener('change', () => setFocusMode(btnFocusMode.checked));
 
   // ---------- TAXIWAY ADLARI ----------
@@ -2995,6 +3089,15 @@
   function renderRadar(nowMs) {
     const W = cssW;
     const H = cssH;
+    if (stabilMode && selectedAircraftId && !isPanning && !draggingTag &&
+        !(leftDownPos && leftDownPos.dragged) &&
+        !(touchState && (touchState.dragged || touchState.mode === 'pinch'))) {
+      const fa = renderAcMap.get(selectedAircraftId);
+      if (fa && Number.isFinite(fa.rx) && Number.isFinite(fa.ry)) {
+        camera.x += (fa.rx - camera.x) * 0.35;
+        camera.y += (fa.ry - camera.y) * 0.35;
+      }
+    }
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
@@ -3458,6 +3561,7 @@
       }
     }
 
+    const dotCtxNow = dotContext();
     AIRPORT.WAYPOINTS.forEach((wp) => {
       if (wp.type === 'ground' && !layers.groundNodes) return;
       if (wp.type === 'air' && !layers.airNodes) return;
@@ -3465,8 +3569,10 @@
       const inDraftIdx = draftRoute.indexOf(wp.id);
 
       if ((isHiddenAirDot(wp) || isHiddenGroundDot(wp)) && inDraftIdx < 0) return;
+      if (isDotSuppressedByContext(wp, dotCtxNow) && inDraftIdx < 0) return;
+      const patternKeepDot = dotCtxNow.pattern && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
       if (wp.type === 'ground' && camera.scale < 0.055 && !isHovered && inDraftIdx < 0) return;
-      if (wp.type === 'ground' && wp.isSubNode && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
+      if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
       if ((wp.category === 'stand' || wp.category === 'pushback') && camera.scale < 0.13 && !isHovered && inDraftIdx < 0) return;
 
       const p = worldToScreen(wp.x, wp.y);
@@ -3482,10 +3588,10 @@
         const r = isHovered ? 6.5 : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#22c55e' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#052e16' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
@@ -3585,7 +3691,7 @@
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
       const dimUnit = focusMode && selectedAircraftId && unitList[i].id !== selectedAircraftId;
-      if (dimUnit) ctx.globalAlpha = 0.2;
+      if (dimUnit) ctx.globalAlpha = 0.55;
       drawUnitTarget(unitList[i], nowMs || 0, tagLayout.get(unitList[i].id));
       if (dimUnit) ctx.globalAlpha = 1;
     }
