@@ -3185,6 +3185,32 @@
     }
   }
 
+  // Taksi yolu eksenini köşelerde yuvarlatarak çizer (kıvrımlı, gerçekçi dönüşler)
+  function traceTaxiPath(pts, width) {
+    const n = pts.length;
+    const S = (x, y) => worldToScreen(x, y);
+    const f = S(pts[0][0], pts[0][1]);
+    ctx.moveTo(f.sx, f.sy);
+    if (n < 3) {
+      for (let i = 1; i < n; i++) { const q = S(pts[i][0], pts[i][1]); ctx.lineTo(q.sx, q.sy); }
+      return;
+    }
+    const R = Math.max(40, (width || 24) * 2.4);
+    for (let i = 1; i < n - 1; i++) {
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+      const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      const d2 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
+      const r = Math.min(R, d1 * 0.45, d2 * 0.45);
+      const p1 = S(b[0] + (a[0] - b[0]) / d1 * r, b[1] + (a[1] - b[1]) / d1 * r);
+      const p2 = S(b[0] + (c[0] - b[0]) / d2 * r, b[1] + (c[1] - b[1]) / d2 * r);
+      const bs = S(b[0], b[1]);
+      ctx.lineTo(p1.sx, p1.sy);
+      ctx.quadraticCurveTo(bs.sx, bs.sy, p2.sx, p2.sy);
+    }
+    const l = S(pts[n - 1][0], pts[n - 1][1]);
+    ctx.lineTo(l.sx, l.sy);
+  }
+
   function renderRadar(nowMs) {
     const W = cssW;
     const H = cssH;
@@ -3329,13 +3355,16 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     AIRPORT.TAXIWAYS.forEach((twy) => {
+      // Yumuşak dış omuz (kenara doğru solan geçiş)
       ctx.beginPath();
-      twy.points.forEach(([wx, wy], i) => {
-        const p = worldToScreen(wx, wy);
-        if (i === 0) ctx.moveTo(p.sx, p.sy);
-        else ctx.lineTo(p.sx, p.sy);
-      });
-      ctx.strokeStyle = '#314556';
+      traceTaxiPath(twy.points, twy.width);
+      ctx.strokeStyle = 'rgba(49, 69, 86, 0.28)';
+      ctx.lineWidth = Math.max(3.0, (twy.width + 11) * camera.scale);
+      ctx.stroke();
+      // Kenar şeridi
+      ctx.beginPath();
+      traceTaxiPath(twy.points, twy.width);
+      ctx.strokeStyle = '#2e4153';
       ctx.lineWidth = Math.max(2.0, (twy.width + 5) * camera.scale);
       ctx.stroke();
     });
@@ -3347,11 +3376,7 @@
     }
     AIRPORT.TAXIWAYS.forEach((twy) => {
       ctx.beginPath();
-      twy.points.forEach(([wx, wy], i) => {
-        const p = worldToScreen(wx, wy);
-        if (i === 0) ctx.moveTo(p.sx, p.sy);
-        else ctx.lineTo(p.sx, p.sy);
-      });
+      traceTaxiPath(twy.points, twy.width);
       ctx.strokeStyle = '#1f2b36';
       ctx.lineWidth = Math.max(1.4, twy.width * camera.scale);
       ctx.stroke();
