@@ -1394,10 +1394,12 @@
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+    const zoomIn = e.deltaY < 0;
+    // Yakınlaştırma fare konumuna, uzaklaştırma ekranın tam ortasına göre
+    const mx = zoomIn ? e.clientX - rect.left : rect.width / 2;
+    const my = zoomIn ? e.clientY - rect.top : rect.height / 2;
     const before = screenToWorld(mx, my);
-    const factor = e.deltaY < 0 ? 1.16 : 1 / 1.16;
+    const factor = zoomIn ? 1.16 : 1 / 1.16;
     camera.scale = Math.max(camera.minScale, Math.min(camera.maxScale, camera.scale * factor));
     const after = screenToWorld(mx, my);
     camera.x += before.wx - after.wx;
@@ -2007,10 +2009,17 @@
       apronNear: camera.scale >= 0.6
     };
   }
+  // 5 NM görünümünün zoom değeri (area5 ön ayarıyla aynı); bundan uzakta sarı pist noktaları gizlenir
+  function zoom5nm() {
+    const w = cssW || window.innerWidth;
+    const h = cssH || window.innerHeight - 46;
+    return Math.max(camera.minScale, Math.min(w / 22000, h / 20000));
+  }
   function isDotSuppressedByContext(wp, dc) {
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return false; // hava noktaları hiçbir zaman bağlama göre gizlenmez
     if (wp.type !== 'ground') return false;
+    if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
     // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
     if (dc.airSel) {
@@ -3806,6 +3815,8 @@
       if (dimUnit) ctx.globalAlpha = 1;
     }
 
+    drawIntersectionTakeoffDist();
+
     // Live animate ATIS drawer wind rose needle when drawer is visible!
     if (!atisDrawer.classList.contains('hidden')) {
       const a = serverState.atis || {};
@@ -3830,20 +3841,62 @@
     requestAnimationFrame(renderRadar);
   }
 
+  // Kavşak kalkışı: seçili uçak bekleme noktasında durunca o noktanın yanına kalan pist mesafesi yazılır
+  const XTO_POINTS = [
+    { x: -1180, y: 46, m: 3250, sides: ['R'] },  // E1 (03R)
+    { x: -890, y: 46, m: 3042, sides: ['R'] },   // D1 (03R)
+    { x: -197, y: 46, m: 1876, sides: ['L', 'R'] }, // C1 (03R ve 21R)
+    { x: 986, y: 46, m: 2752, sides: ['R'] }     // B1 (21R)
+  ];
+  function drawIntersectionTakeoffDist() {
+    if (!selectedAircraftId) return;
+    const ac = renderAcMap.get(selectedAircraftId);
+    if (!ac || SIM.isGroundVehicleUnit(ac.unitType) || ac.z > 2.5 || (ac.speedKt || 0) > 1.5) return;
+    for (const hp of XTO_POINTS) {
+      if (Math.hypot(ac.rx - hp.x, ac.ry - hp.y) > 40) continue;
+      const p = worldToScreen(hp.x, hp.y);
+      ctx.save();
+      ctx.font = 'bold 14px Consolas, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f0abfc';
+      ctx.strokeStyle = '#0b0f14';
+      ctx.lineWidth = 3;
+      const txt = hp.m + 'm';
+      hp.sides.forEach((sd) => {
+        ctx.textAlign = sd === 'R' ? 'left' : 'right';
+        const tx = p.sx + (sd === 'R' ? 14 : -14);
+        ctx.strokeText(txt, tx, p.sy);
+        ctx.fillText(txt, tx, p.sy);
+      });
+      ctx.restore();
+      break;
+    }
+  }
+
+  // Çağrı adı boyutu: radar merkezine (çemberlerin merkezi) uzaklığa göre.
+  // 10 NM ve dışı = 3/10, patern (2 NM) ve içi = 10/10 (mevcut boyut); arası doğrusal.
+  const TAG_SIZE_MAX = 10, TAG_SIZE_MIN = 3, TAG_FAR_NM = 10, TAG_NEAR_NM = 2;
+  function tagSizeFactor(ac) {
+    const dNm = Math.hypot(ac.rx, ac.ry + 105) / AIRPORT.NM_TO_M;
+    const t = Math.max(0, Math.min(1, (TAG_FAR_NM - dNm) / (TAG_FAR_NM - TAG_NEAR_NM)));
+    return (TAG_SIZE_MIN + (TAG_SIZE_MAX - TAG_SIZE_MIN) * t) / TAG_SIZE_MAX;
+  }
+
   function getUnitTagLines(ac) {
     const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
+    const ls = isVeh ? 1 : tagSizeFactor(ac);
     const line1 = ac.callsign || '';
     const line2 = !isVeh ? (ac.aircraftType || '') : '';
-    ctx.font = isVeh ? '8.5px Consolas, monospace' : 'bold 15px Consolas, monospace';
+    ctx.font = isVeh ? '8.5px Consolas, monospace' : `bold ${15 * ls}px Consolas, monospace`;
     const w1 = ctx.measureText(line1).width;
     let w2 = 0;
     if (!isVeh && line2) {
-      ctx.font = '11px Consolas, monospace';
+      ctx.font = `${11 * ls}px Consolas, monospace`;
       w2 = ctx.measureText(line2).width;
     }
-    const w = Math.max(w1, w2) + (isVeh ? 8 : 14);
-    const h = isVeh ? 14 : (line2 ? 34 : 23);
-    return { line1, line2, w, h, small: isVeh };
+    const w = Math.max(w1, w2) + (isVeh ? 8 : 14 * ls);
+    const h = isVeh ? 14 : (line2 ? 34 * ls : 23 * ls);
+    return { line1, line2, w, h, small: isVeh, ls };
   }
 
   // Seçili unsur paneli = yasaklı bölge. Panelin o anki gerçek kutusu kullanılır:
@@ -4447,6 +4500,11 @@
 
     ctx.translate(p.sx, p.sy);
     ctx.rotate(ac.rHeading);
+    if (!isVeh) {
+      // Uçak sembolü zoom ile ölçeklenir (varsayılan zoom 0.19 = mevcut boyut)
+      const acK = Math.max(0.3, camera.scale / 0.19);
+      ctx.scale(acK, acK);
+    }
     ctx.fillStyle = color;
 
     if (ac.unitType === 'PERSON') {
@@ -4510,19 +4568,20 @@
     const tagX = layoutItem ? layoutItem.x : (p.sx + 13);
     const tagY = layoutItem ? layoutItem.y : (p.sy - 30);
     const { line1, line2, w: boxW, h: boxH } = info;
+    const ls = info.ls || 1;
 
     const VEH_RED = '#ff1a1a';
     ctx.save();
-    ctx.font = isVeh ? '8.5px Consolas, monospace' : 'bold 15px Consolas, monospace';
+    ctx.font = isVeh ? '8.5px Consolas, monospace' : `bold ${15 * ls}px Consolas, monospace`;
 
     // Connect leader line cleanly from aircraft symbol to nearest point on tag box!
     let nearX = Math.max(tagX, Math.min(tagX + boxW, p.sx));
     let nearY = Math.max(tagY, Math.min(tagY + boxH, p.sy));
     // Uçakta çizgi, çağrı adının üstündeki üçgenin tepe noktasına bağlanır
-    const triSide = 7;
+    const triSide = 7 * ls;
     const triH = triSide * Math.sqrt(3) / 2;
-    const triCx = tagX + 7 + ctx.measureText(line1).width / 2;
-    const triBase = tagY + 2;
+    const triCx = tagX + 7 * ls + ctx.measureText(line1).width / 2;
+    const triBase = tagY + 2 * ls;
     if (!isVeh) {
       nearX = triCx;
       nearY = triBase - triH;
@@ -4550,8 +4609,8 @@
     ctx.fillStyle = isSelected ? SEL_YELLOW : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const tX = isVeh ? 4 : 7;
-    ctx.fillText(line1, tagX + tX, tagY + (isVeh ? 2.5 : 4));
+    const tX = isVeh ? 4 : 7 * ls;
+    ctx.fillText(line1, tagX + tX, tagY + (isVeh ? 2.5 : 4 * ls));
 
     if (!isVeh) {
       // Çağrı adının üstünde, yazıya ortalı, yazıyla aynı renkte dolu eşkenar üçgen
@@ -4564,9 +4623,9 @@
     }
 
     if (!isVeh && line2) {
-      ctx.font = '11px Consolas, monospace';
+      ctx.font = `${11 * ls}px Consolas, monospace`;
       ctx.textAlign = 'center';
-      ctx.fillText(line2, tagX + boxW / 2, tagY + 20);
+      ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
     }
     ctx.restore();
 
