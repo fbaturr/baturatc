@@ -77,7 +77,8 @@
 
   let overlapPrevention = true;
   const labelOffsets = new Map(); // acId -> { dx, dy, pinned }
-  const orbitLabelAnchor = new Map(); // acId -> { wx, wy } orbit boyunca etiketin dünya konumu
+  const orbitLabelAnchor = new Map(); // acId -> { wx, wy } etiketin dünya konumu (uçak hareket etse de sabit)
+  const labelAnchorReset = new Set(); // çift tıkla varsayılan konuma dönecek etiketler
   const resolvedTagPos = new Map(); // acId -> { x, y }
   let draggingTag = null;
   let scrubbingReplay = false;
@@ -1594,8 +1595,10 @@
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     const hitTagId = findHitTagBox(mx, my);
-    if (hitTagId && labelOffsets.has(hitTagId)) {
+    if (hitTagId) {
       labelOffsets.delete(hitTagId);
+      orbitLabelAnchor.delete(hitTagId);
+      labelAnchorReset.add(hitTagId);
       showToast('Etiket konumu sıfırlandı.');
     }
   });
@@ -3747,27 +3750,28 @@
       unitList.push(ac);
     }
 
-    // Orbit sırasında çağrı adı etiketi, uçak dönse de olduğu yerde (dünya konumunda) kalır
+    // Çağrı adı etiketi her durumda en son konumlandığı yerde (dünya konumunda) kalır; uçak nereye giderse gitsin yerinden oynamaz.
+    // Etiketi elle sürüklersen yeni konumu bırakıldığı yer olur; çift tık varsayılan konuma döndürür.
+    const liveIds = new Set();
     for (let i = 0; i < unitList.length; i++) {
       const u = unitList[i];
-      const orbiting = (u.activeCommand === 'ORBIT_L' || u.activeCommand === 'ORBIT_R' || u.activeCommand === 'ORBIT') && !!u.orbitCenter && !SIM.isGroundVehicleUnit(u.unitType);
-      if (orbiting) {
-        if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) { orbitLabelAnchor.delete(u.id); continue; }
-        const pp = worldToScreen(u.rx, u.ry);
-        let anc = orbitLabelAnchor.get(u.id);
-        if (!anc) {
-          const cur = resolvedTagPos.get(u.id) || (u._tagBox ? { x: u._tagBox.x, y: u._tagBox.y } : { x: pp.sx + 13, y: pp.sy - 30 });
-          const w0 = screenToWorld(cur.x, cur.y);
-          anc = { wx: w0.wx, wy: w0.wy };
-          orbitLabelAnchor.set(u.id, anc);
-        }
-        const a = worldToScreen(anc.wx, anc.wy);
-        labelOffsets.set(u.id, { dx: a.sx - pp.sx, dy: a.sy - pp.sy, pinned: true, s: camera.scale, orbitAuto: true });
-      } else if (orbitLabelAnchor.has(u.id)) {
-        orbitLabelAnchor.delete(u.id);
-        const lo = labelOffsets.get(u.id);
-        if (lo && lo.orbitAuto) labelOffsets.delete(u.id);
+      liveIds.add(u.id);
+      if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) { orbitLabelAnchor.delete(u.id); continue; }
+      const pp = worldToScreen(u.rx, u.ry);
+      let anc = orbitLabelAnchor.get(u.id);
+      if (!anc) {
+        const useDefault = labelAnchorReset.has(u.id);
+        labelAnchorReset.delete(u.id);
+        const cur = (!useDefault && resolvedTagPos.get(u.id)) || { x: pp.sx + 13, y: pp.sy - 30 };
+        const w0 = screenToWorld(cur.x, cur.y);
+        anc = { wx: w0.wx, wy: w0.wy };
+        orbitLabelAnchor.set(u.id, anc);
       }
+      const a = worldToScreen(anc.wx, anc.wy);
+      labelOffsets.set(u.id, { dx: a.sx - pp.sx, dy: a.sy - pp.sy, pinned: true, s: camera.scale });
+    }
+    for (const id of Array.from(orbitLabelAnchor.keys())) {
+      if (!liveIds.has(id)) { orbitLabelAnchor.delete(id); labelOffsets.delete(id); }
     }
 
     const tagLayout = computeLabelLayout(unitList, W, H);
