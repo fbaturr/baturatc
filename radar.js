@@ -3299,65 +3299,6 @@
       });
     }
 
-    // Equipment Restraint Area (ERA) Chamfered White & Red Safety Lines for EVERY parking stand (matching 1000248835.jpg!)
-    if (camera.scale > 0.17 && !isFarLabelZoom()) {
-      ctx.save();
-      AIRPORT.WAYPOINTS.forEach((wp) => {
-        if (wp.category !== 'stand') return;
-        const p = worldToScreen(wp.x, wp.y);
-        const sc = camera.scale;
-        const noseAng = typeof wp.standNoseAngleRad === 'number' ? wp.standNoseAngleRad : Math.PI * 0.5;
-        ctx.save();
-        ctx.translate(p.sx, p.sy);
-        ctx.rotate(noseAng); // +X is toward nose/gate, +Y is starboard (right)
-
-        // Chamfered octagonal White ERA safety envelope around aircraft
-        const fL = 21 * sc;
-        const rL = 23 * sc;
-        const hW = 20 * sc;
-        const nW = 9.5 * sc;
-        const tW = 11 * sc;
-        ctx.beginPath();
-        ctx.moveTo(fL, -nW);
-        ctx.lineTo(fL, nW);
-        ctx.lineTo(7 * sc, hW);
-        ctx.lineTo(-9 * sc, hW);
-        ctx.lineTo(-rL, tW);
-        ctx.lineTo(-rL, -tW);
-        ctx.lineTo(-9 * sc, -hW);
-        ctx.lineTo(7 * sc, -hW);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(15, 24, 36, 0.34)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
-        ctx.lineWidth = Math.max(0.9, 1.4 * sc);
-        ctx.stroke();
-
-        // Inner red equipment restraint border (dashed)
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
-        ctx.lineWidth = Math.max(0.8, 1.1 * sc);
-        ctx.strokeRect(-rL * 0.85, -hW * 0.82, (fL + rL) * 0.84, hW * 1.64);
-        ctx.setLineDash([]);
-
-        // White GSE Equipment Staging Box safely to starboard-front of stand
-        if (sc > 0.25) {
-          ctx.strokeStyle = 'rgba(226, 232, 240, 0.62)';
-          ctx.lineWidth = 1.0;
-          ctx.strokeRect(8 * sc, 11.5 * sc, 10 * sc, 6.5 * sc);
-          // Yellow nosewheel stop-bar T
-          ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = Math.max(1.2, 2.0 * sc);
-          ctx.beginPath();
-          ctx.moveTo(13 * sc, -3.5 * sc);
-          ctx.lineTo(13 * sc, 3.5 * sc);
-          ctx.stroke();
-        }
-        ctx.restore();
-      });
-      ctx.restore();
-    }
-
     // Jetway Underpass Apron Service Roads (matching 1000248838.jpg!)
     if (camera.scale > 0.13 && AIRPORT.SERVICE_ROADS) {
       ctx.save();
@@ -3373,12 +3314,6 @@
         ctx.strokeStyle = 'rgba(30, 41, 59, 0.92)';
         ctx.lineWidth = Math.max(3.0, sr.width * camera.scale);
         ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.72)';
-        ctx.lineWidth = Math.max(0.9, 1.2 * camera.scale);
-        ctx.setLineDash([5, 5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
       });
       ctx.restore();
     }
@@ -3446,6 +3381,55 @@
         ctx.arc(p2.sx, p2.sy, Math.max(2.2, 4.2 * camera.scale), 0, Math.PI * 2);
         ctx.fillStyle = '#94a3b8';
         ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // Equipment Restraint Area (ERA) Chamfered White & Red Safety Lines for EVERY parking stand (binaların üstünde çizilir, sekizgen tabanı kesilmesin)
+    if (camera.scale > 0.17 && !isFarLabelZoom()) {
+      ctx.save();
+      AIRPORT.WAYPOINTS.forEach((wp) => {
+        if (wp.category !== 'stand') return;
+        const p = worldToScreen(wp.x, wp.y);
+        const sc = camera.scale;
+        const noseAng = typeof wp.standNoseAngleRad === 'number' ? wp.standNoseAngleRad : Math.PI * 0.5;
+        ctx.save();
+        ctx.translate(p.sx, p.sy);
+        ctx.rotate(noseAng); // +X is toward nose/gate, +Y is starboard (right)
+
+        // Chamfered octagonal White ERA safety envelope around aircraft
+        const fL = 21 * sc;
+        const rL = 23 * sc;
+        const hW = 20 * sc;
+        const nW = 9.5 * sc;
+        const tW = 11 * sc;
+        ctx.beginPath();
+        ctx.moveTo(fL, -nW);
+        ctx.lineTo(fL, nW);
+        ctx.lineTo(7 * sc, hW);
+        ctx.lineTo(-9 * sc, hW);
+        ctx.lineTo(-rL, tW);
+        ctx.lineTo(-rL, -tW);
+        ctx.lineTo(-9 * sc, -hW);
+        ctx.lineTo(7 * sc, -hW);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(15, 24, 36, 0.34)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(241, 245, 249, 0.72)';
+        ctx.lineWidth = Math.max(0.9, 1.4 * sc);
+        ctx.stroke();
+
+        // White GSE Equipment Staging Box safely to starboard-front of stand
+        if (sc > 0.25) {
+          // Yellow nosewheel stop-bar T
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = Math.max(1.2, 2.0 * sc);
+          ctx.beginPath();
+          ctx.moveTo(13 * sc, -3.5 * sc);
+          ctx.lineTo(13 * sc, 3.5 * sc);
+          ctx.stroke();
+        }
+        ctx.restore();
       });
       ctx.restore();
     }
@@ -3705,18 +3689,33 @@
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#e8ff00' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#e8ff00' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#4d5200' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#4d5200' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
         if (wp.category === 'stand' && wp.standNum && camera.scale > 0.24 && !isHovered && inDraftIdx < 0) {
-          ctx.font = 'bold 9px Consolas, monospace';
+          // Boyut: meydan zoomunda 9px (eski varsayılan), maksimum zoomda 18px (2x), arası doğrusal
+          const gW = cssW || window.innerWidth, gH = cssH || window.innerHeight - 46;
+          const sGround = Math.min(gW / 4250, gH / 1450);
+          const tt = Math.max(0, Math.min(1, (camera.scale - sGround) / Math.max(0.01, camera.maxScale - sGround)));
+          const fpx = 9 + 9 * tt;
+          // Konum: park eksenine simetrik, kuyruğun arkasında (ERA çokgeninin dışında); yazı eksene dik
+          const nose = typeof wp.standNoseAngleRad === 'number' ? wp.standNoseAngleRad : Math.PI * 0.5;
+          const dist = 23 * camera.scale + 5 + fpx * 0.6;
+          let ta = nose + Math.PI / 2;
+          if (Math.cos(ta) < -0.001) ta += Math.PI;
+          ctx.save();
+          ctx.translate(p.sx - Math.cos(nose) * dist, p.sy - Math.sin(nose) * dist);
+          ctx.rotate(ta);
+          ctx.font = `bold ${fpx}px Consolas, monospace`;
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#86efac';
-          ctx.fillText(wp.standNum, p.sx, p.sy + 12);
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(wp.standNum, 0, 0);
+          ctx.restore();
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
