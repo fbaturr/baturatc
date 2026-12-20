@@ -2024,6 +2024,10 @@
     };
   }
   // 5 NM görünümünün zoom değeri (area5 ön ayarıyla aynı); bundan uzakta sarı pist noktaları gizlenir
+  // Patern uzaklığında ve daha uzakta: apron yazıları, park yeri halkaları, pist numaraları, taksi yolu isimleri gizlenir
+  function isFarLabelZoom() {
+    return camera.scale <= (cssW || window.innerWidth) / 6000;
+  }
   function zoom5nm() {
     const w = cssW || window.innerWidth;
     const h = cssH || window.innerHeight - 46;
@@ -3272,7 +3276,7 @@
         ctx.stroke();
         ctx.restore();
       }
-      if (camera.scale > 0.13) {
+      if (camera.scale > 0.13 && !isFarLabelZoom()) {
         const lp = worldToScreen(ap.labelPos[0], ap.labelPos[1]);
         ctx.fillStyle = 'rgba(239, 108, 92, 0.76)';
         ctx.font = `bold ${Math.max(9, Math.min(13, camera.scale * 38))}px Segoe UI, sans-serif`;
@@ -3282,7 +3286,7 @@
     });
 
     // Equipment Restraint Area (ERA) Chamfered White & Red Safety Lines for EVERY parking stand (matching 1000248835.jpg!)
-    if (camera.scale > 0.17) {
+    if (camera.scale > 0.17 && !isFarLabelZoom()) {
       ctx.save();
       AIRPORT.WAYPOINTS.forEach((wp) => {
         if (wp.category !== 'stand') return;
@@ -3481,13 +3485,15 @@
         ctx.stroke();
         ctx.restore();
 
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px Consolas, monospace`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(rwy.thr03.name, p1.sx + 8, p1.sy);
-        ctx.textAlign = 'right';
-        ctx.fillText(rwy.thr21.name, p2.sx - 8, p2.sy);
+        if (!isFarLabelZoom()) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px Consolas, monospace`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(rwy.thr03.name, p1.sx + 8, p1.sy);
+          ctx.textAlign = 'right';
+          ctx.fillText(rwy.thr21.name, p2.sx - 8, p2.sy);
+        }
       }
     });
 
@@ -3529,7 +3535,7 @@
       ctx.restore();
     }
 
-    if (showTwyNames && camera.scale > 0.14 && !layers.groundNodes) {
+    if (showTwyNames && camera.scale > 0.14 && !layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
       ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
       ctx.lineJoin = 'round';
@@ -3669,7 +3675,7 @@
       const patternKeepDot = (dotCtxNow.pattern || dotCtxNow.airSel) && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
       if (wp.type === 'ground' && camera.scale < 0.055 && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
       if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
-      if ((wp.category === 'stand' || wp.category === 'pushback') && camera.scale < 0.13 && !isHovered && inDraftIdx < 0) return;
+      if ((wp.category === 'stand' || wp.category === 'pushback') && (camera.scale < 0.13 || isFarLabelZoom()) && !isHovered && inDraftIdx < 0) return;
 
       const p = worldToScreen(wp.x, wp.y);
       if (p.sx < -30 || p.sx > W + 30 || p.sy < -30 || p.sy > H + 30) return;
@@ -3727,7 +3733,7 @@
 
 
     // Yer noktaları açıkken taxiway isimleri noktaların altında kalmasın: yola yan tarafa, noktaların ÜSTÜNE çiz
-    if (showTwyNames && layers.groundNodes && camera.scale > 0.14) {
+    if (showTwyNames && layers.groundNodes && camera.scale > 0.14 && !isFarLabelZoom()) {
       ctx.save();
       ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
       ctx.lineJoin = 'round';
@@ -3903,11 +3909,11 @@
 
   // Çağrı adı boyutu: radar merkezine (çemberlerin merkezi) uzaklığa göre.
   // 10 NM ve dışı = 3/10, patern (2 NM) ve içi = 10/10 (mevcut boyut); arası doğrusal.
-  const TAG_SIZE_MAX = 10, TAG_SIZE_MIN = 5, TAG_FAR_NM = 10, TAG_NEAR_NM = 2;
+  const TAG_SIZE_REF = 10, TAG_SIZE_MAX = 12, TAG_SIZE_MIN = 7, TAG_FAR_NM = 10, TAG_NEAR_NM = 2;
   function tagSizeFactor(ac) {
     const dNm = Math.hypot(ac.rx, ac.ry + 105) / AIRPORT.NM_TO_M;
     const t = Math.max(0, Math.min(1, (TAG_FAR_NM - dNm) / (TAG_FAR_NM - TAG_NEAR_NM)));
-    return (TAG_SIZE_MIN + (TAG_SIZE_MAX - TAG_SIZE_MIN) * t) / TAG_SIZE_MAX;
+    return (TAG_SIZE_MIN + (TAG_SIZE_MAX - TAG_SIZE_MIN) * t) / TAG_SIZE_REF;
   }
 
   function getUnitTagLines(ac) {
