@@ -2026,7 +2026,7 @@
   // 5 NM görünümünün zoom değeri (area5 ön ayarıyla aynı); bundan uzakta sarı pist noktaları gizlenir
   // Patern uzaklığında ve daha uzakta: apron yazıları, park yeri halkaları, pist numaraları, taksi yolu isimleri gizlenir
   function isFarLabelZoom() {
-    return camera.scale <= (cssW || window.innerWidth) / 6000;
+    return camera.scale <= (cssW || window.innerWidth) / 7000;
   }
   function zoom5nm() {
     const w = cssW || window.innerWidth;
@@ -3304,7 +3304,7 @@
       }
     });
     // Apron yazıları tüm apronlar çizildikten sonra (üstte kalsın), beyaz; 1/2/4 çizgi boyunca eğik
-    if (camera.scale > 0.13 && !isFarLabelZoom()) {
+    if (!isFarLabelZoom()) {
       const APRON_LABEL_OVERRIDE = {
         'APRON 4': { x: -740, y: 524, ang: 0.727 },
         'APRON 1': { x: 14, y: 401, ang: 0.77 },
@@ -3326,7 +3326,7 @@
     }
 
     // Jetway Underpass Apron Service Roads (matching 1000248838.jpg!)
-    if (camera.scale > 0.13 && AIRPORT.SERVICE_ROADS) {
+    if (!isFarLabelZoom() && AIRPORT.SERVICE_ROADS) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -3388,7 +3388,7 @@
       drawPolygonWorld(b.polygon, b.color, '#2f5f8a', 1.3);
     });
 
-    if (camera.scale > 0.14 && AIRPORT.JETBRIDGES) {
+    if (!isFarLabelZoom() && AIRPORT.JETBRIDGES) {
       ctx.save();
       AIRPORT.JETBRIDGES.forEach((jb) => {
         const p1 = worldToScreen(jb.x1, jb.y1);
@@ -3411,7 +3411,7 @@
     }
 
     // Equipment Restraint Area (ERA) Chamfered White & Red Safety Lines for EVERY parking stand (binaların üstünde çizilir, sekizgen tabanı kesilmesin)
-    if (camera.scale > 0.17 && !isFarLabelZoom()) {
+    if (!isFarLabelZoom()) {
       ctx.save();
       AIRPORT.WAYPOINTS.forEach((wp) => {
         if (wp.category !== 'stand') return;
@@ -3475,7 +3475,7 @@
       ctx.strokeRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
 
       // Threshold piano-key stripes & TDZ aiming blocks when zoomed in
-      if (camera.scale > 0.16) {
+      if (!isFarLabelZoom()) {
         const stripeLen = Math.max(4, 38 * camera.scale);
         ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
         for (let s = -3; s <= 3; s++) {
@@ -3540,7 +3540,7 @@
       ctx.restore();
     }
 
-    if (camera.scale > 0.18 && AIRPORT.HOLD_SHORT_BARS) {
+    if (!isFarLabelZoom() && AIRPORT.HOLD_SHORT_BARS) {
       ctx.save();
       AIRPORT.HOLD_SHORT_BARS.forEach((hb) => {
         const p1 = worldToScreen(hb.x1, hb.y1);
@@ -3558,7 +3558,7 @@
       ctx.restore();
     }
 
-    if (showTwyNames && camera.scale > 0.14 && !layers.groundNodes && !isFarLabelZoom()) {
+    if (showTwyNames && !layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
       ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
       ctx.lineJoin = 'round';
@@ -3695,10 +3695,10 @@
 
       if ((isHiddenAirDot(wp) || isHiddenGroundDot(wp)) && inDraftIdx < 0) return;
       if (isDotSuppressedByContext(wp, dotCtxNow) && inDraftIdx < 0) return;
-      const patternKeepDot = (dotCtxNow.pattern || dotCtxNow.airSel) && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
-      if (wp.type === 'ground' && camera.scale < 0.055 && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
-      if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
-      if ((wp.category === 'stand' || wp.category === 'pushback') && (camera.scale < 0.13 || isFarLabelZoom()) && !isHovered && inDraftIdx < 0) return;
+      const patternKeepDot = wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id) && !(hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id));
+      if (wp.type === 'ground' && isFarLabelZoom() && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
+      if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && isFarLabelZoom() && !isHovered && inDraftIdx < 0) return;
+      if ((wp.category === 'stand' || wp.category === 'pushback') && isFarLabelZoom() && !isHovered && inDraftIdx < 0) return;
 
       const p = worldToScreen(wp.x, wp.y);
       if (p.sx < -30 || p.sx > W + 30 || p.sy < -30 || p.sy > H + 30) return;
@@ -3721,7 +3721,7 @@
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
-        if (wp.category === 'stand' && wp.standNum && camera.scale > 0.24 && !isHovered && inDraftIdx < 0) {
+        if (wp.category === 'stand' && wp.standNum && !isFarLabelZoom() && !isHovered && inDraftIdx < 0) {
           // Boyut: meydan zoomunda 9px (eski varsayılan), maksimum zoomda 18px (2x), arası doğrusal
           const gW = cssW || window.innerWidth, gH = cssH || window.innerHeight - 46;
           const sGround = Math.min(gW / 4250, gH / 1450);
@@ -3758,7 +3758,7 @@
       const showLbl =
         isHovered ||
         inDraftIdx >= 0 ||
-        (!wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : camera.scale > 0.36)));
+        (!wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : !isFarLabelZoom())));
 
       if (showLbl) {
         ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px Consolas, monospace' : '9.5px Consolas, monospace';
@@ -3771,7 +3771,7 @@
 
 
     // Yer noktaları açıkken taxiway isimleri noktaların altında kalmasın: yola yan tarafa, noktaların ÜSTÜNE çiz
-    if (showTwyNames && layers.groundNodes && camera.scale > 0.14 && !isFarLabelZoom()) {
+    if (showTwyNames && layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
       ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
       ctx.lineJoin = 'round';
