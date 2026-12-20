@@ -1413,17 +1413,17 @@ html.panel-clear .help-panel { backdrop-filter: none; -webkit-backdrop-filter: n
 
 
 /* TAXI kutucuğu ikiye bölündü: sol normal TAXI, sağ HIZLI taksi (hücre boyutu değişmez) */
-.cmd-main-grid .cmd-taxi-split { display: flex; gap: 2px; min-width: 0; }
-.cmd-main-grid .cmd-taxi-split .cmd-btn { flex: 1 1 0; min-width: 0; padding-left: 0; padding-right: 0; }
-.cmd-main-grid .cmd-taxi-split .cmd-taxi { font-size: 8.5px; }
+.cmd-main-grid .cmd-taxi-split { display: flex; gap: 2px; min-width: 0; align-self: stretch; }
+.cmd-main-grid .cmd-taxi-split .cmd-btn { flex: 1 1 0; min-width: 0; padding: 0; line-height: 1; display: flex; align-items: center; justify-content: center; text-overflow: clip; }
+.cmd-main-grid .cmd-taxi-split .cmd-taxi { font-size: 8px; }
 .cmd-main-grid .cmd-taxi-split .cmd-key { display: none; }
 .cmd-main-grid .cmd-taxi-split .cmd-fasttaxi {
-  background: #ffe600; border-color: #fff59d; color: #1c1500;
-  font-size: 7px; letter-spacing: 0;
+  background: #ffe600; border-color: #fff176; color: #1c1500;
+  font-size: 7px; letter-spacing: 0; font-weight: 900;
 }
 .cmd-main-grid .cmd-taxi-split .cmd-fasttaxi:hover { filter: brightness(1.08); }
 /* Hızlı taksi gizliyken (havadaki uçak / araç) TAXI eskisi gibi tam hücreyi doldurur */
-.cmd-main-grid .cmd-taxi-split.fast-off .cmd-taxi { font-size: 9.5px; }
+.cmd-main-grid .cmd-taxi-split.fast-off .cmd-taxi { font-size: 9.5px; padding: 5px 2px; }
 .cmd-main-grid .cmd-taxi-split.fast-off .cmd-key { display: block; }
 
 /* Ters pist kalkışı: LINE UP yazısı küçülür, altına sarı uyarı gelir (kutucuk boyutu aynı kalır) */

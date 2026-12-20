@@ -3323,7 +3323,10 @@
             y: ac.y + Math.sin(perpAngle) * r,
             z: ac.z,
             radius: r,
-            dir: orbitDir
+            dir: orbitDir,
+            startAng: perpAngle + Math.PI,
+            totalAng: 0,
+            revs: 0
           };
         }
         return { ok: true };
@@ -4306,7 +4309,10 @@
               y: ac.y + Math.sin(perpAngle) * r,
               z: Math.max(ac.z, finalRouteTargetZ || 180),
               radius: r,
-              dir
+              dir,
+              startAng: perpAngle + Math.PI,
+              totalAng: 0,
+              revs: 0
             };
           } else if (ac.activeCommand === 'HOLD') {
             startRacetrackHold(ac, env);
@@ -4385,6 +4391,9 @@
         ac.speedKt += (targetSpd - ac.speedKt) * Math.min(1, 2.0 * dt);
         const speedMps = ac.speedKt * KT_TO_MPS;
         const angularVel = (speedMps / oc.radius) * oc.dir;
+        // Tamamlanan tam tur sayısı (radar etiketi ve kalan yay çizimi için)
+        oc.totalAng = (oc.totalAng || 0) + Math.abs(angularVel * dt);
+        oc.revs = Math.floor(oc.totalAng / (Math.PI * 2));
         const radialAngle = Math.atan2(ac.y - oc.y, ac.x - oc.x) + angularVel * dt;
 
         ac.x = oc.x + Math.cos(radialAngle) * oc.radius;

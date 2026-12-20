@@ -77,6 +77,7 @@
 
   let overlapPrevention = true;
   const labelOffsets = new Map(); // acId -> { dx, dy, pinned }
+  const orbitLabelAnchor = new Map(); // acId -> { wx, wy } orbit boyunca etiketin dünya konumu
   const resolvedTagPos = new Map(); // acId -> { x, y }
   let draggingTag = null;
   let scrubbingReplay = false;
@@ -3746,6 +3747,29 @@
       unitList.push(ac);
     }
 
+    // Orbit sırasında çağrı adı etiketi, uçak dönse de olduğu yerde (dünya konumunda) kalır
+    for (let i = 0; i < unitList.length; i++) {
+      const u = unitList[i];
+      const orbiting = (u.activeCommand === 'ORBIT_L' || u.activeCommand === 'ORBIT_R' || u.activeCommand === 'ORBIT') && !!u.orbitCenter && !SIM.isGroundVehicleUnit(u.unitType);
+      if (orbiting) {
+        if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) { orbitLabelAnchor.delete(u.id); continue; }
+        const pp = worldToScreen(u.rx, u.ry);
+        let anc = orbitLabelAnchor.get(u.id);
+        if (!anc) {
+          const cur = resolvedTagPos.get(u.id) || (u._tagBox ? { x: u._tagBox.x, y: u._tagBox.y } : { x: pp.sx + 13, y: pp.sy - 30 });
+          const w0 = screenToWorld(cur.x, cur.y);
+          anc = { wx: w0.wx, wy: w0.wy };
+          orbitLabelAnchor.set(u.id, anc);
+        }
+        const a = worldToScreen(anc.wx, anc.wy);
+        labelOffsets.set(u.id, { dx: a.sx - pp.sx, dy: a.sy - pp.sy, pinned: true, s: camera.scale, orbitAuto: true });
+      } else if (orbitLabelAnchor.has(u.id)) {
+        orbitLabelAnchor.delete(u.id);
+        const lo = labelOffsets.get(u.id);
+        if (lo && lo.orbitAuto) labelOffsets.delete(u.id);
+      }
+    }
+
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
       const dimUnit = focusMode && selectedAircraftId && unitList[i].id !== selectedAircraftId;
@@ -4179,16 +4203,38 @@
         ctx.fillText(String(ac.callsign || '') + ' ' + String(cmd || ''), lp.sx + 6, lp.sy - 5);
       }
     } else if ((cmd === 'ORBIT_L' || cmd === 'ORBIT_R' || cmd === 'ORBIT') && ac.orbitCenter) {
-      const oc = worldToScreen(ac.orbitCenter.x, ac.orbitCenter.y);
+      drawOrbitRing(ac, 1.2);
+    }
+    ctx.restore();
+  }
+
+  // Orbit halkası: gerçek yarıçapla çizilir; uçağın arkasında kalan (uçulmuş) kesikler silinir, tur bitince halka sıfırlanır
+  function drawOrbitRing(ac, lineW) {
+    const o = ac.orbitCenter;
+    if (!o) return null;
+    const c = worldToScreen(o.x, o.y);
+    const R = o.radius * camera.scale;
+    const TWO = Math.PI * 2;
+    const dir = o.dir === -1 ? -1 : 1;
+    const a0 = Math.atan2(ac.ry - o.y, ac.rx - o.x);
+    let prog = 0;
+    if (typeof o.startAng === 'number') {
+      let g = dir * (a0 - o.startAng);
+      g = ((g % TWO) + TWO) % TWO;
+      const t = ((o.totalAng || 0) % TWO + TWO) % TWO;
+      prog = Math.abs(g - t) > Math.PI ? t : g;
+    }
+    const remaining = TWO - prog;
+    if (remaining > 0.03) {
       ctx.beginPath();
-      ctx.arc(oc.sx, oc.sy, ac.orbitCenter.radius * camera.scale * 0.5, 0, Math.PI * 2);
+      ctx.arc(c.sx, c.sy, R, a0, a0 + dir * remaining, dir === -1);
       ctx.setLineDash([6, 5]);
       ctx.strokeStyle = '#60a5fa';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = lineW;
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.restore();
+    return c;
   }
 
   function drawSelectedAircraftRoute(ac) {
@@ -4253,21 +4299,14 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
     } else if ((ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && ac.orbitCenter) {
-      const oc = worldToScreen(ac.orbitCenter.x, ac.orbitCenter.y);
-      const rPx = ac.orbitCenter.radius * camera.scale * 0.5;
-      ctx.beginPath();
-      ctx.arc(oc.sx, oc.sy, rPx, 0, Math.PI * 2);
-      ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = '#60a5fa';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Draw directional Orbit badge (↺ SOL / ↻ SAĞ) at center
+      const oc = drawOrbitRing(ac, 2);
+      // Merkezde: tamamlanan tam tur sayısı
       ctx.fillStyle = '#93c5fd';
-      ctx.font = 'bold 11px Consolas, monospace';
+      ctx.font = 'bold 14px Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(ac.orbitCenter.dir === -1 ? '↺ SOL ORBIT' : '↻ SAĞ ORBIT', oc.sx, oc.sy);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(ac.orbitCenter.revs || 0), oc.sx, oc.sy);
+      ctx.textBaseline = 'alphabetic';
     }
     ctx.restore();
   }
