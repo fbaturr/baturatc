@@ -79,6 +79,7 @@
   const labelOffsets = new Map(); // acId -> { dx, dy, pinned }
   const orbitLabelAnchor = new Map(); // acId -> { wx, wy } etiketin dünya konumu (uçak hareket etse de sabit)
   const labelAnchorReset = new Set(); // çift tıkla varsayılan konuma dönecek etiketler
+  const followMeFree = new Set(); // elle sürüklenen Follow Me etiketleri (diğerleri hep marker'ın tam üstünde)
   const resolvedTagPos = new Map(); // acId -> { x, y }
   let draggingTag = null;
   let scrubbingReplay = false;
@@ -1599,6 +1600,7 @@
       labelOffsets.delete(hitTagId);
       orbitLabelAnchor.delete(hitTagId);
       labelAnchorReset.add(hitTagId);
+      followMeFree.delete(hitTagId);
       showToast('Etiket konumu sıfırlandı.');
     }
   });
@@ -2001,15 +2003,22 @@
     const sel = selectedAircraftId ? renderAcMap.get(selectedAircraftId) : null;
     return {
       airSel: !!(sel && sel.z > 2.5 && !SIM.isGroundVehicleUnit(sel.unitType)),
-      pattern: camera.scale <= (cssW || window.innerWidth) / 7000
+      pattern: camera.scale <= (cssW || window.innerWidth) / 7000,
+      apronNear: camera.scale >= 0.6
     };
   }
   function isDotSuppressedByContext(wp, dc) {
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return !!dc.pattern;
     if (wp.type !== 'ground') return false;
-    // Havadaki (inişe gelen) uçak seçiliyken yalnızca 21L / 03R pisti üstündeki noktalar görünür
-    if (dc.airSel && !isLowerRunwayDot(wp)) return true;
+    // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
+    // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
+    if (dc.airSel) {
+      if (wp.category === 'stand') return !dc.apronNear;
+      if (!PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
+      if (hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id)) return true;
+      return false;
+    }
     // Patern uzaklığında ve daha uzakta: pist üstündeki yeşil noktalar hariç tüm yer noktaları gizli (uçak seçili olsun olmasın)
     if (dc.pattern) {
       if (!PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
@@ -3597,17 +3606,17 @@
       const tp = worldToScreen(AIRPORT.TOWER.x, AIRPORT.TOWER.y);
       ctx.save();
       ctx.beginPath();
-      ctx.arc(tp.sx, tp.sy, 7, 0, Math.PI * 2);
+      ctx.arc(tp.sx, tp.sy, 3.5, 0, Math.PI * 2);
       ctx.fillStyle = '#0ea5e9';
       ctx.fill();
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 0.9;
       ctx.strokeStyle = '#e0f2fe';
       ctx.stroke();
       if (camera.scale > 0.12) {
         ctx.fillStyle = '#bae6fd';
-        ctx.font = 'bold 9.5px Consolas, monospace';
+        ctx.font = 'bold 4.75px Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('TWR', tp.sx, tp.sy + 18);
+        ctx.fillText('TWR', tp.sx, tp.sy + 9);
       }
       ctx.restore();
     }
@@ -3633,7 +3642,7 @@
 
       if ((isHiddenAirDot(wp) || isHiddenGroundDot(wp)) && inDraftIdx < 0) return;
       if (isDotSuppressedByContext(wp, dotCtxNow) && inDraftIdx < 0) return;
-      const patternKeepDot = dotCtxNow.pattern && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
+      const patternKeepDot = (dotCtxNow.pattern || dotCtxNow.airSel) && wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id);
       if (wp.type === 'ground' && camera.scale < 0.055 && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
       if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && camera.scale < 0.105 && !isHovered && inDraftIdx < 0) return;
       if ((wp.category === 'stand' || wp.category === 'pushback') && camera.scale < 0.13 && !isHovered && inDraftIdx < 0) return;
@@ -3758,7 +3767,19 @@
     for (let i = 0; i < unitList.length; i++) {
       const u = unitList[i];
       liveIds.add(u.id);
-      if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) { orbitLabelAnchor.delete(u.id); continue; }
+      const isFm = u.unitType === 'FOLLOW_ME';
+      if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
+        orbitLabelAnchor.delete(u.id);
+        if (isFm) followMeFree.add(u.id);
+        continue;
+      }
+      if (isFm && !followMeFree.has(u.id)) {
+        // Follow Me: etiket varsayılan olarak marker'ın tam üstünde, hareketle birlikte gider
+        const fmInfo = getUnitTagLines(u);
+        labelOffsets.set(u.id, { dx: -fmInfo.w * 0.5, dy: -fmInfo.h - 10, pinned: true });
+        orbitLabelAnchor.delete(u.id);
+        continue;
+      }
       const pp = worldToScreen(u.rx, u.ry);
       let anc = orbitLabelAnchor.get(u.id);
       if (!anc) {
@@ -3775,6 +3796,7 @@
     for (const id of Array.from(orbitLabelAnchor.keys())) {
       if (!liveIds.has(id)) { orbitLabelAnchor.delete(id); labelOffsets.delete(id); }
     }
+    for (const id of Array.from(followMeFree)) { if (!liveIds.has(id)) followMeFree.delete(id); }
 
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
