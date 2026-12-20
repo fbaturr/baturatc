@@ -1325,6 +1325,7 @@
   }
 
   function applyCameraPreset(preset) {
+    zoomAnim = null;
     const w = cssW || window.innerWidth;
     const h = cssH || window.innerHeight - 46;
     if (preset === 'area10') {
@@ -1398,13 +1399,26 @@
     // Yakınlaştırma fare konumuna, uzaklaştırma ekranın tam ortasına göre
     const mx = zoomIn ? e.clientX - rect.left : rect.width / 2;
     const my = zoomIn ? e.clientY - rect.top : rect.height / 2;
-    const before = screenToWorld(mx, my);
-    const factor = zoomIn ? 1.16 : 1 / 1.16;
-    camera.scale = Math.max(camera.minScale, Math.min(camera.maxScale, camera.scale * factor));
-    const after = screenToWorld(mx, my);
-    camera.x += before.wx - after.wx;
-    camera.y += before.wy - after.wy;
+    const w0 = screenToWorld(mx, my);
+    const dY = Math.max(-100, Math.min(100, e.deltaY));
+    const factor = Math.exp(-dY * 0.0016);
+    const base = zoomAnim ? zoomAnim.target : camera.scale;
+    const target = Math.max(camera.minScale, Math.min(camera.maxScale, base * factor));
+    zoomAnim = { target, sx: mx, sy: my, wx: w0.wx, wy: w0.wy };
   }, { passive: false });
+
+  // Akıcı zoom: hedef zoom'a kare kare yaklaşılır, sabit nokta ekranda yerinde kalır
+  let zoomAnim = null;
+  function stepZoomAnim() {
+    if (!zoomAnim) return;
+    const z = zoomAnim;
+    let ns = camera.scale + (z.target - camera.scale) * 0.25;
+    if (Math.abs(z.target - ns) / z.target < 0.003) { ns = z.target; zoomAnim = null; }
+    camera.scale = ns;
+    const after = screenToWorld(z.sx, z.sy);
+    camera.x += z.wx - after.wx;
+    camera.y += z.wy - after.wy;
+  }
 
   // ============================================================================
   // SAĞ ALT RÜZGAR GÖSTERGESİ: hız yazısına tıkla -> yaz, oka basılı tut -> yön değiştir
@@ -3170,6 +3184,7 @@
   function renderRadar(nowMs) {
     const W = cssW;
     const H = cssH;
+    stepZoomAnim();
     if (stabilMode && selectedAircraftId && !isPanning && !draggingTag &&
         !(leftDownPos && leftDownPos.dragged) &&
         !(touchState && (touchState.dragged || touchState.mode === 'pinch'))) {
@@ -3841,19 +3856,32 @@
     requestAnimationFrame(renderRadar);
   }
 
-  // Kavşak kalkışı: seçili uçak bekleme noktasında durunca o noktanın yanına kalan pist mesafesi yazılır
+  // Kavşak kalkışı: seçili uçak E1/D1/C1/B1 taksi yoluna girip pist yönünde ilerlerken (bekleme noktasına kadar)
+  // o noktanın yanına kalan pist mesafesi yazılır
   const XTO_POINTS = [
-    { x: -1180, y: 46, m: 3250, sides: ['R'] },  // E1 (03R)
-    { x: -890, y: 46, m: 3042, sides: ['R'] },   // D1 (03R)
-    { x: -197, y: 46, m: 1876, sides: ['L', 'R'] }, // C1 (03R ve 21R)
-    { x: 986, y: 46, m: 2752, sides: ['R'] }     // B1 (21R)
+    { x: -1180, y: 46, m: 3250, sides: ['R'], path: [[-1180, 0], [-1180, 210]] },  // E1 (03R)
+    { x: -890, y: 46, m: 3042, sides: ['R'], path: [[-890, 0], [-890, 210]] },     // D1 (03R)
+    { x: -197, y: 46, m: 1876, sides: ['L', 'R'], path: [[-230, 0], [-80, 210]] }, // C1 (03R ve 21R)
+    { x: 986, y: 46, m: 2752, sides: ['L'], path: [[940, 0], [1005, 65], [1012, 125], [965, 175], [880, 210]] } // B1 (21R)
   ];
+  function distToPath(px, py, pts) {
+    let best = Infinity;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      const dx = x2 - x1, dy = y2 - y1;
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+      best = Math.min(best, Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)));
+    }
+    return best;
+  }
   function drawIntersectionTakeoffDist() {
     if (!selectedAircraftId) return;
     const ac = renderAcMap.get(selectedAircraftId);
-    if (!ac || SIM.isGroundVehicleUnit(ac.unitType) || ac.z > 2.5 || (ac.speedKt || 0) > 1.5) return;
+    if (!ac || SIM.isGroundVehicleUnit(ac.unitType) || ac.z > 2.5) return;
+    // Pist yönüne (y azalan) giden uçak; taksi yoluna girmiş (y<=195) ve bekleme çizgisini geçmemiş (y>=40)
+    if (Math.sin(ac.rHeading) > -0.3 || ac.ry > 195 || ac.ry < 40) return;
     for (const hp of XTO_POINTS) {
-      if (Math.hypot(ac.rx - hp.x, ac.ry - hp.y) > 40) continue;
+      if (distToPath(ac.rx, ac.ry, hp.path) > 28) continue;
       const p = worldToScreen(hp.x, hp.y);
       ctx.save();
       ctx.font = 'bold 14px Consolas, monospace';
@@ -3875,7 +3903,7 @@
 
   // Çağrı adı boyutu: radar merkezine (çemberlerin merkezi) uzaklığa göre.
   // 10 NM ve dışı = 3/10, patern (2 NM) ve içi = 10/10 (mevcut boyut); arası doğrusal.
-  const TAG_SIZE_MAX = 10, TAG_SIZE_MIN = 3, TAG_FAR_NM = 10, TAG_NEAR_NM = 2;
+  const TAG_SIZE_MAX = 10, TAG_SIZE_MIN = 5, TAG_FAR_NM = 10, TAG_NEAR_NM = 2;
   function tagSizeFactor(ac) {
     const dNm = Math.hypot(ac.rx, ac.ry + 105) / AIRPORT.NM_TO_M;
     const t = Math.max(0, Math.min(1, (TAG_FAR_NM - dNm) / (TAG_FAR_NM - TAG_NEAR_NM)));
@@ -4502,7 +4530,7 @@
     ctx.rotate(ac.rHeading);
     if (!isVeh) {
       // Uçak sembolü zoom ile ölçeklenir (varsayılan zoom 0.19 = mevcut boyut)
-      const acK = Math.max(0.3, camera.scale / 0.19);
+      const acK = Math.max(0.3, Math.min(1.2, camera.scale / 0.19)); // en büyük hali eski varsayılanın 1,2 katı
       ctx.scale(acK, acK);
     }
     ctx.fillStyle = color;
