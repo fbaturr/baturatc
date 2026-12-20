@@ -3365,6 +3365,45 @@
       return Math.max(120, (kt * KT_TO_MPS * 90) / (2 * Math.PI));
     }
 
+    // Downwind'e (NDW_n / SDW_n) giren uçak: aktif piste göre base'e döner, paterni dolanıp tekrar downwind'e girer; yeni komut gelene kadar sürer.
+    // Aktif pist 03 ise downwind batıya (base batı uçta), 21 ise doğuya (base doğu uçta) uçulur. Tüm tur downwind irtifasında kalır.
+    function startPatternLoop(ac, lastWpId, env) {
+      const m = /^(NDW|SDW)_(\d)$/.exec(String(lastWpId || ''));
+      if (!m) return false;
+      const pre = m[1];
+      const idx = parseInt(m[2], 10);
+      const west = isWind03Active();
+      const baseNear = pre === 'NDW' ? (west ? 'NP_W_MID' : 'NP_E_MID') : (west ? 'SP_W_MID' : 'SP_E_MID');
+      const baseFar = pre === 'NDW' ? (west ? 'NP_E_MID' : 'NP_W_MID') : (west ? 'SP_E_MID' : 'SP_W_MID');
+      const ids = [];
+      if (west) { for (let i = idx - 1; i >= 1; i--) ids.push(`${pre}_${i}`); }
+      else { for (let i = idx + 1; i <= 9; i++) ids.push(`${pre}_${i}`); }
+      ids.push(baseNear, baseFar);
+      if (west) { ids.push(`${pre}_9`, `${pre}_8`); }
+      else { ids.push(`${pre}_1`, `${pre}_2`); }
+      const dwZ = AIRPORT.WAYPOINT_MAP[`${pre}_1`] ? (AIRPORT.WAYPOINT_MAP[`${pre}_1`].z || AIRPORT.PATTERN_ALT_M) : AIRPORT.PATTERN_ALT_M;
+      const route = [];
+      for (const id of ids) {
+        const w = AIRPORT.WAYPOINT_MAP[id];
+        if (!w) return false;
+        route.push({ id: w.id, label: w.label, x: w.x, y: w.y, z: dwZ, type: w.type });
+      }
+      const spline = buildFilletPath({ x: ac.x, y: ac.y, z: ac.z, type: 'air' }, route, false, env);
+      if (!spline || !spline.pieces || spline.pieces.length === 0) return false;
+      ac.activeCommand = 'FLY';
+      ac.activeRoute = route;
+      ac.routeIndex = 0;
+      ac.spline = spline;
+      ac.splineS = 0;
+      ac.isLandingPhase = false;
+      ac.targetAirZ = dwZ;
+      ac.orbitCenter = null;
+      ac.holdAnchor = null;
+      const initTan = evalSpline2D(spline.pieces, spline.totalLen, 0).heading;
+      ac.aligningToSpline = Math.abs(angleDiff(initTan, ac.headingRad)) > 0.11;
+      return true;
+    }
+
     // Havadaki HOLD: uçak yavaşlayıp olduğu yerde durur (irtifasını korur)
     function startRacetrackHold(ac, env) {
       ac.holdAnchor = {
@@ -4203,6 +4242,7 @@
 
         if (ac.splineS >= sp.totalLen - 0.6) {
           const finalRouteTargetZ = ac.activeRoute.length > 0 ? ac.activeRoute[ac.activeRoute.length - 1].z : ac.z;
+          const finalRouteWpId = ac.activeRoute.length > 0 ? ac.activeRoute[ac.activeRoute.length - 1].id : null;
           const wasLineup = ac.activeCommand === 'LINEUP';
           const luRwyId = ac.lineupTargetRunway;
           const luHdg = ac.lineupFinalHeading;
@@ -4256,6 +4296,8 @@
             };
           } else if (ac.activeCommand === 'HOLD') {
             startRacetrackHold(ac, env);
+          } else if (ac.activeCommand === 'FLY' && !env.isVehicle && ac.z > 4 && startPatternLoop(ac, finalRouteWpId, env)) {
+            // Downwind'de biten rota: uçak aktif piste göre paterni sınırsız dolanır
           } else {
             ac.targetAirZ = Math.max(90, finalRouteTargetZ || ac.z);
             ac.isLandingPhase = false;

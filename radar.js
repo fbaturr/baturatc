@@ -1933,11 +1933,24 @@
     'R03R_MID__R03R_B_1',
     'R03R_B__R03R_F_2'
   ]);
+  // 03L/21R pistindeki karşılık gelen yeşil noktalar; "03L/21R noktalarını gizle" kapalıyken 03R/21L gibi davranır
+  const PATTERN_ZOOM_KEEP_IDS_UPPER = new Set([
+    'R03L_TDZ__R03L_E_2',
+    'R03L_E__R03L_D_1',
+    'R03L_E__R03L_D_2',
+    'R03L_C',
+    'R03L_B',
+    'R03L_F__R21R_TDZ_1'
+  ]);
+  PATTERN_ZOOM_KEEP_IDS_UPPER.forEach((id) => PATTERN_ZOOM_KEEP_IDS.add(id));
   function isRunwaySurfaceDot(wp) {
     return wp.type === 'ground' && Math.abs(wp.x) <= 1880 && (Math.abs(wp.y) <= 23 || Math.abs(wp.y + 210) <= 23);
   }
   function isLowerRunwayDot(wp) {
-    return wp.type === 'ground' && Math.abs(wp.x) <= 1880 && Math.abs(wp.y) <= 23;
+    if (wp.type !== 'ground' || Math.abs(wp.x) > 1880) return false;
+    if (Math.abs(wp.y) <= 23) return true;
+    // 03L/21R gösteriliyorsa üst pist de 03R/21L ile aynı görünürlük kuralına uyar
+    return !hide03L21R && Math.abs(wp.y + 210) <= 23;
   }
   // Her karede bir kez hesaplanır: seçili uçak havada mı, zoom patern uzaklığında mı?
   function dotContext() {
@@ -1951,7 +1964,10 @@
     if (wp.type !== 'ground') return false;
     // Havadaki (inişe gelen) uçak seçiliyken yalnızca 21L / 03R pisti üstündeki noktalar görünür
     if (dc.airSel && !isLowerRunwayDot(wp)) return true;
-    if (dc.pattern && isRunwaySurfaceDot(wp) && !PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
+    if (dc.pattern && isRunwaySurfaceDot(wp)) {
+      if (!PATTERN_ZOOM_KEEP_IDS.has(wp.id)) return true;
+      if (hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id)) return true;
+    }
     return false;
   }
 
@@ -3585,7 +3601,8 @@
         const baseR = isStand
           ? Math.max(2.8, Math.min(4.8, camera.scale * 13))
           : Math.max(2.4, Math.min(4.0, camera.scale * 11));
-        const r = isHovered ? 6.5 : inDraftIdx >= 0 ? 5.8 : baseR;
+        const greenR = 2.5 * Math.max(1.8, Math.min(4.0, camera.scale * 20));
+        const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#22c55e' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
@@ -3691,7 +3708,7 @@
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
       const dimUnit = focusMode && selectedAircraftId && unitList[i].id !== selectedAircraftId;
-      if (dimUnit) ctx.globalAlpha = 0.55;
+      if (dimUnit) ctx.globalAlpha = 0.38;
       drawUnitTarget(unitList[i], nowMs || 0, tagLayout.get(unitList[i].id));
       if (dimUnit) ctx.globalAlpha = 1;
     }
@@ -4123,7 +4140,7 @@
     } else if ((cmd === 'ORBIT_L' || cmd === 'ORBIT_R' || cmd === 'ORBIT') && ac.orbitCenter) {
       const oc = worldToScreen(ac.orbitCenter.x, ac.orbitCenter.y);
       ctx.beginPath();
-      ctx.arc(oc.sx, oc.sy, ac.orbitCenter.radius * camera.scale, 0, Math.PI * 2);
+      ctx.arc(oc.sx, oc.sy, ac.orbitCenter.radius * camera.scale * 0.5, 0, Math.PI * 2);
       ctx.setLineDash([6, 5]);
       ctx.strokeStyle = '#60a5fa';
       ctx.lineWidth = 1.2;
@@ -4196,7 +4213,7 @@
       ctx.stroke();
     } else if ((ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && ac.orbitCenter) {
       const oc = worldToScreen(ac.orbitCenter.x, ac.orbitCenter.y);
-      const rPx = ac.orbitCenter.radius * camera.scale;
+      const rPx = ac.orbitCenter.radius * camera.scale * 0.5;
       ctx.beginPath();
       ctx.arc(oc.sx, oc.sy, rPx, 0, Math.PI * 2);
       ctx.setLineDash([6, 5]);
@@ -4228,7 +4245,10 @@
       PERSON: '#2dd4bf',
       TRUCK: '#a3e635'
     };
-    const color = isVeh
+    const SEL_YELLOW = '#facc15';
+    const color = isSelected
+      ? SEL_YELLOW
+      : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
       : ac.isHeli
       ? '#f87171'
@@ -4401,7 +4421,7 @@
     ctx.beginPath();
     ctx.moveTo(p.sx, p.sy);
     ctx.lineTo(nearX, nearY);
-    ctx.strokeStyle = isVeh ? 'rgba(255, 26, 26, 0.75)' : 'rgba(203, 213, 225, 0.62)';
+    ctx.strokeStyle = isSelected ? 'rgba(250, 204, 33, 0.85)' : isVeh ? 'rgba(255, 26, 26, 0.75)' : 'rgba(203, 213, 225, 0.62)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
@@ -4417,8 +4437,8 @@
     }
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
-    const pink = !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
-    ctx.fillStyle = isVeh ? VEH_RED : (pink || color);
+    const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
+    ctx.fillStyle = isSelected ? SEL_YELLOW : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const tX = isVeh ? 4 : 7;
@@ -4438,40 +4458,6 @@
       ctx.font = '11px Consolas, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20);
-    }
-    if (isSelected) {
-      // Seçim işaretçisi: etiketle aynı renk, ince; yazıların silüetini ip gibi sıkıca sarar
-      ctx.strokeStyle = isVeh ? VEH_RED : (pink || color);
-      ctx.lineWidth = 1;
-      ctx.setLineDash([]);
-      if (isVeh) {
-        ctx.strokeRect(tagX - 2, tagY - 2, boxW + 4, boxH + 4);
-      } else {
-        const PAD = 2;
-        ctx.font = 'bold 15px Consolas, monospace';
-        const w1 = ctx.measureText(line1).width;
-        ctx.font = '11px Consolas, monospace';
-        const w2 = line2 ? ctx.measureText(line2).width : 0;
-        const L1 = tagX + 7 - PAD, R1 = tagX + 7 + w1 + PAD;
-        const cx2 = tagX + boxW / 2;
-        const L2 = cx2 - w2 / 2 - PAD, R2 = cx2 + w2 / 2 + PAD;
-        const T1 = tagY + 4;
-        const Y1 = tagY + 19.5;
-        const B = line2 ? tagY + 32 : Y1;
-        const peakY = triBase - triH - 2;
-        const pts = line2
-          ? [[triCx, peakY, 1], [R1, T1, 3], [R1, Y1, 2], [R2, Y1, 2], [R2, B, 3], [L2, B, 3], [L2, Y1, 2], [L1, Y1, 2], [L1, T1, 3]]
-          : [[triCx, peakY, 1], [R1, T1, 3], [R1, B, 3], [L1, B, 3], [L1, T1, 3]];
-        const n = pts.length;
-        ctx.beginPath();
-        ctx.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2);
-        for (let i = 0; i < n; i++) {
-          const a = pts[i], b = pts[(i + 1) % n];
-          ctx.arcTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]);
-        }
-        ctx.closePath();
-        ctx.stroke();
-      }
     }
     ctx.restore();
 

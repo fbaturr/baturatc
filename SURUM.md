@@ -1,8 +1,12 @@
 # BATURATC sürüm notları
 
-Güncel sürüm: **v1.2.0** (16 Aralık 2026)
+Güncel sürüm: **v1.2.1** (21 Aralık 2026)
 
 ## Sürümler
+
+### v1.2.1
+- Downwind'de biten rota: uçak aktif piste göre base'e döner ve paterni sınırsız dolanır (yeni komuta kadar).
+- Radar: yeşil pist noktaları 2,5x ve zoom'la ölçeklenir; 03L/21R yeşil noktaları kutucuğa bağlı; orbit işaretçisi yarı çap; odak modu soluk 0.38; seçili uçak sarı.
 
 ### v1.2.0
 - **PAS (pas geçme / go-around):** iniş yaklaşmasındaki uçak inişi iptal eder, mevcut yönde pattern irtifasına (650 ft) tırmanır. Yerdeki veya iniş safhasında olmayan uçakta uyarı verir. Komut kutusunda TAXI/FLY'ın solundaki ince düğme.
