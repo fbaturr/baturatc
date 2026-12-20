@@ -2009,7 +2009,7 @@
   }
   function isDotSuppressedByContext(wp, dc) {
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
-    if (wp.type === 'air') return !!dc.pattern;
+    if (wp.type === 'air') return !!dc.pattern && !dc.airSel; // havadaki uçak seçiliyken hava noktaları (5NM, 10NM, downwind…) görünür kalır
     if (wp.type !== 'ground') return false;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
     // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
@@ -3661,10 +3661,10 @@
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#ff4fa3' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#e8ff00' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#500724' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#4d5200' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
@@ -4262,6 +4262,14 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    // Merkezde: tamamlanan tam tur sayısı (uçak seçili olsun olmasın)
+    ctx.save();
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = `bold ${Math.max(9, Math.min(14, R * 0.9))}px Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(o.revs || 0), c.sx, c.sy);
+    ctx.restore();
     return c;
   }
 
@@ -4327,14 +4335,7 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
     } else if ((ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && ac.orbitCenter) {
-      const oc = drawOrbitRing(ac, 2);
-      // Merkezde: tamamlanan tam tur sayısı
-      ctx.fillStyle = '#93c5fd';
-      ctx.font = 'bold 14px Consolas, monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(ac.orbitCenter.revs || 0), oc.sx, oc.sy);
-      ctx.textBaseline = 'alphabetic';
+      drawOrbitRing(ac, 2);
     }
     ctx.restore();
   }
