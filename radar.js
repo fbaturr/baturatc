@@ -2005,6 +2005,8 @@
     };
   }
   function isDotSuppressedByContext(wp, dc) {
+    // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
+    if (wp.type === 'air') return !!dc.pattern;
     if (wp.type !== 'ground') return false;
     // Havadaki (inişe gelen) uçak seçiliyken yalnızca 21L / 03R pisti üstündeki noktalar görünür
     if (dc.airSel && !isLowerRunwayDot(wp)) return true;
@@ -3646,14 +3648,14 @@
         const baseR = isStand
           ? Math.max(2.8, Math.min(4.8, camera.scale * 13))
           : Math.max(2.4, Math.min(4.0, camera.scale * 11));
-        const greenR = Math.max(4, Math.min(6, camera.scale * 22)); // yakınlaşınca aşırı büyümesin, uzakta da fark edilsin
+        const greenR = Math.max(4.6, Math.min(6.9, camera.scale * 25.3)); // yakınlaşınca aşırı büyümesin, uzakta da fark edilsin
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#22c55e' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ca8a04' : patternKeepDot ? '#ff4fa3' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#052e16' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#422006' : patternKeepDot ? '#500724' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
