@@ -82,6 +82,7 @@
   const followMeReleaseAt = new Map(); // Follow Me etiketi bırakılma zamanı (5 sn sonra geri döner)
   const followMeFree = new Set(); // elle sürüklenen Follow Me etiketleri (diğerleri hep marker'ın tam üstünde)
   const resolvedTagPos = new Map(); // acId -> { x, y }
+  const tagZoneState = new Map(); // acId -> 'pattern' | 'inside' | null (çağrı adı bölge kuralı)
   let draggingTag = null;
   let scrubbingReplay = false;
 
@@ -4049,6 +4050,7 @@
       const u = unitList[i];
       liveIds.add(u.id);
       const isFm = u.unitType === 'FOLLOW_ME';
+      updateTagZone(u);
       if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
         orbitLabelAnchor.delete(u.id);
         if (isFm) { followMeFree.add(u.id); followMeReleaseAt.delete(u.id); }
@@ -4068,6 +4070,18 @@
         // Follow Me: etiket varsayılan olarak marker'ın tam üstünde, hareketle birlikte gider
         const fmInfo = getUnitTagLines(u);
         labelOffsets.set(u.id, { dx: -fmInfo.w * 0.5, dy: -fmInfo.h - 7, pinned: true });
+        orbitLabelAnchor.delete(u.id);
+        continue;
+      }
+      if (u._tagZone === 'pattern') {
+        // Paternde: etiket uçağın hemen dışında (kuzey: üst, güney: alt, batı/doğu base: yan) ve onunla birlikte hareket eder
+        const inf = getUnitTagLines(u);
+        const g = 13;
+        let dx = -inf.w * 0.5, dy = -inf.h - g;
+        if (u._patEdge === 'S') { dy = g; }
+        else if (u._patEdge === 'W') { dx = -inf.w - g; dy = -inf.h * 0.5; }
+        else if (u._patEdge === 'E') { dx = g; dy = -inf.h * 0.5; }
+        labelOffsets.set(u.id, { dx, dy, pinned: true });
         orbitLabelAnchor.delete(u.id);
         continue;
       }
@@ -4097,6 +4111,7 @@
       if (!liveIds.has(id)) { orbitLabelAnchor.delete(id); labelOffsets.delete(id); }
     }
     for (const id of Array.from(followMeFree)) { if (!liveIds.has(id)) followMeFree.delete(id); }
+    for (const id of Array.from(tagZoneState.keys())) { if (!liveIds.has(id)) tagZoneState.delete(id); }
 
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
@@ -4174,6 +4189,67 @@
       });
       ctx.restore();
       break;
+    }
+  }
+
+  // ---- Patern bölge kuralları (çağrı adı) ----
+  // 'pattern': paternde (downwind/base) uçan uçak; etiketi uçağın hemen dışında (üst/alt/yan) onu takip eder, patern içine giremez.
+  // 'inside': yerdeki uçak (veya kalkıp henüz patern çizgilerinden çıkmamış); etiketi patern dışına çıkamaz.
+  // Final yapıp inen uçak: kısıt yok, etiket patern içine girebilir.
+  function patternHalf() { return { px: AIRPORT.PAT_X || 3404, py: AIRPORT.PAT_Y || 1460 }; }
+
+  function updateTagZone(u) {
+    if (SIM.isGroundVehicleUnit(u.unitType)) { u._tagZone = null; u._patEdge = null; return; }
+    const { px, py } = patternHalf();
+    const airborne = (u.z || 0) > 2.5;
+    const prev = tagZoneState.get(u.id) || null;
+    let zone = null, edge = null;
+    if (!airborne) {
+      zone = 'inside';
+    } else {
+      const hx = Math.abs(Math.cos(u.rHeading)), hy = Math.abs(Math.sin(u.rHeading));
+      const maxD = prev === 'pattern' ? 550 : 450;
+      const minT = prev === 'pattern' ? 0.45 : 0.6;
+      const edges = [
+        { id: 'N', d: Math.abs(u.ry + py), ok: Math.abs(u.rx) <= px + maxD, t: hx },
+        { id: 'S', d: Math.abs(u.ry - py), ok: Math.abs(u.rx) <= px + maxD, t: hx },
+        { id: 'W', d: Math.abs(u.rx + px), ok: Math.abs(u.ry) <= py + maxD, t: hy },
+        { id: 'E', d: Math.abs(u.rx - px), ok: Math.abs(u.ry) <= py + maxD, t: hy }
+      ].filter((e) => e.ok && e.d <= maxD && e.t >= minT).sort((a, b) => a.d - b.d);
+      if (edges.length) {
+        zone = 'pattern';
+        edge = edges[0].id;
+      } else if (prev === 'inside' && Math.abs(u.rx) <= px && Math.abs(u.ry) <= py) {
+        zone = 'inside'; // kalkış sonrası patern çizgilerinden çıkana kadar
+      }
+    }
+    u._tagZone = zone;
+    u._patEdge = edge;
+    tagZoneState.set(u.id, zone);
+  }
+
+  function patternRectScreen() {
+    const { px, py } = patternHalf();
+    const a = worldToScreen(-px, -py);
+    const b = worldToScreen(px, py);
+    return { x0: Math.min(a.sx, b.sx), y0: Math.min(a.sy, b.sy), x1: Math.max(a.sx, b.sx), y1: Math.max(a.sy, b.sy) };
+  }
+
+  function applyPatternZone(it, R) {
+    if (!it.zone) return;
+    if (it.zone === 'inside') {
+      const m = 3;
+      const minX = R.x0 + m, maxX = R.x1 - it.w - m;
+      const minY = R.y0 + m, maxY = R.y1 - it.h - m;
+      it.x = minX > maxX ? (R.x0 + R.x1 - it.w) / 2 : Math.max(minX, Math.min(maxX, it.x));
+      it.y = minY > maxY ? (R.y0 + R.y1 - it.h) / 2 : Math.max(minY, Math.min(maxY, it.y));
+    } else if (it.zone === 'pattern') {
+      const overlaps = it.x < R.x1 && it.x + it.w > R.x0 && it.y < R.y1 && it.y + it.h > R.y0;
+      if (!overlaps) return;
+      if (it.edge === 'N') it.y = R.y0 - it.h - 2;
+      else if (it.edge === 'S') it.y = R.y1 + 2;
+      else if (it.edge === 'W') it.x = R.x0 - it.w - 2;
+      else if (it.edge === 'E') it.x = R.x1 + 2;
     }
   }
 
@@ -4535,6 +4611,7 @@
   function computeLabelLayout(units, W, H) {
     readPanelWall();
     updateLabelNoGoScreen();
+    const patR = patternRectScreen();
     const items = [];
     for (let i = 0; i < units.length; i++) {
       const ac = units[i];
@@ -4558,6 +4635,8 @@
         h: info.h,
         pinned: !!off.pinned,
         veh: SIM.isGroundVehicleUnit(ac.unitType),
+        zone: ac._tagZone || null,
+        edge: ac._patEdge || null,
         info
       });
     }
@@ -4603,6 +4682,7 @@
         }
         for (let i = 0; i < items.length; i++) {
           pushRectOutOfCornerWalls(items[i], W, H);
+          applyPatternZone(items[i], patR);
         }
         if (!movedAny) break;
       }
@@ -4611,6 +4691,7 @@
     for (let i = 0; i < items.length; i++) {
       pushRectOutOfCornerWalls(items[i], W, H);
       pushRectOutOfNoGo(items[i], W, H);
+      applyPatternZone(items[i], patR);
     }
 
     const out = new Map();
@@ -4623,9 +4704,10 @@
         rx = prev.x + (it.x - prev.x) * 0.38;
         ry = prev.y + (it.y - prev.y) * 0.38;
       }
-      const clamped = { x: rx, y: ry, w: it.w, h: it.h, veh: it.veh };
+      const clamped = { x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, zone: it.zone, edge: it.edge };
       pushRectOutOfCornerWalls(clamped, W, H);
       pushRectOutOfNoGo(clamped, W, H);
+      applyPatternZone(clamped, patR);
       rx = clamped.x;
       ry = clamped.y;
       resolvedTagPos.set(it.id, { x: rx, y: ry });
@@ -4983,7 +5065,7 @@
       nearY = triBase - triH;
     }
     // Follow Me etiketi varsayılan (simgenin tam üstü) konumdayken çizgi çizilmez
-    const fmNoLine = ac.unitType === 'FOLLOW_ME' && !followMeFree.has(ac.id);
+    const fmNoLine = (ac.unitType === 'FOLLOW_ME' && !followMeFree.has(ac.id)) || (ac._tagZone === 'pattern' && !(draggingTag && draggingTag.id === ac.id));
     if (!fmNoLine) {
     ctx.beginPath();
     ctx.moveTo(p.sx, p.sy);

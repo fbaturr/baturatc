@@ -2286,8 +2286,28 @@
           if (ac._prevD5 !== undefined && ac._prevD5 >= 9260 && d5 < 9260 && ac.z > 20) {
             const dir5 = Math.abs(dy5) >= Math.abs(dx5) ? (dy5 < 0 ? 'WEST' : 'EAST') : (dx5 < 0 ? 'SOUTH' : 'NORTH');
             pushAlert('nm5', ac.callsign, `${ac.callsign} 5NM ${dir5} OF AERODROME`);
+            // 10 NM'den gelen komutsuz uçak: 5 NM'i geçince 60 sn sayaç başlar
+            if (ac.axisArrival && ac.axisFive && !ac.fiveReturned && ac.fiveTimer === null) ac.fiveTimer = 0;
           }
           ac._prevD5 = d5;
+          // 60 sn içinde komut almadıysa: geçtiği 5 NM noktasına geri ışınlanır, uyarı tekrarlanır, bu sefer orada durup bekler
+          if (ac.axisArrival && ac.fiveTimer !== null && ac.fiveTimer !== undefined && ac.fiveTimer >= 60 && !ac.fiveReturned) {
+            const fw = AIRPORT.WAYPOINT_MAP[ac.axisFive];
+            if (fw) {
+              ac.x = fw.x; ac.y = fw.y;
+              if (fw.z) { ac.z = fw.z; ac.targetAirZ = fw.z; }
+              ac.vzMps = 0;
+              ac.speedKt = 0;
+              ac.axisArrival = ac.axisFive; // artık bu noktada durur
+              ac.waitHold = true;
+              ac.fiveReturned = true;
+              ac.fiveTimer = null;
+              const fdx = fw.x, fdy = fw.y + 105;
+              const fdir = Math.abs(fdy) >= Math.abs(fdx) ? (fdy < 0 ? 'WEST' : 'EAST') : (fdx < 0 ? 'SOUTH' : 'NORTH');
+              pushAlert('nm5', ac.callsign, `${ac.callsign} 5NM ${fdir} OF AERODROME`);
+              ac._prevD5 = Math.hypot(fdx, fdy);
+            }
+          }
 
           // 2) Orta eksendeki downwind hareket noktaları (N: WEST girişi, S: EAST girişi), içeriye doğru geçerken
           const hd = ac.headingRad || 0;
@@ -2573,6 +2593,17 @@
       return null;
     }
 
+    // Eksen girişinin 5 NM noktası (10 NM'den gelen uçak buradan geçer)
+    function axisFivePointFor(wp) {
+      if (!wp || !wp.id) return null;
+      let m;
+      if (/^N_/.test(wp.id)) return 'N_5NM';
+      if (/^S_/.test(wp.id)) return 'S_5NM';
+      if ((m = /^W_(03[LR])_/.exec(wp.id))) return `W_${m[1]}_5NM`;
+      if ((m = /^E_(21[LR])_/.exec(wp.id))) return `E_${m[1]}_5NM`;
+      return null;
+    }
+
     function createAircraft(cfg) {
       nextAcSeq++;
       const unitType = cfg.unitType || 'AIRCRAFT';
@@ -2669,6 +2700,9 @@
         lastActionState: null,
         // N_/S_/W_/E_ eksen girişinden gelen uçak: komut almazsa ilgili eksen noktasında (NDW_5, SDW_5, F03x_OUTER, F21x_OUTER) durup bekler
         axisArrival: (isAirSpawn && !isVeh) ? axisStopPointFor(wp) : null,
+        axisFive: (isAirSpawn && !isVeh) ? axisFivePointFor(wp) : null,
+        fiveTimer: null,
+        fiveReturned: false,
         waitHold: false
       };
 
@@ -2800,6 +2834,9 @@
         ac.activeCommand = 'FLY';
         // Işınlanılan nokta bir eksen girişiyse (N/S/W/E) uçak oradan gelen gibi davranır: komut almazsa ilgili noktada durur
         ac.axisArrival = axisStopPointFor(targetWp);
+        ac.axisFive = axisFivePointFor(targetWp);
+        ac.fiveTimer = null;
+        ac.fiveReturned = false;
         ac.waitHold = false;
       } else {
         ac.axisArrival = null;
@@ -3813,7 +3850,8 @@
       // Eksen girişi bekleme durumu: herhangi bir komut gelince biter
       if (ac.axisArrival) {
         const uncommanded = ac.activeCommand === 'FLY' && !ac.spline && (!ac.activeRoute || (ac.routeIndex || 0) >= ac.activeRoute.length);
-        if (!uncommanded) { ac.axisArrival = null; ac.waitHold = false; }
+        if (!uncommanded) { ac.axisArrival = null; ac.waitHold = false; ac.fiveTimer = null; }
+        else if (ac.fiveTimer !== null && ac.fiveTimer !== undefined) ac.fiveTimer += dt; // 5 NM geçişinden sonra geçen süre
       }
 
       // 0a. TOUCH AND GO: temas sonrası ~3 sn pistte gider, sonra yeniden kalkıp devam eder
