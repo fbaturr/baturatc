@@ -377,3 +377,5 @@ html, body {
 .atis-desk-unit .awos { box-shadow: none; border-radius: 9px; }
 
 .twr-mini-btn, .compass-tape-wrap { background: transparent !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); }
+.awos-clock { position: fixed; right: 10px; bottom: 10px; z-index: 15; padding: 6px 10px; border-radius: 8px; background: #f3f4f6; color: #111827; font: bold 14px Arial, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; }
+.awos-clock:empty { display: none; }

@@ -110,7 +110,11 @@
     drawTowerWindCircle(displayWindDir, displayWindKt);
   }
 
+  let lastWindKey = '';
   function drawTowerWindCircle(windDeg, windKt) {
+    const wKey = `${Math.round(windDeg * 2)}|${Math.round(windKt)}|${atis.windGustOn ? atis.windGustSpeed : 0}|${atis.temp}|${atis.dewPoint}|${atis.qnh}`;
+    if (wKey === lastWindKey) return;
+    lastWindKey = wKey;
     document.getElementById('awosT').textContent = Number(atis.temp).toFixed(1);
     document.getElementById('awosTd').textContent = Number(atis.dewPoint).toFixed(1);
     document.getElementById('awosQnh').textContent = Number(atis.qnh).toFixed(2);
@@ -297,6 +301,39 @@
       lookSens = Number(inp.value);
       lbl.textContent = lookSens + '%';
       try { localStorage.setItem('baturatc_towerSens', String(lookSens)); } catch (_) { /* yoksay */ }
+    });
+  })();
+
+  // Görüntü kalitesi (%), sol üstteki Ayarlar'dan değiştirilir (düşük = daha akıcı)
+  let qualityPct = 100;
+  try { qualityPct = Number(localStorage.getItem('baturatc_towerQuality')) || qualityPct; } catch (_) { /* yoksay */ }
+  (function initQuality() {
+    const inp = document.getElementById('inpQuality');
+    const lbl = document.getElementById('lblQuality');
+    if (!inp || !lbl) return;
+    inp.value = qualityPct;
+    lbl.textContent = qualityPct + '%';
+    inp.addEventListener('input', () => {
+      qualityPct = Number(inp.value);
+      lbl.textContent = qualityPct + '%';
+      try { localStorage.setItem('baturatc_towerQuality', String(qualityPct)); } catch (_) { /* yoksay */ }
+      resizeAllCanvases();
+    });
+  })();
+
+  // ATIS ekranı boyutu (%), sol üstteki Ayarlar'dan değiştirilir
+  let atisScale = 100;
+  try { atisScale = Number(localStorage.getItem('baturatc_towerAtisSize')) || atisScale; } catch (_) { /* yoksay */ }
+  (function initAtisSize() {
+    const inp = document.getElementById('inpAtisSize');
+    const lbl = document.getElementById('lblAtisSize');
+    if (!inp || !lbl) return;
+    inp.value = atisScale;
+    lbl.textContent = atisScale + '%';
+    inp.addEventListener('input', () => {
+      atisScale = Number(inp.value);
+      lbl.textContent = atisScale + '%';
+      try { localStorage.setItem('baturatc_towerAtisSize', String(atisScale)); } catch (_) { /* yoksay */ }
     });
   })();
 
@@ -685,7 +722,7 @@
     const [r0, u0, f0] = basis(0, -0.18);
     const [r, u, f] = [r0, u0, f0];
     const W = el.offsetWidth, H = el.offsetHeight;
-    const hw = 1.15, hh = hw * H / W, tilt = 0; // 0 = ekrana dümdüz (yatık değil)
+    const hw = 1.15 * atisScale / 100, hh = hw * H / W, tilt = 0; // 0 = ekrana dümdüz (yatık değil)
     const k = window.innerHeight / 2 / Math.tan((110 * Math.PI) / 360);
     // köşeler: sol üst, sağ üst, sağ alt, sol alt
     const pts = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([s, v]) => {
@@ -3310,10 +3347,17 @@
 
   // Netlik: dokunmatik cihazda DPR tavanı 2; kare süresi çok uzarsa çözünürlük en fazla %15 düşer
   let resScale = 1;
+  const MAX_RENDER_PIXELS = 2500000; // yaklaşık 1080p
   function resizeAllCanvases() {
-    const dpr = Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 2 : 2) * resScale;
-    const w = Math.floor(window.innerWidth * dpr);
-    const h = Math.floor(window.innerHeight * dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * resScale * (qualityPct / 100);
+    let w = Math.floor(window.innerWidth * dpr);
+    let h = Math.floor(window.innerHeight * dpr);
+    // Tam ekranda piksel sayısı çok artıp takılma yapmasın diye toplam piksel üst sınırı
+    if (w * h > MAX_RENDER_PIXELS) {
+      const k = Math.sqrt(MAX_RENDER_PIXELS / (w * h));
+      w = Math.floor(w * k);
+      h = Math.floor(h * k);
+    }
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -3327,6 +3371,7 @@
   resizeAllCanvases();
 
   let dwXCache = null;
+  let lastWindTxt = '';
   let lastFrameTime = performance.now();
   let slowAccumMs = 0, fastAccumMs = 0;
 
@@ -3337,8 +3382,8 @@
     lastFrameTime = now;
     if (rawMs > 34) { slowAccumMs += rawMs; fastAccumMs = 0; }
     else if (rawMs < 20) { fastAccumMs += rawMs; slowAccumMs = 0; }
-    if (slowAccumMs > 1500 && resScale > 0.85) {
-      resScale = Math.max(0.85, resScale - 0.05); slowAccumMs = 0; resizeAllCanvases();
+    if (slowAccumMs > 1500 && resScale > 0.6) {
+      resScale = Math.max(0.6, resScale - 0.05); slowAccumMs = 0; resizeAllCanvases();
     } else if (fastAccumMs > 8000 && resScale < 1) {
       resScale = Math.min(1, resScale + 0.1); fastAccumMs = 0; resizeAllCanvases();
     }
@@ -3384,9 +3429,10 @@
     displayWindKt += (targetWSpd - displayWindKt) * Math.min(1, dt * 4.2);
     const liveDirInt = Math.round(displayWindDir) || 360;
     const gustTxt = atis.windGustOn ? ` G${atis.windGustSpeed || (atis.windSpeed + 10)}` : '';
-    document.getElementById('atisWindDegText').textContent = atis.windVariable
+    const windTxt = atis.windVariable
       ? `VRB ${String(liveDirInt).padStart(3, '0')}°${gustTxt}`
       : `${String(liveDirInt).padStart(3, '0')}°${gustTxt}`;
+    if (windTxt !== lastWindTxt) { lastWindTxt = windTxt; document.getElementById('atisWindDegText').textContent = windTxt; }
     drawTowerWindCircle(displayWindDir, displayWindKt);
 
     const isOvercast = weather && weather.precip !== 'NONE' ? 1.0 : 0.0;

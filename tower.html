@@ -60,6 +60,10 @@
     </div>
     <div style="margin-top:10px">Fare hassasiyeti: <b id="lblLookSens">50%</b></div>
     <input type="range" id="inpLookSens" min="10" max="150" step="5" value="50" style="width:100%;margin-top:6px" />
+    <div style="margin-top:12px">ATIS ekranı boyutu: <b id="lblAtisSize">100%</b></div>
+    <input type="range" id="inpAtisSize" min="40" max="200" step="5" value="100" style="width:100%;margin-top:6px" />
+    <div style="margin-top:12px">Görüntü kalitesi: <b id="lblQuality">100%</b></div>
+    <input type="range" id="inpQuality" min="40" max="100" step="5" value="100" style="width:100%;margin-top:6px" />
   </aside>
 
   <div class="tower-corner-controls">
@@ -99,7 +103,7 @@
   <!-- FRONT LOWER-DESK ATIS DISPLAY (Positioned neatly so Taxiway Alpha & Airfield are 100% visible!) -->
   <section class="atis-desk-unit" aria-label="Kule ATIS Ekranı">
 <div class="awos"><canvas id="roseL" width="300" height="300"></canvas>
-<table><tr><td>T</td><td id="awosT">-</td><td>°C</td></tr><tr><td>Td</td><td id="awosTd">-</td><td>°C</td></tr><tr><td>QNH</td><td id="awosQnh">-</td><td>hPa</td></tr><tr><td id="awosZ" colspan="3" style="text-align:center"></td></tr></table>
+<table><tr><td>T</td><td id="awosT">-</td><td>°C</td></tr><tr><td>Td</td><td id="awosTd">-</td><td>°C</td></tr><tr><td>QNH</td><td id="awosQnh">-</td><td>hPa</td></tr></table>
 <canvas id="roseR" width="300" height="300"></canvas></div>
     <div class="atis-unit-bezel">
       <div class="atis-wind-module">
@@ -138,6 +142,8 @@
       </div>
     </div>
   </section>
+
+  <div id="awosZ" class="awos-clock"></div>
 
   <script src="engine.js?v=20261321"></script>
   <script src="tower.js?v=20261304"></script>
