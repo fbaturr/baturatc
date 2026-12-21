@@ -605,14 +605,15 @@
   // Sol üst uyarı yığını: KONTROL DIŞI (kırmızı), ORBIT, AIRBORNE, ON THE GROUND, PAS, TOUCH AND GO
   let seenAlertId = null;
   const tagAlertEls = new Map();
+  const alertRings = new Map(); // çağrı adı -> { kind, until } (uyarı halkası)
   const ALERT_STYLES = {
     ooc: { bg: 'rgba(127,29,29,.92)', fg: '#fecaca', bd: '#ef4444', blink: true, ms: 8000 },
     orbit: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
-    air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 8000 },
-    ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 8000 },
+    air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 6000 },
+    ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 6000 },
     nm5: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
-    pas: { bg: 'rgba(131,24,67,.94)', fg: '#fbcfe8', bd: '#ec4899', ms: 8000 },
-    tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 30000 }
+    pas: { bg: 'rgba(131,24,67,.94)', fg: '#fbcfe8', bd: '#ec4899', ms: 6000 },
+    tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 6000 }
   };
   const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:6px;vertical-align:-2px" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
   // Kısayol düğmesinin (PAS = GOAROUND, TAG = TOUCHGO) gerçek renklerini okur; bulunamazsa yedek renk kullanılır
@@ -638,6 +639,12 @@
     box.style.left = Math.round(cr.left + cr.width / 2) + 'px';
   }
   // Her uyarı türünün kendi ayarı: boyut, konum, kutucuk, yazı rengi
+  // Uyarının ekranda (ve uçak halkasının) kalma süresi: ayarlardaki 'Süre' yoksa varsayılan
+  function alertMs(kind) {
+    const key = kind === 'tag_done' ? 'tag_start' : kind;
+    const sec = Number(alCfg(key).sec);
+    return sec > 0 ? sec * 1000 : (ALERT_STYLES[key] || ALERT_STYLES.orbit).ms;
+  }
   function alCfg(kind) {
     return Object.assign({ size: 100, x: 0, y: 0, box: !['orbit', 'nm5', 'crash'].includes(kind), color: '' }, (ui.al || {})[kind]);
   }
@@ -710,6 +717,9 @@
   }
   function showRadarAlert(text, kind, callsign) {
     const box = ensureAlertStack();
+    if (callsign) {
+      alertRings.set(callsign, { kind, until: performance.now() + alertMs(kind) });
+    }
     if (kind === 'tag_done') {
       const prev = tagAlertEls.get(callsign);
       tagAlertEls.delete(callsign);
@@ -721,7 +731,7 @@
         prev.style.animation = 'none';
         prev.insertAdjacentHTML('beforeend', TICKS_SVG);
         styleAlert(prev, 'tag_start');
-        setTimeout(() => prev.remove(), 8000);
+        setTimeout(() => prev.remove(), alertMs('tag_done'));
         return;
       }
     }
@@ -746,7 +756,7 @@
       if (old) old.remove();
       tagAlertEls.set(callsign, el);
     }
-    setTimeout(() => el.remove(), kind === 'tag_done' ? 8000 : sty.ms);
+    setTimeout(() => el.remove(), alertMs(kind));
     while (box.children.length > 8) box.lastChild.remove();
   }
 
@@ -3182,6 +3192,7 @@
           showUiPreview(k);
         };
         slider('Boyut %', c.size, 50, 250, (v) => set('size', v));
+        if (ALERT_STYLES[k]) slider('Süre (sn, halka da aynı)', Math.round(alertMs(k) / 1000), 1, 30, (v) => set('sec', v));
         slider('Yatay', c.x, -800, 800, (v) => set('x', v));
         slider('Dikey', c.y, -200, 800, (v) => set('y', v));
         const boxChk = check('Kutucuk', c.box, (v) => set('box', v));
@@ -4520,6 +4531,7 @@
       });
     }
 
+    drawAirRings(nowMs || performance.now());
     updateRunwayIncursions(nowMs || performance.now());
     drawIncursionAlerts(W, nowMs || performance.now());
     drawCornerWindRose(W - 83, H - 83, serverState.atis || {});
@@ -5650,6 +5662,36 @@
     }
     for (const k of Array.from(reportedIncursions)) {
       if (!activeKeys.has(k)) reportedIncursions.delete(k);
+    }
+  }
+
+  // Uyarı gelen uçağın etrafına, uyarı renginde yanıp sönen halka çizer
+  function alertRingColor(kind) {
+    const key = kind === 'tag_done' ? 'tag_start' : kind;
+    const c = alCfg(key);
+    if (c.color) return c.color;
+    const base = ALERT_STYLES[key] || ALERT_STYLES.orbit;
+    if (kind === 'pas') return shortcutColors('GOAROUND', base).fg;
+    if (kind === 'tag_done') return shortcutColors('TOUCHGO', { fg: '#4ade80' }).fg;
+    return base.fg;
+  }
+  function drawAirRings(nowMs) {
+    if (!alertRings.size) return;
+    const pulse = 0.5 + 0.5 * Math.cos((nowMs / 1600) * Math.PI * 2);
+    for (const [cs, r] of Array.from(alertRings)) {
+      if (nowMs > r.until) { alertRings.delete(cs); continue; }
+      let ac = null;
+      for (const a of renderAcMap.values()) { if (a.callsign === cs) { ac = a; break; } }
+      if (!ac || !Number.isFinite(ac.rx) || !Number.isFinite(ac.ry)) continue;
+      const p = worldToScreen(ac.rx, ac.ry);
+      ctx.save();
+      ctx.globalAlpha = 0.2 + 0.8 * pulse;
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 20, 0, Math.PI * 2);
+      ctx.strokeStyle = alertRingColor(r.kind);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

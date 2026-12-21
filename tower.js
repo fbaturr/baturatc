@@ -321,6 +321,28 @@
     });
   })();
 
+  // Saat (Correct Time) boyutu (%), sol üstteki Ayarlar'dan değiştirilir
+  (function initClockSize() {
+    const inp = document.getElementById('inpClockSize');
+    const lbl = document.getElementById('lblClockSize');
+    const clock = document.getElementById('awosZ');
+    if (!inp || !lbl || !clock) return;
+    let pct = 100;
+    try { pct = Number(localStorage.getItem('baturatc_towerClockSize')) || pct; } catch (_) { /* yoksay */ }
+    const apply = () => {
+      clock.style.transformOrigin = 'right bottom';
+      clock.style.transform = `scale(${pct / 100})`;
+      lbl.textContent = pct + '%';
+    };
+    inp.value = pct;
+    apply();
+    inp.addEventListener('input', () => {
+      pct = Number(inp.value);
+      apply();
+      try { localStorage.setItem('baturatc_towerClockSize', String(pct)); } catch (_) { /* yoksay */ }
+    });
+  })();
+
   // ATIS ekranı boyutu (%), sol üstteki Ayarlar'dan değiştirilir
   let atisScale = 100;
   try { atisScale = Number(localStorage.getItem('baturatc_towerAtisSize')) || atisScale; } catch (_) { /* yoksay */ }
