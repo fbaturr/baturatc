@@ -2656,8 +2656,16 @@
         orbitCenter: null,
         holdAnchor: null,
         lastActionState: null,
-        // N_/S_ (Batı/Doğu) eksen girişinden gelen uçak: komut almazsa NDW_5 / SDW_5 noktasında durup bekler
-        axisArrival: (isAirSpawn && !isVeh && wp && /^(N|S)_/.test(wp.id)) ? wp.id[0] : null,
+        // N_/S_/W_/E_ eksen girişinden gelen uçak: komut almazsa ilgili eksen noktasında (NDW_5, SDW_5, F03x_OUTER, F21x_OUTER) durup bekler
+        axisArrival: (function () {
+          if (!isAirSpawn || isVeh || !wp) return null;
+          let m;
+          if (/^N_/.test(wp.id)) return 'NDW_5';
+          if (/^S_/.test(wp.id)) return 'SDW_5';
+          if ((m = /^W_(03[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
+          if ((m = /^E_(21[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
+          return null;
+        })(),
         waitHold: false
       };
 
@@ -4514,9 +4522,9 @@
         return;
       }
 
-      // 2c. Batı (N_) / Doğu (S_) girişinden gelen, komutsuz uçak: NDW_5 / SDW_5 noktasında durur, yeni komuta kadar bekler
+      // 2c. Dört eksen girişinden (N, S, W, E) gelen komutsuz uçak: ilgili noktada durur, yeni komuta kadar bekler
       if (ac.axisArrival && ac.activeCommand === 'FLY' && ac.z > 4 && !env.isVehicle) {
-        const tw = AIRPORT.WAYPOINT_MAP[ac.axisArrival === 'N' ? 'NDW_5' : 'SDW_5'];
+        const tw = AIRPORT.WAYPOINT_MAP[ac.axisArrival];
         if (tw) {
           const dx = tw.x - ac.x, dy = tw.y - ac.y;
           const d = Math.hypot(dx, dy);
