@@ -280,12 +280,32 @@
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Fare bakış hassasiyeti (%), sol üstteki Ayarlar'dan değiştirilir
+  let lookSens = 50;
+  try { lookSens = Number(localStorage.getItem('baturatc_towerSens')) || lookSens; } catch (_) { /* yoksay */ }
+  (function initTowerSettings() {
+    const btn = document.getElementById('btnTowerSettings');
+    const panel = document.getElementById('towerSettings');
+    const inp = document.getElementById('inpLookSens');
+    const lbl = document.getElementById('lblLookSens');
+    if (!btn || !panel || !inp || !lbl) return;
+    inp.value = lookSens;
+    lbl.textContent = lookSens + '%';
+    btn.addEventListener('click', () => panel.classList.toggle('hidden'));
+    document.getElementById('btnCloseTowerSettings').addEventListener('click', () => panel.classList.add('hidden'));
+    inp.addEventListener('input', () => {
+      lookSens = Number(inp.value);
+      lbl.textContent = lookSens + '%';
+      try { localStorage.setItem('baturatc_towerSens', String(lookSens)); } catch (_) { /* yoksay */ }
+    });
+  })();
+
   let dragBtn = 0;
   canvas.addEventListener('mousedown', (e) => { dragBtn = e.button; });
 
   window.addEventListener('mousemove', (e) => {
     if (lookLocked() && cam.mode !== 'birdseye') {
-      const s = 0.0032 * (cam.fovDeg / cam.baseFov);
+      const s = 0.0032 * (cam.fovDeg / cam.baseFov) * (lookSens / 100);
       cam.yaw -= e.movementX * s;
       cam.pitch = Math.max(-1.15, Math.min(0.95, cam.pitch - e.movementY * s));
       updateTopHud();
@@ -311,7 +331,7 @@
       return;
     }
 
-    const sens = 0.0032 * (cam.fovDeg / cam.baseFov);
+    const sens = 0.0032 * (cam.fovDeg / cam.baseFov) * (lookSens / 100);
     cam.yaw += dx * sens;
     const minPitch = cam.mode === 'birdseye' ? -1.52 : -1.15;
     cam.pitch = Math.max(minPitch, Math.min(0.95, cam.pitch + dy * sens));

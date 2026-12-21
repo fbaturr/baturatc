@@ -51,6 +51,17 @@
     </div>
   </div>
 
+  <!-- SOL ÜST AYARLAR -->
+  <button type="button" id="btnTowerSettings" class="twr-mini-btn" style="position:fixed;top:8px;left:10px;z-index:21">⚙ Ayarlar</button>
+  <aside id="towerSettings" class="hidden" style="position:fixed;top:44px;left:10px;z-index:22;width:250px;padding:12px;background:#0b1620;border:1px solid #2e4f6d;border-radius:8px;color:#94a3b8;font-size:11px">
+    <div style="display:flex;justify-content:space-between;align-items:center;color:#93c5fd;font-weight:800;font-size:13px">
+      <span>⚙ AYARLAR</span>
+      <button type="button" id="btnCloseTowerSettings" title="Kapat" style="background:transparent;border:0;color:#94a3b8;font-size:15px;cursor:pointer">✕</button>
+    </div>
+    <div style="margin-top:10px">Fare hassasiyeti: <b id="lblLookSens">50%</b></div>
+    <input type="range" id="inpLookSens" min="10" max="150" step="5" value="50" style="width:100%;margin-top:6px" />
+  </aside>
+
   <div class="tower-corner-controls">
     <a href="./index.html" class="twr-mini-btn" title="Ana Başlatıcıya Dön">⌂ Menü</a>
     <a href="./strips.html" id="linkTowerStrips" target="_blank" class="twr-mini-btn" title="Dijital Strip Holder Aç">📋 Strip</a>

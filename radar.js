@@ -661,9 +661,12 @@
     if (!c.box) {
       el.style.background = 'transparent';
       el.style.borderColor = 'transparent';
-    } else if (el.style.background.startsWith('transparent')) {
+    } else if (c.boxColor) {
+      el.style.background = c.boxColor;
+      el.style.borderColor = c.boxColor;
+    } else if ((ALERT_STYLES[kind] || {}).bg === 'transparent') {
       el.style.background = 'rgba(15,23,42,.94)';
-      el.style.borderColor = 'currentColor';
+      el.style.borderColor = '#38bdf8';
     }
   }
   // Kaza / hata yazıları (sonradan eklenen satırları da kapsar)
@@ -683,7 +686,7 @@
       document.head.appendChild(st);
     }
     const anim = c.blink === undefined ? '' : c.blink ? 'animation:uiFade 1.6s ease-in-out infinite!important;' : 'animation:none!important;';
-    const css = anim + (c.color ? `color:${c.color}!important;` : '') + (c.box ? 'background:rgba(15,23,42,.94)!important;border:1px solid currentColor!important;padding:2px 6px!important;' : '');
+    const css = anim + (c.color ? `color:${c.color}!important;` : '') + (c.box ? `background:${c.boxColor || 'rgba(15,23,42,.94)'}!important;border:1px solid ${c.boxColor || 'currentColor'}!important;padding:2px 6px!important;` : '');
     st.textContent = css ? `@keyframes uiFade{50%{opacity:.2}} #hudCrashLines>*,#hudErrorLine{${css}}` : '';
     ['hudCrashLines', 'hudErrorLine'].forEach((id) => {
       const el = document.getElementById(id);
@@ -3149,10 +3152,15 @@
       chk.checked = checked;
       chk.addEventListener('change', () => onChange(chk.checked));
       row.append(chk, ' ' + label);
+      return chk;
     };
-    const close = button('Kapat', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
-    close.style.display = 'block';
-    close.style.margin = '0 0 8px auto';
+    const close = add(document.createElement('button'));
+    close.type = 'button';
+    close.className = 'icon-close-btn';
+    close.textContent = '✕';
+    close.title = 'Kapat';
+    close.style.cssText = 'display:block;margin:0 0 8px auto';
+    close.addEventListener('click', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
     button('Uyarılar', () => openUiMode('alerts'), true);
     button('Çağrı adı', () => openUiMode('tags'), true);
     const reset = (fn) => {
@@ -3176,7 +3184,7 @@
         slider('Boyut %', c.size, 50, 250, (v) => set('size', v));
         slider('Yatay', c.x, -800, 800, (v) => set('x', v));
         slider('Dikey', c.y, -200, 800, (v) => set('y', v));
-        check('Kutucuk', c.box, (v) => set('box', v));
+        const boxChk = check('Kutucuk', c.box, (v) => set('box', v));
         check('Solup belirginleşsin', c.blink !== undefined ? c.blink : k !== 'nm5', (v) => set('blink', v));
         const row = add(document.createElement('label'));
         row.style.cssText = 'display:block;margin-bottom:8px';
@@ -3185,6 +3193,13 @@
         col.value = c.color || (ALERT_STYLES[k] && ALERT_STYLES[k].fg) || '#ffffff';
         col.addEventListener('input', () => set('color', col.value));
         row.append('Yazı rengi ', col);
+        const boxRow = add(document.createElement('label'));
+        boxRow.style.cssText = 'display:block;margin-bottom:8px';
+        const boxCol = document.createElement('input');
+        boxCol.type = 'color';
+        boxCol.value = c.boxColor || (k === 'inc' ? '#b91c1c' : '#0f172a');
+        boxCol.addEventListener('input', () => { boxChk.checked = true; set('box', true); set('boxColor', boxCol.value); });
+        boxRow.append('Kutucuk rengi ', boxCol);
         reset(() => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
       });
     } else if (page === 'tags') {
@@ -5672,9 +5687,9 @@
     ctx.scale(k, k);
     if (inc_.blink) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(nowMs * 0.004);
     ctx.translate(-W / 2, -by);
-    ctx.fillStyle = blink ? 'rgba(185, 28, 28, 0.95)' : 'rgba(127, 29, 29, 0.95)';
+    ctx.fillStyle = inc_.boxColor || (blink ? 'rgba(185, 28, 28, 0.95)' : 'rgba(127, 29, 29, 0.95)');
     if (inc_.box) ctx.fillRect(bx, by, boxW, boxH);
-    ctx.strokeStyle = '#fecaca';
+    ctx.strokeStyle = inc_.boxColor || '#fecaca';
     ctx.lineWidth = 2;
     if (inc_.box) ctx.strokeRect(bx, by, boxW, boxH);
     ctx.fillStyle = inc_.color || '#ffffff';
