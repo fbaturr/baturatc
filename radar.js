@@ -90,13 +90,11 @@
   var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
   // ekran ayar modu: boyut (%) ve konum (px)
   const UI_DEFAULTS = {
-    alertSize: 100, alertX: 0, alertY: 0,
-    incSize: 100, incX: 0, incY: 0,
-    crashSize: 100, crashX: 0, crashY: 0,
+    al: {}, // uyarı türü -> { size, x, y, box, color }
     airTag: 100, gndTag: 100, tagZoom: true
   };
   var ui = Object.assign({}, UI_DEFAULTS);
-  var uiPreview = false;
+  var uiPreview = null; // ayar modunda örneği gösterilen uyarı türü
   try { Object.assign(ui, JSON.parse(localStorage.getItem('baturatc_ui') || '{}')); } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
@@ -636,14 +634,41 @@
     box.style.top = Math.round(cr.top + 10 + (extraTop || 0)) + 'px';
     box.style.left = Math.round(cr.left + cr.width / 2) + 'px';
   }
+  // Her uyarı türünün kendi ayarı: boyut, konum, kutucuk, yazı rengi
+  function alCfg(kind) {
+    return Object.assign({ size: 100, x: 0, y: 0, box: !['orbit', 'nm5', 'crash'].includes(kind), color: '' }, (ui.al || {})[kind]);
+  }
+  function styleAlert(el, kind) {
+    const c = alCfg(kind);
+    el.style.fontSize = (16 * c.size / 100) + 'px';
+    el.style.translate = `${c.x}px ${c.y}px`;
+    if (c.color) el.style.color = c.color;
+    if (!c.box) {
+      el.style.background = 'transparent';
+      el.style.borderColor = 'transparent';
+    } else if (el.style.background.startsWith('transparent')) {
+      el.style.background = 'rgba(15,23,42,.94)';
+      el.style.borderColor = 'currentColor';
+    }
+  }
+  // Kaza / hata yazıları (sonradan eklenen satırları da kapsar)
   function applyAlertUi() {
-    [['radarAlertStack', 'alert'], ['hudCrashLines', 'crash'], ['hudErrorLine', 'crash']].forEach(([id, k]) => {
+    const c = alCfg('crash');
+    ['hudCrashLines', 'hudErrorLine'].forEach((id) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.style.transformOrigin = '0 0';
-      el.style.scale = String(ui[k + 'Size'] / 100);
-      el.style.translate = `${ui[k + 'X']}px ${ui[k + 'Y']}px`;
+      el.style.scale = String(c.size / 100);
+      el.style.translate = `${c.x}px ${c.y}px`;
     });
+    let st = document.getElementById('uiCrashStyle');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'uiCrashStyle';
+      document.head.appendChild(st);
+    }
+    const css = (c.color ? `color:${c.color}!important;` : '') + (c.box ? 'background:rgba(15,23,42,.94)!important;border:1px solid currentColor!important;padding:2px 6px!important;' : '');
+    st.textContent = css ? `#hudCrashLines>*,#hudErrorLine{${css}}` : '';
   }
   function ensureAlertStack() {
     let box = document.getElementById('radarAlertStack');
@@ -672,6 +697,7 @@
         prev.style.background = gc.bg;
         prev.style.animation = 'none';
         prev.insertAdjacentHTML('beforeend', TICKS_SVG);
+        styleAlert(prev, 'tag_start');
         setTimeout(() => prev.remove(), 8000);
         return;
       }
@@ -689,6 +715,7 @@
       el.style.background = gc.bg;
       el.insertAdjacentHTML('beforeend', TICKS_SVG);
     }
+    styleAlert(el, kind === 'tag_done' ? 'tag_start' : kind);
     box.insertBefore(el, box.firstChild);
     if (kind === 'tag_start') {
       const old = tagAlertEls.get(callsign);
@@ -3003,6 +3030,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = txt;
+      styleLikeKeyBtn(btn);
       btn.style.margin = '8px 4px 0';
       btn.addEventListener('click', fn);
       colorWheel.appendChild(btn);
@@ -3010,140 +3038,196 @@
     document.body.appendChild(colorWheel);
   }
 
+  // Düğmeleri "Tuş atama" düğmesine benzetir
+  function styleLikeKeyBtn(b, full) {
+    const ref = document.getElementById('btnKeyBinds');
+    if (ref) {
+      b.className = ref.className;
+      const cs = getComputedStyle(ref);
+      ['backgroundColor', 'color', 'border', 'borderRadius', 'fontFamily', 'fontSize', 'fontWeight', 'padding'].forEach((k) => { b.style[k] = cs[k]; });
+    }
+    b.style.cursor = 'pointer';
+    if (full) { b.style.width = '100%'; b.style.textAlign = 'left'; }
+  }
+
+  const ALERT_SAMPLES = {
+    ground: ['ON THE GROUND', 'THY123 ON THE GROUND'],
+    air: ['AIRBORNE', 'THY123 AIRBORNE'],
+    pas: ['GO AROUND', 'THY123 GO AROUND!'],
+    tag_start: ['TOUCH AND GO', 'THY123 TOUCH AND GO'],
+    nm5: ['5NM / DOWNWIND / FINAL', 'THY123 5NM NORTH OF AERODROME'],
+    orbit: ['ORBIT COMPLETED', 'THY123 ORBIT COMPLETED'],
+    ooc: ['OUT OF CONTROL', 'THY123 OUT OF CONTROL!'],
+    inc: ['PİST İHLALİ', ''],
+    crash: ['KAZA / HATA', 'ÖRNEK KAZA UYARISI']
+  };
   let uiPanel = null;
-  let uiSamples = [];
+  let uiSample = null;
   function clearUiPreview() {
-    uiPreview = false;
-    uiSamples.forEach((el) => el.remove());
-    uiSamples = [];
+    uiPreview = null;
+    if (uiSample) uiSample.remove();
+    uiSample = null;
   }
-  function showUiPreview() {
-    uiPreview = true;
-    const add = (parent, text, css, cls) => {
-      if (!parent) return;
-      const el = document.createElement('div');
-      el.textContent = text;
-      el.style.cssText = css;
-      if (cls) el.className = cls;
-      parent.appendChild(el);
-      uiSamples.push(el);
-    };
-    const box = ensureAlertStack();
-    [['air', 'THY123 AIRBORNE'], ['ground', 'THY123 ON THE GROUND'], ['pas', 'THY123 GO AROUND!'],
-      ['tag_start', 'THY123 TOUCH AND GO'], ['nm5', 'THY123 5NM NORTH OF AERODROME'],
-      ['orbit', 'THY123 ORBIT COMPLETED'], ['ooc', 'THY123 OUT OF CONTROL!']].forEach(([kind, text]) => {
-      const st = ALERT_STYLES[kind];
-      add(box, text, `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;background:${st.bg};color:${st.fg};border:1px solid ${st.bd}`);
-    });
-    add(document.getElementById('hudCrashLines'), 'ÖRNEK KAZA UYARISI', '', 'hud-crash-line');
+  function showUiPreview(kind) {
+    clearUiPreview();
+    uiPreview = kind;
     applyAlertUi();
+    if (kind === 'inc') return; // tuvale çizilir
+    const parent = kind === 'crash' ? document.getElementById('hudCrashLines') : ensureAlertStack();
+    if (!parent) return;
+    uiSample = document.createElement('div');
+    uiSample.textContent = ALERT_SAMPLES[kind][1];
+    if (kind === 'crash') {
+      uiSample.className = 'hud-crash-line';
+    } else {
+      const st = ALERT_STYLES[kind];
+      uiSample.style.cssText = `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;background:${st.bg};color:${st.fg};border:1px solid ${st.bd}`;
+      styleAlert(uiSample, kind);
+    }
+    parent.appendChild(uiSample);
   }
-  function openUiMode(page) {
+  function openUiMode(page, kind) {
     clearUiPreview();
     if (uiPanel) uiPanel.remove();
     uiPanel = document.createElement('div');
-    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:240px;max-height:70vh;overflow:auto;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
-    const button = (text, fn) => {
+    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:250px;max-height:75vh;overflow:auto;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
+    const add = (el) => { uiPanel.appendChild(el); return el; };
+    const button = (text, fn, full) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = text;
+      styleLikeKeyBtn(b, full);
       b.style.margin = '0 4px 6px 0';
       b.addEventListener('click', fn);
-      uiPanel.appendChild(b);
+      return add(b);
     };
     const save = () => {
       try { localStorage.setItem('baturatc_ui', JSON.stringify(ui)); } catch (_) { /* yoksay */ }
       applyAlertUi();
     };
     const head = (text) => {
-      const h = document.createElement('div');
+      const h = add(document.createElement('div'));
       h.textContent = text;
-      h.style.cssText = 'margin:8px 0 2px;font-weight:bold';
-      uiPanel.appendChild(h);
+      h.style.cssText = 'margin:8px 0 4px;font-weight:bold';
     };
-    const slider = (label, key, min, max) => {
-      const row = document.createElement('label');
+    const slider = (label, value, min, max, onChange) => {
+      const row = add(document.createElement('label'));
       row.style.display = 'block';
       const val = document.createElement('span');
       const inp = document.createElement('input');
       inp.type = 'range';
       inp.min = min;
       inp.max = max;
-      inp.value = ui[key];
+      inp.value = value;
       inp.style.width = '100%';
-      val.textContent = `${label}: ${ui[key]}`;
+      val.textContent = `${label}: ${value}`;
       inp.addEventListener('input', () => {
-        ui[key] = Number(inp.value);
-        val.textContent = `${label}: ${ui[key]}`;
-        save();
+        val.textContent = `${label}: ${inp.value}`;
+        onChange(Number(inp.value));
       });
       row.append(val, inp);
-      uiPanel.appendChild(row);
+    };
+    const check = (label, checked, onChange) => {
+      const row = add(document.createElement('label'));
+      row.style.display = 'block';
+      row.style.margin = '4px 0 8px';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = checked;
+      chk.addEventListener('change', () => onChange(chk.checked));
+      row.append(chk, ' ' + label);
     };
     button('Uyarılar', () => openUiMode('alerts'));
     button('Çağrı adı', () => openUiMode('tags'));
     button('Kapat', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
     if (page === 'alerts') {
-      showUiPreview();
-      [['Uyarı yazıları', 'alert'], ['Pist ihlali bandı', 'inc'], ['Kaza / hata yazıları', 'crash']].forEach(([title, k]) => {
-        head(title);
-        slider('Boyut %', k + 'Size', 50, 250);
-        slider('Yatay', k + 'X', -800, 800);
-        slider('Dikey', k + 'Y', -200, 800);
+      head('Uyarı seç');
+      Object.keys(ALERT_SAMPLES).forEach((k) => {
+        button((k === kind ? '▸ ' : '') + ALERT_SAMPLES[k][0], () => openUiMode('alerts', k), true);
+        if (k !== kind) return;
+        const c = alCfg(k);
+        const set = (key, v) => {
+          ui.al = ui.al || {};
+          ui.al[k] = Object.assign({}, ui.al[k], { [key]: v });
+          save();
+          showUiPreview(k);
+        };
+        slider('Boyut %', c.size, 50, 250, (v) => set('size', v));
+        slider('Yatay', c.x, -800, 800, (v) => set('x', v));
+        slider('Dikey', c.y, -200, 800, (v) => set('y', v));
+        check('Kutucuk', c.box, (v) => set('box', v));
+        const row = add(document.createElement('label'));
+        row.style.cssText = 'display:block;margin-bottom:8px';
+        const col = document.createElement('input');
+        col.type = 'color';
+        col.value = c.color || (ALERT_STYLES[k] && ALERT_STYLES[k].fg) || '#ffffff';
+        col.addEventListener('input', () => set('color', col.value));
+        row.append('Yazı rengi ', col);
+        button('Sıfırla', () => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
       });
     } else if (page === 'tags') {
       head('Çağrı adı boyutu');
-      slider('Havadaki %', 'airTag', 50, 250);
-      slider('Yerdeki %', 'gndTag', 50, 250);
-      const row = document.createElement('label');
-      row.style.display = 'block';
-      const chk = document.createElement('input');
-      chk.type = 'checkbox';
-      chk.checked = ui.tagZoom;
-      chk.addEventListener('change', () => { ui.tagZoom = chk.checked; save(); });
-      row.append(chk, ' Zoom ile küçülsün / büyüsün');
-      uiPanel.appendChild(row);
-    }
-    if (page) button('Sıfırla', () => {
-      Object.keys(UI_DEFAULTS).forEach((k) => {
-        const isTag = k === 'airTag' || k === 'gndTag' || k === 'tagZoom';
-        if (isTag === (page === 'tags')) ui[k] = UI_DEFAULTS[k];
+      slider('Havadaki %', ui.airTag, 50, 250, (v) => { ui.airTag = v; save(); });
+      slider('Yerdeki %', ui.gndTag, 50, 250, (v) => { ui.gndTag = v; save(); });
+      check('Zoom ile küçülsün / büyüsün', ui.tagZoom, (v) => { ui.tagZoom = v; save(); });
+      button('Sıfırla', () => {
+        ['airTag', 'gndTag', 'tagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        save();
+        openUiMode('tags');
       });
-      save();
-      openUiMode(page);
-    });
+    }
     document.body.appendChild(uiPanel);
+    if (kind) showUiPreview(kind);
   }
   applyAlertUi();
 
   (function initTagSettings() {
+    // Ayarlar penceresi sol altta açılır
+    const drawer = document.getElementById('settingsDrawer');
+    if (drawer) {
+      Object.entries({ position: 'fixed', left: '8px', bottom: '8px', top: 'auto', right: 'auto', 'max-height': 'calc(100vh - 16px)', 'overflow-y': 'auto' })
+        .forEach(([k, v]) => drawer.style.setProperty(k, v, 'important'));
+    }
     const ref = document.getElementById('chkRangeRings');
     const refRow = ref && (ref.closest('label') || ref.parentElement);
     if (!refRow) return;
-    const row = document.createElement('label');
-    row.className = refRow.className;
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
+    // Diğer tiklerle aynı görünüm için mevcut satır kopyalanır
+    const row = refRow.cloneNode(true);
+    row.removeAttribute('id');
+    row.removeAttribute('for');
+    const chk = row.querySelector('input');
+    chk.id = 'chkTagSnap';
     chk.checked = tagSnap;
     chk.addEventListener('change', () => {
       tagSnap = chk.checked;
       try { localStorage.setItem('baturatc_tagSnap', tagSnap ? '1' : '0'); } catch (_) { /* yoksay */ }
     });
-    const span = document.createElement('span');
-    span.textContent = ' Etiket uçağa geri yapışsın';
-    row.append(chk, span);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = 'Seçili uçak rengi';
-    btn.addEventListener('click', toggleColorWheel);
-    const uiBtn = document.createElement('button');
-    uiBtn.type = 'button';
-    uiBtn.textContent = 'Yazı boyutu / ekran ayarı';
-    uiBtn.addEventListener('click', () => {
-      document.getElementById('settingsDrawer').classList.add('hidden');
-      openUiMode();
-    });
-    refRow.after(row, btn, uiBtn);
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    let done = false;
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent.trim()) continue;
+      node.textContent = done ? '' : ' Etiket uçağa geri yapışsın';
+      done = true;
+    }
+    const make = (text, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      styleLikeKeyBtn(b, true);
+      b.style.display = 'block';
+      b.style.margin = '6px 0';
+      b.addEventListener('click', fn);
+      return b;
+    };
+    refRow.after(
+      row,
+      make('🎨 Seçili uçak rengi ▾', toggleColorWheel),
+      make('🔠 Yazı boyutu / ekran ayarı ▾', () => {
+        drawer.classList.add('hidden');
+        openUiMode();
+      })
+    );
   })();
 
   document.getElementById('btnUndoConstr').addEventListener('click', () => {
@@ -5525,9 +5609,10 @@
   }
 
   function drawIncursionAlerts(W, nowMs) {
-    const incList = activeIncursions.length ? activeIncursions : uiPreview ? [{ text: 'ÖRNEK: RWY 03R MEŞGUL' }] : [];
+    const incList = activeIncursions.length ? activeIncursions : uiPreview === 'inc' ? [{ text: 'ÖRNEK: RWY 03R MEŞGUL' }] : [];
     if (!incList.length) { positionAlertStack(0); return; }
-    positionAlertStack((30 + Math.min(3, incList.length) * 18 + 8) * ui.incSize / 100 + ui.incY);
+    const inc_ = alCfg('inc');
+    positionAlertStack(Math.max(0, (30 + Math.min(3, incList.length) * 18 + 8) * inc_.size / 100 + inc_.y));
     const blink = Math.floor(nowMs / 450) % 2 === 0;
     ctx.save();
     ctx.setLineDash([]);
@@ -5552,15 +5637,15 @@
     const boxH = 30 + lines.length * 18;
     const bx = W / 2 - boxW / 2;
     const by = 10;
-    ctx.translate(W / 2 + ui.incX, by + ui.incY);
-    ctx.scale(ui.incSize / 100, ui.incSize / 100);
+    ctx.translate(W / 2 + inc_.x, by + inc_.y);
+    ctx.scale(inc_.size / 100, inc_.size / 100);
     ctx.translate(-W / 2, -by);
     ctx.fillStyle = blink ? 'rgba(185, 28, 28, 0.95)' : 'rgba(127, 29, 29, 0.95)';
-    ctx.fillRect(bx, by, boxW, boxH);
+    if (inc_.box) ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = '#fecaca';
     ctx.lineWidth = 2;
-    ctx.strokeRect(bx, by, boxW, boxH);
-    ctx.fillStyle = '#ffffff';
+    if (inc_.box) ctx.strokeRect(bx, by, boxW, boxH);
+    ctx.fillStyle = inc_.color || '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 15px Arial';
