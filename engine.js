@@ -2562,6 +2562,17 @@
       return windFavors03 ? 0 : Math.PI;
     }
 
+    // N_/S_/W_/E_ eksen girişi noktasına göre uçağın duracağı nokta (yoksa null)
+    function axisStopPointFor(wp) {
+      if (!wp || !wp.id) return null;
+      let m;
+      if (/^N_/.test(wp.id)) return 'NDW_5';
+      if (/^S_/.test(wp.id)) return 'SDW_5';
+      if ((m = /^W_(03[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
+      if ((m = /^E_(21[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
+      return null;
+    }
+
     function createAircraft(cfg) {
       nextAcSeq++;
       const unitType = cfg.unitType || 'AIRCRAFT';
@@ -2657,15 +2668,7 @@
         holdAnchor: null,
         lastActionState: null,
         // N_/S_/W_/E_ eksen girişinden gelen uçak: komut almazsa ilgili eksen noktasında (NDW_5, SDW_5, F03x_OUTER, F21x_OUTER) durup bekler
-        axisArrival: (function () {
-          if (!isAirSpawn || isVeh || !wp) return null;
-          let m;
-          if (/^N_/.test(wp.id)) return 'NDW_5';
-          if (/^S_/.test(wp.id)) return 'SDW_5';
-          if ((m = /^W_(03[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
-          if ((m = /^E_(21[LR])_/.exec(wp.id))) return `F${m[1]}_OUTER`;
-          return null;
-        })(),
+        axisArrival: (isAirSpawn && !isVeh) ? axisStopPointFor(wp) : null,
         waitHold: false
       };
 
@@ -2795,7 +2798,12 @@
         ac.speedKt = ac.customSpeedKt !== null ? ac.customSpeedKt : env.patternTurnKt;
         ac.pitchDeg = 2.0;
         ac.activeCommand = 'FLY';
+        // Işınlanılan nokta bir eksen girişiyse (N/S/W/E) uçak oradan gelen gibi davranır: komut almazsa ilgili noktada durur
+        ac.axisArrival = axisStopPointFor(targetWp);
+        ac.waitHold = false;
       } else {
+        ac.axisArrival = null;
+        ac.waitHold = false;
         ac.z = 0;
         ac.targetAirZ = 0;
         ac.speedKt = 0;
