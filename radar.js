@@ -311,6 +311,7 @@
         const line = document.createElement('div');
         line.className = 'hud-crash-line';
         line.textContent = text;
+        setTimeout(applyAlertUi, 0);
         box.appendChild(line);
         setTimeout(() => line.remove(), 6500);
         return;
@@ -638,11 +639,23 @@
   function alCfg(kind) {
     return Object.assign({ size: 100, x: 0, y: 0, box: !['orbit', 'nm5', 'crash'].includes(kind), color: '' }, (ui.al || {})[kind]);
   }
+  // Yazıyı radar ekranının sınırları içinde tutar
+  function clampToScreen(el) {
+    const a = el.getBoundingClientRect();
+    if (!a.width) return;
+    const w = canvas.getBoundingClientRect();
+    const dx = a.left < w.left ? w.left - a.left : a.right > w.right ? Math.max(w.right - a.right, w.left - a.left) : 0;
+    const dy = a.top < w.top ? w.top - a.top : a.bottom > w.bottom ? Math.max(w.bottom - a.bottom, w.top - a.top) : 0;
+    if (!dx && !dy) return;
+    const [x, y] = (el.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0);
+    el.style.translate = `${x + dx}px ${(y || 0) + dy}px`;
+  }
   function styleAlert(el, kind) {
     const c = alCfg(kind);
     el.style.fontSize = (16 * c.size / 100) + 'px';
     el.style.translate = `${c.x}px ${c.y}px`;
     if (c.color) el.style.color = c.color;
+    if (c.blink !== undefined) el.style.animation = c.blink ? 'radarAlertFade 1.6s ease-in-out infinite' : 'none';
     if (!c.box) {
       el.style.background = 'transparent';
       el.style.borderColor = 'transparent';
@@ -667,8 +680,13 @@
       st.id = 'uiCrashStyle';
       document.head.appendChild(st);
     }
-    const css = (c.color ? `color:${c.color}!important;` : '') + (c.box ? 'background:rgba(15,23,42,.94)!important;border:1px solid currentColor!important;padding:2px 6px!important;' : '');
-    st.textContent = css ? `#hudCrashLines>*,#hudErrorLine{${css}}` : '';
+    const anim = c.blink === undefined ? '' : c.blink ? 'animation:uiFade 1.6s ease-in-out infinite!important;' : 'animation:none!important;';
+    const css = anim + (c.color ? `color:${c.color}!important;` : '') + (c.box ? 'background:rgba(15,23,42,.94)!important;border:1px solid currentColor!important;padding:2px 6px!important;' : '');
+    st.textContent = css ? `@keyframes uiFade{50%{opacity:.2}} #hudCrashLines>*,#hudErrorLine{${css}}` : '';
+    ['hudCrashLines', 'hudErrorLine'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) clampToScreen(el);
+    });
   }
   function ensureAlertStack() {
     let box = document.getElementById('radarAlertStack');
@@ -717,6 +735,7 @@
     }
     styleAlert(el, kind === 'tag_done' ? 'tag_start' : kind);
     box.insertBefore(el, box.firstChild);
+    clampToScreen(el);
     if (kind === 'tag_start') {
       const old = tagAlertEls.get(callsign);
       if (old) old.remove();
@@ -3074,19 +3093,22 @@
       styleAlert(uiSample, kind);
     }
     parent.appendChild(uiSample);
+    if (kind === 'crash') applyAlertUi();
+    else clampToScreen(uiSample);
   }
   function openUiMode(page, kind) {
     clearUiPreview();
     if (uiPanel) uiPanel.remove();
     uiPanel = document.createElement('div');
-    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:250px;max-height:75vh;overflow:auto;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
+    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:250px;max-height:75vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
     const add = (el) => { uiPanel.appendChild(el); return el; };
     const button = (text, fn, full) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = text;
       styleLikeKeyBtn(b, full);
-      b.style.margin = '0 4px 6px 0';
+      b.style.boxSizing = 'border-box';
+      b.style.margin = full ? '0 0 6px' : '0 4px 6px 0';
       b.addEventListener('click', fn);
       return add(b);
     };
@@ -3126,9 +3148,17 @@
       chk.addEventListener('change', () => onChange(chk.checked));
       row.append(chk, ' ' + label);
     };
-    button('Uyarılar', () => openUiMode('alerts'));
-    button('Çağrı adı', () => openUiMode('tags'));
-    button('Kapat', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
+    const close = button('Kapat', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
+    close.style.display = 'block';
+    close.style.margin = '0 0 8px auto';
+    button('Uyarılar', () => openUiMode('alerts'), true);
+    button('Çağrı adı', () => openUiMode('tags'), true);
+    const reset = (fn) => {
+      const b = button('Sıfırla', fn);
+      b.style.background = '#b91c1c';
+      b.style.borderColor = '#ef4444';
+      b.style.color = '#fff';
+    };
     if (page === 'alerts') {
       head('Uyarı seç');
       Object.keys(ALERT_SAMPLES).forEach((k) => {
@@ -3145,6 +3175,7 @@
         slider('Yatay', c.x, -800, 800, (v) => set('x', v));
         slider('Dikey', c.y, -200, 800, (v) => set('y', v));
         check('Kutucuk', c.box, (v) => set('box', v));
+        check('Solup belirginleşsin', c.blink !== undefined ? c.blink : k !== 'nm5', (v) => set('blink', v));
         const row = add(document.createElement('label'));
         row.style.cssText = 'display:block;margin-bottom:8px';
         const col = document.createElement('input');
@@ -3152,14 +3183,14 @@
         col.value = c.color || (ALERT_STYLES[k] && ALERT_STYLES[k].fg) || '#ffffff';
         col.addEventListener('input', () => set('color', col.value));
         row.append('Yazı rengi ', col);
-        button('Sıfırla', () => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
+        reset(() => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
       });
     } else if (page === 'tags') {
       head('Çağrı adı boyutu');
       slider('Havadaki %', ui.airTag, 50, 250, (v) => { ui.airTag = v; save(); });
       slider('Yerdeki %', ui.gndTag, 50, 250, (v) => { ui.gndTag = v; save(); });
       check('Zoom ile küçülsün / büyüsün', ui.tagZoom, (v) => { ui.tagZoom = v; save(); });
-      button('Sıfırla', () => {
+      reset(() => {
         ['airTag', 'gndTag', 'tagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
         save();
         openUiMode('tags');
@@ -3209,8 +3240,9 @@
       b.addEventListener('click', fn);
       return b;
     };
+    const stab = document.getElementById('chkStabilMode');
+    ((stab && stab.closest('label')) || refRow).after(row);
     refRow.after(
-      row,
       make('🎨 Seçili uçak rengi ▾', toggleColorWheel),
       make('🔠 Yazı boyutu / ekran ayarı ▾', () => {
         drawer.classList.add('hidden');
@@ -5601,7 +5633,7 @@
     if (!incList.length) { positionAlertStack(0); return; }
     const inc_ = alCfg('inc');
     positionAlertStack(Math.max(0, (30 + Math.min(3, incList.length) * 18 + 8) * inc_.size / 100 + inc_.y));
-    const blink = Math.floor(nowMs / 450) % 2 === 0;
+    const blink = alCfg('inc').blink === false || Math.floor(nowMs / 450) % 2 === 0;
     ctx.save();
     ctx.setLineDash([]);
 
@@ -5625,8 +5657,11 @@
     const boxH = 30 + lines.length * 18;
     const bx = W / 2 - boxW / 2;
     const by = 10;
-    ctx.translate(W / 2 + inc_.x, by + inc_.y);
-    ctx.scale(inc_.size / 100, inc_.size / 100);
+    const k = inc_.size / 100;
+    const halfW = boxW * k / 2;
+    ctx.translate(Math.max(halfW, Math.min(W - halfW, W / 2 + inc_.x)), Math.max(0, Math.min(cssH - boxH * k, by + inc_.y)));
+    ctx.scale(k, k);
+    if (inc_.blink) ctx.globalAlpha = 0.6 + 0.4 * Math.sin(nowMs * 0.004);
     ctx.translate(-W / 2, -by);
     ctx.fillStyle = blink ? 'rgba(185, 28, 28, 0.95)' : 'rgba(127, 29, 29, 0.95)';
     if (inc_.box) ctx.fillRect(bx, by, boxW, boxH);

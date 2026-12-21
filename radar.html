@@ -321,11 +321,11 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Stabil modu: işlem yaptığınız uçak ekranın ortasında kalır ve takip edilir">
         <input type="checkbox" id="chkStabilMode" style="width:13px;height:13px;margin:0;"> Stabil modu (seçili uçağı takip et)
       </label>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Taxi yolunda öndeki uçak durunca arkadaki de otomatik durur">
+        <input type="checkbox" id="chkAutoTaxiStop" checked style="width:13px;height:13px;margin:0;"> Otomatik durma
+      </label>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Haritadaki taxiway adlarını aç / kapat (N)">
         <input type="checkbox" id="btnTwyNames" checked style="width:13px;height:13px;margin:0;"> Taxiway adlarını göster (N)
-      </label>
-      <label class="panel-alpha-wrap" title="Panel saydamlığı" style="margin-top:8px;font-size:11px;color:#94a3b8">
-        <span aria-hidden="true">◐</span><input type="range" id="inpPanelAlpha" min="25" max="100" step="5" value="97" style="flex:1;width:auto" /> Panel saydamlığı
       </label>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;">
         <input type="checkbox" id="chkHide03L21R" checked style="width:13px;height:13px;margin:0;"> 03L/21R noktalarını gizle
@@ -339,11 +339,11 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;">
         <input type="checkbox" id="chkRangeRings" checked style="width:13px;height:13px;margin:0;"> Mesafe halkaları
       </label>
-      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Taxi yolunda öndeki uçak durunca arkadaki de otomatik durur">
-        <input type="checkbox" id="chkAutoTaxiStop" checked style="width:13px;height:13px;margin:0;"> Otomatik durma
-      </label>
       <button type="button" id="btnKeyBinds" class="keybind-toggle">⌨ Tuş atama ▾</button>
       <div id="keyBindList" class="keybind-list hidden"></div>
+      <label class="panel-alpha-wrap" title="Panel saydamlığı" style="margin-top:8px;font-size:11px;color:#94a3b8">
+        <span aria-hidden="true">◐</span><input type="range" id="inpPanelAlpha" min="25" max="100" step="5" value="97" style="flex:1;width:auto" /> Panel saydamlığı
+      </label>
     </aside>
 
     <aside id="atisDrawer" class="side-drawer hidden">
