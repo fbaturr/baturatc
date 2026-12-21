@@ -79,6 +79,7 @@
   const labelOffsets = new Map(); // acId -> { dx, dy, pinned }
   const orbitLabelAnchor = new Map(); // acId -> { wx, wy } etiketin dünya konumu (uçak hareket etse de sabit)
   const labelAnchorReset = new Set(); // çift tıkla varsayılan konuma dönecek etiketler
+  const followMeReleaseAt = new Map(); // Follow Me etiketi bırakılma zamanı (5 sn sonra geri döner)
   const followMeFree = new Set(); // elle sürüklenen Follow Me etiketleri (diğerleri hep marker'ın tam üstünde)
   const resolvedTagPos = new Map(); // acId -> { x, y }
   let draggingTag = null;
@@ -3967,8 +3968,18 @@
       const isFm = u.unitType === 'FOLLOW_ME';
       if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
         orbitLabelAnchor.delete(u.id);
-        if (isFm) followMeFree.add(u.id);
+        if (isFm) { followMeFree.add(u.id); followMeReleaseAt.delete(u.id); }
         continue;
+      }
+      // Sürükleme bırakıldıktan 5 sn sonra Follow Me etiketi tekrar marker'ın üstüne döner
+      if (isFm && followMeFree.has(u.id)) {
+        const nowT = Date.now();
+        if (!followMeReleaseAt.has(u.id)) followMeReleaseAt.set(u.id, nowT);
+        else if (nowT - followMeReleaseAt.get(u.id) >= 5000) {
+          followMeFree.delete(u.id);
+          followMeReleaseAt.delete(u.id);
+          orbitLabelAnchor.delete(u.id);
+        }
       }
       if (isFm && !followMeFree.has(u.id)) {
         // Follow Me: etiket varsayılan olarak marker'ın tam üstünde, hareketle birlikte gider
