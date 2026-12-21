@@ -3854,7 +3854,25 @@
     return inside;
   }
 
+  // Apron 3'e bağlanan taksi yolları (AB, AA, B2): solmadan, apron kenarına düz bağlanır
+  const APRON3_JOIN_Y = { K2: 302, K1: 302, AP3_E: 302 };
+  function taxiDrawPts(twy) {
+    const y = APRON3_JOIN_Y[twy.id];
+    if (y === undefined) return twy.points;
+    if (!twy._joinPts) {
+      const pts = twy.points.map((p) => p.slice());
+      const a = pts[pts.length - 2], b = pts[pts.length - 1];
+      if (b[1] !== a[1]) {
+        const t = (y - a[1]) / (b[1] - a[1]);
+        if (t > 0 && t < 1) pts[pts.length - 1] = [a[0] + (b[0] - a[0]) * t, y];
+      }
+      twy._joinPts = pts;
+    }
+    return twy._joinPts;
+  }
+
   function taxiFadeInfo(twy) {
+    if (APRON3_JOIN_Y[twy.id] !== undefined) return null;
     if (twy._fade !== undefined) return twy._fade;
     twy._fade = null;
     const pts = twy.points || [];
@@ -4007,6 +4025,20 @@
         ctx.restore();
       }
     });
+    // Apron 1 ile Apron 2'nin ortak kenar çizgisi görünmesin (uçlardaki dış kenarlara dokunmadan)
+    {
+      const e1 = worldToScreen(71.6, 549.8);
+      const e2 = worldToScreen(268.4, 569.2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(e1.sx, e1.sy);
+      ctx.lineTo(e2.sx, e2.sy);
+      ctx.strokeStyle = '#1a2632';
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = 'butt';
+      ctx.stroke();
+      ctx.restore();
+    }
     // Apron yazıları tüm apronlar çizildikten sonra (üstte kalsın), beyaz; 1/2/4 çizgi boyunca eğik
     if (!isFarLabelZoom()) {
       const APRON_LABEL_OVERRIDE = {
@@ -4063,13 +4095,14 @@
     AIRPORT.TAXIWAYS.forEach((twy) => {
       // Yumuşak dış omuz (kenara doğru solan geçiş)
       ctx.beginPath();
-      traceTaxiPath(twy.points, twy.width);
+      ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
+      traceTaxiPath(taxiDrawPts(twy), twy.width);
       ctx.strokeStyle = taxiFadeStyle(twy, '49, 69, 86', 0.28);
       ctx.lineWidth = Math.max(3.0, (twy.width + 11) * camera.scale);
       ctx.stroke();
       // Kenar şeridi
       ctx.beginPath();
-      traceTaxiPath(twy.points, twy.width);
+      traceTaxiPath(taxiDrawPts(twy), twy.width);
       ctx.strokeStyle = taxiFadeStyle(twy, '46, 65, 83', 1);
       ctx.lineWidth = Math.max(2.0, (twy.width + 5) * camera.scale);
       ctx.stroke();
@@ -4082,7 +4115,8 @@
     }
     AIRPORT.TAXIWAYS.forEach((twy) => {
       ctx.beginPath();
-      traceTaxiPath(twy.points, twy.width);
+      ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
+      traceTaxiPath(taxiDrawPts(twy), twy.width);
       ctx.strokeStyle = taxiFadeStyle(twy, '31, 43, 54', 1);
       ctx.lineWidth = Math.max(1.4, twy.width * camera.scale);
       ctx.stroke();
