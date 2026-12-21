@@ -1088,6 +1088,29 @@
   addSubNodesAlongChain(['E_21R_10NM', 'E_21R_5NM', 'IFR_21R_3NM', 'F21R_OUTER', 'F21R_SHORT'], 'ifr', false);
   addSubNodesAlongChain(['N_10NM', 'N_5NM', 'NDW_5'], 'outer_nm', false);
   addSubNodesAlongChain(['S_10NM', 'S_5NM', 'SDW_5'], 'outer_nm', false);
+  // Orta eksende (x=0) downwind noktası (NDW_5 / SDW_5) ile ona en yakın ara nokta arasına bir hareket noktası daha: tam orta
+  [['N_5NM', 'NDW_5'], ['S_5NM', 'SDW_5']].forEach(([from, to]) => {
+    const near = _TMP_WP[`${from}__${to}_2`];
+    const dw = _TMP_WP[to];
+    if (!near || !dw) return;
+    const id = `${from}__${to}_M`;
+    if (_TMP_WP[id]) return;
+    const altFt = Math.round((near.altFt + dw.altFt) / 2);
+    const wp = {
+      id,
+      label: `${_TMP_WP[from].label}·M`,
+      x: Math.round(((near.x + dw.x) / 2) * 10) / 10,
+      y: Math.round(((near.y + dw.y) / 2) * 10) / 10,
+      z: Math.round(altFt * FT_TO_M * 10) / 10,
+      altFt,
+      type: 'air',
+      category: 'outer_nm',
+      isSubNode: true,
+      segHeadingRad: near.segHeadingRad
+    };
+    WAYPOINTS.push(wp);
+    _TMP_WP[id] = wp;
+  });
   // 5 NM ile 10 NM çemberleri arasına 2 nokta: kesikli eksen çizgisi üzerinde, iki çembere ve birbirlerine eşit uzaklıkta (çemberler (0,-105) merkezli)
   [['W_03R', -1, 0], ['W_03L', -1, -210], ['E_21L', 1, 0], ['E_21R', 1, -210]].forEach(([k, s, y]) => {
     for (let i = 1; i <= 2; i++) {
@@ -2252,6 +2275,45 @@
           oc.alerted = true;
           pushAlert('orbit', ac.callsign, `${ac.callsign} ORBIT COMPLETED`);
         }
+        // 5 NM'e dışarıdan giren havadaki uçak: yönüyle birlikte bilgi uyarısı
+        {
+          const dx5 = ac.x, dy5 = ac.y + 105;
+          const d5 = Math.hypot(dx5, dy5);
+          if (d5 > 9260 + 150) ac._was5Out = true;
+          else if (d5 < 9260 && ac._was5Out && ac.z > 20) {
+            ac._was5Out = false;
+            const dir5 = Math.abs(dy5) >= Math.abs(dx5) ? (dy5 < 0 ? 'WEST' : 'EAST') : (dx5 < 0 ? 'SOUTH' : 'NORTH');
+            pushAlert('nm5', ac.callsign, `${ac.callsign} 5NM ${dir5} OF AERODROME`);
+            ac._entry5 = dir5; // sonraki downwind / final uyarısı için giriş yönü
+          }
+          // WEST/EAST girişi: downwind hattına gelince DOWNWIND veya RIGHT AND DOWNWIND (aktif piste göre sol/sağ devre)
+          // NORTH/SOUTH girişi: pist ekseninde piste dönük hizalanınca FINAL
+          if (ac._entry5 && ac.z > 5) {
+            const ndw1 = AIRPORT.WAYPOINT_MAP['NDW_1'];
+            const patY = ndw1 ? Math.abs(ndw1.y) : 1460;
+            const patX = ndw1 ? Math.abs(ndw1.x) : 3404;
+            if (ac._entry5 === 'WEST' || ac._entry5 === 'EAST') {
+              const northSide = ac._entry5 === 'WEST';
+              const sideY = northSide ? -patY : patY;
+              if (Math.abs(ac.y - sideY) < 150 && Math.abs(ac.x) <= patX + 150) {
+                const w03 = isWind03Active();
+                const leftSide = northSide ? w03 : !w03; // 03: kuzey (y<0) taraf sol devre; 21: güney (y>0) taraf sol devre
+                pushAlert('nm5', ac.callsign, `(${ac._entry5}) ${ac.callsign} ${leftSide ? 'DOWNWIND' : 'RIGHT AND DOWNWIND'}`);
+                ac._entry5 = null;
+              }
+            } else {
+              for (const rwyYf of [0, -210]) {
+                const ax = Math.abs(ac.x);
+                const inbound = ac.x < 0 ? Math.cos(ac.headingRad) > 0 : Math.cos(ac.headingRad) < 0;
+                if (Math.abs(ac.y - rwyYf) < 100 && ax > 1875 && ax <= 9500 && inbound) {
+                  pushAlert('nm5', ac.callsign, `(${ac._entry5}) ${ac.callsign} FINAL`);
+                  ac._entry5 = null;
+                  break;
+                }
+              }
+            }
+          }
+        }
         // 10 NM'in içinden dışına çıkan havadaki uçak: kontrol dışı
         const d = Math.hypot(ac.x, ac.y + 105);
         const orbiting = ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT' || ac.activeCommand === 'HOLD';
@@ -3195,6 +3257,20 @@
           ac.orbitCenter = null;
           ac.holdAnchor = null;
           return { ok: true };
+        }
+
+        // Rota SHORT FINAL noktasında bitiyorsa (ör. downwind'den short final'e FLY): bir sonraki komuta kadar
+        // uçak piste, eşikten sonra rastgele bir noktaya iner.
+        {
+          const lastEw = effectiveWaypoints[effectiveWaypoints.length - 1];
+          const mSf = lastEw && /^F(03R|03L|21L|21R)_SHORT$/.exec(String(lastEw.id || ''));
+          if (mSf && lastEw.type === 'air') {
+            const is03 = mSf[1].startsWith('03');
+            const rwyYsf = (mSf[1] === '03L' || mSf[1] === '21R') ? -210 : 0;
+            const rollSf = 300 + Math.round(Math.random() * 800);
+            const tdX = is03 ? -1800 + rollSf : 1800 - rollSf;
+            effectiveWaypoints = effectiveWaypoints.concat([{ id: 'AUTO_TD', label: 'İNİŞ', x: tdX, y: rwyYsf, z: 0, type: 'ground' }]);
+          }
         }
 
         const hasAnyAirNode = effectiveWaypoints.some((w) => w.type === 'air');
