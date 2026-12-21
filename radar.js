@@ -85,7 +85,15 @@
   const tagZoneState = new Map(); // acId -> 'pattern' | 'inside' | null (çağrı adı bölge kuralı)
   const tagModeState = new Map(); // acId -> 'pattern' | 'orbit' | 'escort' | null (etiketin uçağı takip biçimi)
   const tagHold = new Map(); // acId -> { releaseAt, sig } elle çekilen etiket: bırakıldıktan 10 sn sonra uçağın yanına döner
-  const TAG_HOLD_MS = 10000;
+  const TAG_HOLD_MS = 4000; // orbit
+  var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
+  var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
+  try {
+    tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
+    selColor = localStorage.getItem('baturatc_selColor') || selColor;
+  } catch (_) { /* yoksay */ }
+  const TAG_HOLD_PATTERN_MS = 4000; // downwind/base
+  const TAG_HOLD_INBOUND_MS = 5000; // 10 NM -> 5 NM -> downwind/final
   let draggingTag = null;
   let scrubbingReplay = false;
 
@@ -2409,12 +2417,12 @@
   const KEY_ACTIONS = {
     pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x',
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
-    undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
+    undoStep: 'Geri al (adım adım)', selColor: 'Seçili uçak rengi', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
     pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4',
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
-    undoStep: 'KeyZ', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
+    undoStep: 'KeyZ', selColor: 'KeyC', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
   const KEY_RESERVED = new Set(['Escape', 'Backspace', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
   var keyBinds = Object.assign({}, KEY_DEFAULTS);
@@ -2535,6 +2543,11 @@
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {
       e.preventDefault();
       if (btnTwyNames) btnTwyNames.click();
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'selColor')) {
+      e.preventDefault();
+      toggleColorWheel();
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'focus')) {
@@ -2923,6 +2936,82 @@
       hide03L21R = chk.checked;
       try { localStorage.setItem('baturatc_hide03L21R', hide03L21R ? '1' : '0'); } catch (_) { /* yoksay */ }
     });
+  })();
+
+  // ---------- AYARLAR: etiket yapışma tiki + seçili uçak rengi çemberi ----------
+  let colorWheel = null;
+  function toggleColorWheel() {
+    if (colorWheel) { colorWheel.remove(); colorWheel = null; return; }
+    const size = 180, R = size / 2;
+    colorWheel = document.createElement('div');
+    colorWheel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;background:#0b1620;border:1px solid #475569;border-radius:8px;padding:10px;text-align:center';
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    cv.style.cssText = 'display:block;cursor:crosshair;touch-action:none';
+    const g = cv.getContext('2d');
+    const img = g.createImageData(size, size);
+    const hex = (h, sat) => {
+      const f = (n) => {
+        const k = (n + h / 60) % 6;
+        return Math.round(255 * (1 - sat * Math.max(0, Math.min(k, 4 - k, 1))));
+      };
+      return [f(5), f(3), f(1)];
+    };
+    const at = (x, y) => {
+      const dx = x - R, dy = y - R, d = Math.hypot(dx, dy);
+      return d > R ? null : hex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, d / R);
+    };
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const c = at(x, y);
+        if (c) img.data.set([c[0], c[1], c[2], 255], (y * size + x) * 4);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    const apply = (c) => {
+      selColor = c;
+      try { localStorage.setItem('baturatc_selColor', c); } catch (_) { /* yoksay */ }
+    };
+    const pick = (e) => {
+      const b = cv.getBoundingClientRect();
+      const c = at((e.clientX - b.left) * size / b.width, (e.clientY - b.top) * size / b.height);
+      if (c) apply('#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''));
+    };
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pick(e); });
+    cv.addEventListener('pointermove', (e) => { if (e.buttons) pick(e); });
+    colorWheel.appendChild(cv);
+    [['Varsayılan', () => apply('#cbd5e1')], ['Kapat', toggleColorWheel]].forEach(([txt, fn]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = txt;
+      btn.style.margin = '8px 4px 0';
+      btn.addEventListener('click', fn);
+      colorWheel.appendChild(btn);
+    });
+    document.body.appendChild(colorWheel);
+  }
+
+  (function initTagSettings() {
+    const ref = document.getElementById('chkRangeRings');
+    const refRow = ref && (ref.closest('label') || ref.parentElement);
+    if (!refRow) return;
+    const row = document.createElement('label');
+    row.className = refRow.className;
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = tagSnap;
+    chk.addEventListener('change', () => {
+      tagSnap = chk.checked;
+      try { localStorage.setItem('baturatc_tagSnap', tagSnap ? '1' : '0'); } catch (_) { /* yoksay */ }
+    });
+    const span = document.createElement('span');
+    span.textContent = ' Etiket uçağa geri yapışsın';
+    row.append(chk, span);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Seçili uçak rengi';
+    btn.addEventListener('click', toggleColorWheel);
+    refRow.after(row, btn);
   })();
 
   document.getElementById('btnUndoConstr').addEventListener('click', () => {
@@ -4057,7 +4146,7 @@
       u._tagAdj = false;
       if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
         // Elle çekilen etiket (10 NM'den gelen / orbitteki uçak): bırakıldıktan 10 sn sonra uçağın yanına döner
-        if (u._tagMode === 'escort' || u._tagMode === 'orbit') tagHold.set(u.id, { releaseAt: null, sig: tagCmdSig(u) });
+        if (u._tagMode) tagHold.set(u.id, { releaseAt: null, sig: tagCmdSig(u) });
         orbitLabelAnchor.delete(u.id);
         if (isFm) { followMeFree.add(u.id); followMeReleaseAt.delete(u.id); }
         continue;
@@ -4079,16 +4168,16 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
-      if (u._tagMode === 'escort' || u._tagMode === 'orbit') {
+      if (u._tagMode) {
         const hold = tagHold.get(u.id);
         if (hold) {
           const nowT = Date.now();
           const sigNow = tagCmdSig(u);
           if (hold.releaseAt === null) hold.releaseAt = nowT;
           if (sigNow !== hold.sig) { hold.sig = sigNow; hold.releaseAt = nowT; } // yeni komut: 10 sn daha beklesin
-          if (nowT - hold.releaseAt >= TAG_HOLD_MS) { tagHold.delete(u.id); orbitLabelAnchor.delete(u.id); }
+          if (tagSnap && nowT - hold.releaseAt >= (u._tagMode === 'pattern' ? TAG_HOLD_PATTERN_MS : u._tagMode === 'escort' ? TAG_HOLD_INBOUND_MS : TAG_HOLD_MS)) { tagHold.delete(u.id); orbitLabelAnchor.delete(u.id); }
         }
-        if (!tagHold.has(u.id)) {
+        if (!tagHold.has(u.id) && u._tagMode !== 'pattern') {
           const o = adjacentTagOffset(u, u._tagMode);
           labelOffsets.set(u.id, { dx: o.dx, dy: o.dy, pinned: true });
           orbitLabelAnchor.delete(u.id);
@@ -4099,7 +4188,7 @@
       } else if (tagHold.has(u.id)) {
         tagHold.delete(u.id);
       }
-      if (u._tagZone === 'pattern') {
+      if (u._tagZone === 'pattern' && !tagHold.has(u.id)) {
         // Paternde: etiket uçağın hemen dışında (kuzey: üst, güney: alt, batı/doğu base: yan) ve onunla birlikte hareket eder
         u._tagAdj = true;
         const inf = getUnitTagLines(u);
@@ -4312,7 +4401,17 @@
   }
 
   function applyPatternZone(it, R) {
-    if (!it.zone) return;
+    if (!it.zone) {
+      // Patern dışındaki uçağın etiketi patern içine giremez
+      const outside = it.sx < R.x0 || it.sx > R.x1 || it.sy < R.y0 || it.sy > R.y1;
+      const hit = it.x < R.x1 && it.x + it.w > R.x0 && it.y < R.y1 && it.y + it.h > R.y0;
+      if (!outside || !hit) return;
+      if (it.sy < R.y0) it.y = R.y0 - it.h - 2;
+      else if (it.sy > R.y1) it.y = R.y1 + 2;
+      else if (it.sx < R.x0) it.x = R.x0 - it.w - 2;
+      else it.x = R.x1 + 2;
+      return;
+    }
     if (it.zone === 'inside') {
       const m = 3;
       const minX = R.x0 + m, maxX = R.x1 - it.w - m;
@@ -4780,7 +4879,7 @@
         rx = prev.x + (it.x - prev.x) * 0.38;
         ry = prev.y + (it.y - prev.y) * 0.38;
       }
-      const clamped = { x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, zone: it.zone, edge: it.edge };
+      const clamped = { sx: it.sx, sy: it.sy, x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, zone: it.zone, edge: it.edge };
       pushRectOutOfCornerWalls(clamped, W, H);
       pushRectOutOfNoGo(clamped, W, H);
       applyPatternZone(clamped, patR);
@@ -4952,9 +5051,8 @@
       PERSON: '#2dd4bf',
       TRUCK: '#a3e635'
     };
-    const SEL_YELLOW = '#facc15';
     const color = isSelected
-      ? SEL_YELLOW
+      ? selColor
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
       : ac.isHeli
@@ -5146,7 +5244,7 @@
     ctx.beginPath();
     ctx.moveTo(p.sx, p.sy);
     ctx.lineTo(nearX, nearY);
-    ctx.strokeStyle = isSelected ? 'rgba(250, 204, 33, 0.85)' : isVeh ? 'rgba(255, 26, 26, 0.75)' : 'rgba(203, 213, 225, 0.62)';
+    ctx.strokeStyle = isSelected ? selColor : isVeh ? 'rgba(255, 26, 26, 0.75)' : 'rgba(203, 213, 225, 0.62)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
     }
@@ -5164,7 +5262,7 @@
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
     const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
-    ctx.fillStyle = isSelected ? SEL_YELLOW : isVeh ? VEH_RED : (pink || color);
+    ctx.fillStyle = isSelected ? selColor : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const tX = isVeh ? 4 * vs : 7 * ls;
@@ -5184,6 +5282,12 @@
       ctx.font = `${11 * ls}px Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
+    }
+    // Seçili uçak: yazılara teğet dikdörtgen kutu (üstteki üçgen dahil)
+    if (isSelected && !isVeh) {
+      ctx.strokeStyle = selColor;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(tagX + 7 * ls - 2, tagY - 6 * ls, boxW - 14 * ls + 4, boxH + 6 * ls);
     }
     ctx.restore();
 
