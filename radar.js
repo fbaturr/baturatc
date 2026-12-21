@@ -3777,6 +3777,7 @@
   }
 
   function renderRadar(nowMs) {
+    if (window.__towerOverlayOn) { requestAnimationFrame(renderRadar); return; }
     const W = cssW;
     const H = cssH;
     stepZoomAnim();
@@ -5746,8 +5747,37 @@
     // Üst bar iki satıra geçince radar tuvalini yeniden boyutlandır
     if (window.ResizeObserver) new ResizeObserver(function () { window.dispatchEvent(new Event('resize')); }).observe(document.querySelector('.radar-stage'));
   ;
-    if (new URLSearchParams(location.search).has('embed')) document.getElementById('linkOpenTower').addEventListener('click', function (e) {
-      e.preventDefault();
-      parent.postMessage('atc-kule', location.origin);
-    });
+    (function () {
+      const link = document.getElementById('linkOpenTower');
+      if (new URLSearchParams(location.search).has('embed')) {
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          parent.postMessage('atc-kule', location.origin);
+        });
+        return;
+      }
+      // Radar ana sayfadaysa: kule aynı sekmede, radarın üstünde açılır (radar arkada çalışmaya devam eder)
+      let towerFrame = null;
+      function showTower(on) {
+        if (!towerFrame) {
+          const u = new URL(link.href, location.href);
+          u.searchParams.set('embed', '1');
+          towerFrame = document.createElement('iframe');
+          towerFrame.src = u.toString();
+          towerFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#07131f';
+          document.body.appendChild(towerFrame);
+        }
+        window.__towerOverlayOn = !!on;
+        towerFrame.style.visibility = on ? 'visible' : 'hidden';
+        try { towerFrame.contentWindow.__radarOverlayOn = !on; } catch (err) {}
+        if (on) towerFrame.focus(); else window.focus();
+      }
+      link.addEventListener('click', function (e) {
+        e.preventDefault();
+        showTower(true);
+      });
+      window.addEventListener('message', function (e) {
+        if (e.origin === location.origin && e.data === 'atc-radar') showTower(false);
+      });
+    })();
   

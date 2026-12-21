@@ -3966,7 +3966,11 @@
       frame.style.visibility = on ? 'visible' : 'hidden';
       if (on) frame.focus(); else window.focus();
     }
-    btn.addEventListener('click', () => { btn.blur(); show(true); });
+    const isEmbed = new URLSearchParams(location.search).has('embed');
+    btn.addEventListener('click', () => {
+      btn.blur();
+      if (isEmbed) parent.postMessage('atc-radar', location.origin); else show(true);
+    });
     window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'atc-kule') show(false); });
   })();
   ;
