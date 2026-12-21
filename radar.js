@@ -1891,6 +1891,20 @@
   ]);
   // Kullanıcının işaretlediği, görünmesi gerekmeyen yer ara noktaları (sadece çizim/seçimden gizlenir; rota mantığı etkilenmez)
   const HIDDEN_GROUND_IDS = new Set([
+    // Radar hareket noktaları: aşağıdakiler yalnızca görünmez/tıklanamaz; uçak fiziği ve rotalar etkilenmez
+    'R03L_THR__R03L_TDZ_2', 'R03L_TDZ', 'R03L_TDZ__R03L_E_1',
+    'R03L_E__R03L_D_1', 'R03L_D__R03L_C_1', 'R03L_C__R03L_B_1',
+    'R03L_B__R03L_F_1', 'R03L_F__R21R_TDZ_1', 'R03L_F__R21R_TDZ_2',
+    'R21R_TDZ', 'R03R_THR__R03R_TDZ_2', 'R03R_TDZ',
+    'R03R_TDZ__R03R_E_1', 'R03R_E__R03R_D1_2', 'R03R_D1__R03R_D_1',
+    'R03R_MID', 'R03R_F', 'R03R_F__R21L_TDZ_1',
+    'R03R_F__R21L_TDZ_2', 'R21L_TDZ', 'R21L_TDZ__R21L_THR_1',
+    'A_A2__A_W1_2', 'A_W1', 'A_W1__A_E1_1',
+    'A_D1__A_W2_2', 'A_W2__A_V_1', 'A_K2__A_MID_2',
+    'A_MID__A_K1_1', 'A_B1__A_E_1_2', 'A_E_1',
+    'A_E_1__A_E_2_1', 'A_E_1__A_E_2_2', 'A_E_2',
+    'A3_ENT__A_A2_1', 'A3_ENT__A_A2_2', 'N5_3B',
+    'N5_3', 'N5_2B', 'N5_2',
     'PB101',
     'PB110',
     'B2_MID__PB2_2',
@@ -1970,7 +1984,7 @@
     'TWY_V2__TWY_V1_2'
   ]);
   function isHiddenGroundDot(wp) {
-    return wp.type === 'ground' && HIDDEN_GROUND_IDS.has(wp.id);
+    return wp.type === 'ground' && HIDDEN_GROUND_IDS.has(wp.id) && !(!hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id));
   }
 
   // 03L/21R pisti kullanılmıyorsa: bu pistin hava noktaları ve kesikli eksen çizgileri gizlenir (ATIS panelinden açılıp kapanır).
@@ -3306,9 +3320,11 @@
     // Apron yazıları tüm apronlar çizildikten sonra (üstte kalsın), beyaz; 1/2/4 çizgi boyunca eğik
     if (!isFarLabelZoom()) {
       const APRON_LABEL_OVERRIDE = {
-        'APRON 4': { x: -740, y: 524, ang: 0.727 },
-        'APRON 1': { x: 14, y: 401, ang: 0.77 },
-        'APRON 2': { x: -233, y: 894, ang: -0.574 }
+        'APRON 4': { x: -1148, y: 548, ang: 0.19 },
+        'APRON 1': { x: -34, y: 487, ang: 0.86 },
+        'APRON 2': { x: -197, y: 712, ang: -0.66 },
+        'APRON 3': { x: 567, y: 515, ang: 0 },
+        'APRON 5': { x: 1082, y: -662, ang: 0 }
       };
       AIRPORT.APRONS.forEach((ap) => {
         const ov = APRON_LABEL_OVERRIDE[ap.name];
