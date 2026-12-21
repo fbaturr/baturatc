@@ -93,11 +93,19 @@
   // ekran ayar modu: boyut (%) ve konum (px)
   const UI_DEFAULTS = {
     al: {}, // uyarı türü -> { size, x, y, box, color }
-    airTag: 100, gndTag: 100, tagZoom: true
+    airTag: 100, gndTag: 100, tagZoom: true,
+    airTagZoom: true, gndTagZoom: true, // çağrı adı: zoom ile küçülsün (havadaki / yerdeki ayrı)
+    airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true // uçak simgesi boyutu (%) ve zoom ile ölçeklenme
   };
   var ui = Object.assign({}, UI_DEFAULTS);
   var uiPreview = null; // ayar modunda örneği gösterilen uyarı türü
   try { Object.assign(ui, JSON.parse(localStorage.getItem('baturatc_ui') || '{}')); } catch (_) { /* yoksay */ }
+  // Eski kayıtta tek 'tagZoom' vardı: yeni ayrı ayarlar onu devralır
+  try {
+    const savedUi = JSON.parse(localStorage.getItem('baturatc_ui') || '{}');
+    if (savedUi.airTagZoom === undefined) ui.airTagZoom = ui.tagZoom !== false;
+    if (savedUi.gndTagZoom === undefined) ui.gndTagZoom = ui.tagZoom !== false;
+  } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
     selColor = localStorage.getItem('baturatc_selColor') || selColor;
@@ -3062,12 +3070,17 @@
   }
 
   // Düğmeleri "Tuş atama" düğmesine benzetir
+  let keyBtnStyle = null;
   function styleLikeKeyBtn(b, full) {
     const ref = document.getElementById('btnKeyBinds');
-    if (ref) {
-      b.className = ref.className;
+    if (ref && ref.isConnected) {
       const cs = getComputedStyle(ref);
-      ['backgroundColor', 'color', 'border', 'borderRadius', 'fontFamily', 'fontSize', 'fontWeight', 'padding'].forEach((k) => { b.style[k] = cs[k]; });
+      keyBtnStyle = { cls: ref.className, props: {} };
+      ['backgroundColor', 'color', 'border', 'borderRadius', 'fontFamily', 'fontSize', 'fontWeight', 'padding'].forEach((k) => { keyBtnStyle.props[k] = cs[k]; });
+    }
+    if (keyBtnStyle) {
+      b.className = keyBtnStyle.cls;
+      Object.keys(keyBtnStyle.props).forEach((k) => { b.style[k] = keyBtnStyle.props[k]; });
     }
     b.style.cursor = 'pointer';
     if (full) { b.style.width = '100%'; b.style.textAlign = 'left'; }
@@ -3086,6 +3099,12 @@
   };
   let uiPanel = null;
   let uiSample = null;
+  let uiMoved = null; // Ayarlar penceresinden Kişiselleştirme paneline taşınan öğeler
+  // Ayar pencereleri üst barın hemen altında, sol üstte açılır
+  function topLeftY() {
+    const bar = document.querySelector('.radar-topbar');
+    return Math.round((bar ? bar.getBoundingClientRect().bottom : 48) + 6);
+  }
   function clearUiPreview() {
     uiPreview = null;
     if (uiSample) uiSample.remove();
@@ -3115,7 +3134,7 @@
     clearUiPreview();
     if (uiPanel) uiPanel.remove();
     uiPanel = document.createElement('div');
-    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:250px;max-height:75vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
+    uiPanel.style.cssText = `position:fixed;left:8px;top:${topLeftY()}px;z-index:10000;width:250px;max-height:calc(100vh - ${topLeftY() + 8}px);overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace`;
     const add = (el) => { uiPanel.appendChild(el); return el; };
     const button = (text, fn, full) => {
       const b = document.createElement('button');
@@ -3140,18 +3159,39 @@
       const row = add(document.createElement('label'));
       row.style.display = 'block';
       const val = document.createElement('span');
+      val.textContent = `${label}: `;
+      const num = document.createElement('input');
+      num.type = 'number';
+      num.min = min;
+      num.max = max;
+      num.value = value;
+      num.style.cssText = 'width:62px;margin-left:4px;padding:1px 4px;background:#0f1d2a;color:#e2edf7;border:1px solid #2e4f6d;border-radius:4px;font:inherit';
       const inp = document.createElement('input');
       inp.type = 'range';
       inp.min = min;
       inp.max = max;
       inp.value = value;
       inp.style.width = '100%';
-      val.textContent = `${label}: ${value}`;
       inp.addEventListener('input', () => {
-        val.textContent = `${label}: ${inp.value}`;
+        num.value = inp.value;
         onChange(Number(inp.value));
       });
-      row.append(val, inp);
+      // Klavyeyle sayı girişi: geçerli sayı yazılınca uygulanır, alandan çıkınca sınırlara çekilir
+      num.addEventListener('input', () => {
+        const v = Number(num.value);
+        if (num.value === '' || !Number.isFinite(v) || v < min || v > max) return;
+        inp.value = v;
+        onChange(v);
+      });
+      num.addEventListener('change', () => {
+        let v = Number(num.value);
+        if (!Number.isFinite(v)) v = Number(inp.value);
+        v = Math.max(min, Math.min(max, v));
+        num.value = v;
+        inp.value = v;
+        onChange(v);
+      });
+      row.append(val, num, inp);
     };
     const check = (label, checked, onChange) => {
       const row = add(document.createElement('label'));
@@ -3173,6 +3213,13 @@
     close.addEventListener('click', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
     button('Uyarılar', () => openUiMode('alerts'), true);
     button('Çağrı adı', () => openUiMode('tags'), true);
+    button('Uçak boyutu', () => openUiMode('icons'), true);
+    button('Seçili uçak rengi', toggleColorWheel, true);
+    if (uiMoved) {
+      uiMoved.keyBtn.style.margin = '0 0 6px';
+      add(uiMoved.keyBtn);
+      add(uiMoved.keyList);
+    }
     const reset = (fn) => {
       const b = button('Sıfırla', fn);
       b.style.background = '#b91c1c';
@@ -3214,15 +3261,33 @@
         reset(() => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
       });
     } else if (page === 'tags') {
-      head('Çağrı adı boyutu');
-      slider('Havadaki %', ui.airTag, 50, 250, (v) => { ui.airTag = v; save(); });
-      slider('Yerdeki %', ui.gndTag, 50, 250, (v) => { ui.gndTag = v; save(); });
-      check('Zoom ile küçülsün / büyüsün', ui.tagZoom, (v) => { ui.tagZoom = v; save(); });
+      head('Havadaki çağrı adı');
+      slider('Boyut %', ui.airTag, 50, 250, (v) => { ui.airTag = v; save(); });
+      check('Uzaklaşınca küçülsün / büyüsün', ui.airTagZoom, (v) => { ui.airTagZoom = v; save(); });
+      head('Yerdeki çağrı adı');
+      slider('Boyut %', ui.gndTag, 50, 250, (v) => { ui.gndTag = v; save(); });
+      check('Uzaklaşınca küçülsün / büyüsün', ui.gndTagZoom, (v) => { ui.gndTagZoom = v; save(); });
       reset(() => {
-        ['airTag', 'gndTag', 'tagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        ['airTag', 'gndTag', 'tagZoom', 'airTagZoom', 'gndTagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
         save();
         openUiMode('tags');
       });
+    } else if (page === 'icons') {
+      head('Havadaki uçak');
+      slider('Boyut %', ui.airIcon, 30, 300, (v) => { ui.airIcon = v; save(); });
+      check('Uzaklaşınca küçülsün / büyüsün', ui.airIconZoom, (v) => { ui.airIconZoom = v; save(); });
+      head('Yerdeki uçak');
+      slider('Boyut %', ui.gndIcon, 30, 300, (v) => { ui.gndIcon = v; save(); });
+      check('Uzaklaşınca küçülsün / büyüsün', ui.gndIconZoom, (v) => { ui.gndIconZoom = v; save(); });
+      reset(() => {
+        ['airIcon', 'gndIcon', 'airIconZoom', 'gndIconZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        save();
+        openUiMode('icons');
+      });
+    }
+    if (uiMoved) {
+      uiMoved.alphaRow.style.marginTop = '12px';
+      add(uiMoved.alphaRow);
     }
     document.body.appendChild(uiPanel);
     if (kind) showUiPreview(kind);
@@ -3230,12 +3295,18 @@
   applyAlertUi();
 
   (function initTagSettings() {
-    // Ayarlar penceresi sol altta açılır
+    // Ayarlar penceresi sol üstte (üst barın altında) açılır
     const drawer = document.getElementById('settingsDrawer');
-    if (drawer) {
-      Object.entries({ position: 'fixed', left: '8px', bottom: '8px', top: 'auto', right: 'auto', 'max-height': 'calc(100vh - 16px)', 'overflow-y': 'auto' })
+    const placeDrawer = () => {
+      if (!drawer) return;
+      const y = topLeftY();
+      Object.entries({ position: 'fixed', left: '8px', top: y + 'px', bottom: 'auto', right: 'auto', 'max-height': `calc(100vh - ${y + 8}px)`, 'overflow-y': 'auto' })
         .forEach(([k, v]) => drawer.style.setProperty(k, v, 'important'));
-    }
+    };
+    placeDrawer();
+    window.addEventListener('resize', placeDrawer);
+    const btnSet = document.getElementById('btnToggleSettings');
+    if (btnSet) btnSet.addEventListener('click', placeDrawer);
     const ref = document.getElementById('chkRangeRings');
     const refRow = ref && (ref.closest('label') || ref.parentElement);
     if (!refRow) return;
@@ -3278,12 +3349,23 @@
     ((stab && stab.closest('label')) || refRow).after(row);
     refRow.after(
       boxRow,
-      make('🎨 Seçili uçak rengi ▾', toggleColorWheel),
-      make('🔠 Yazı boyutu / ekran ayarı ▾', () => {
+      make('🔠 Kişiselleştirme ▾', () => {
         drawer.classList.add('hidden');
         openUiMode();
       })
     );
+    // Tuş atama ve panel saydamlığı Ayarlar'dan çıkarılıp Kişiselleştirme paneline taşınır
+    const keyBtn = document.getElementById('btnKeyBinds');
+    const keyList = document.getElementById('keyBindList');
+    const alphaInp = document.getElementById('inpPanelAlpha');
+    const alphaRow = alphaInp && (alphaInp.closest('label') || alphaInp.parentElement);
+    if (keyBtn && keyList && alphaRow) {
+      styleLikeKeyBtn(document.createElement('button')); // düğme stilini taşımadan önce kaydet
+      keyBtn.remove();
+      keyList.remove();
+      alphaRow.remove();
+      uiMoved = { keyBtn, keyList, alphaRow };
+    }
   })();
 
   document.getElementById('btnUndoConstr').addEventListener('click', () => {
@@ -4732,7 +4814,8 @@
 
   function getUnitTagLines(ac) {
     const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
-    const ls = isVeh ? 1 : (ui.tagZoom ? tagSizeFactor(ac) : 1) * ((ac.z || 0) > 2.5 ? ui.airTag : ui.gndTag) / 100;
+    const tagAir = (ac.z || 0) > 2.5;
+    const ls = isVeh ? 1 : ((tagAir ? ui.airTagZoom : ui.gndTagZoom) ? tagSizeFactor(ac) : 1) * (tagAir ? ui.airTag : ui.gndTag) / 100;
     // Follow Me kutusu zoom'a göre ölçeklenir: uzaklaşınca küçücük kalır, yakınlaşınca tam boyut
     const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
@@ -5422,10 +5505,11 @@
       // Uçak sembolü zoom'a göre ölçeklenir (varsayılan boyut = 1.0)
       // Yerdeki uçak: eski davranış (zoom ile 0.3–1.09). Havadaki uçak: zoom eğrisi, en fazla 8/7.
       // Havalanma/inişte ani sıçrama olmasın diye z = 2–8 m arasında yumuşak geçiş.
-      const groundK = Math.max(0.3, Math.min(1.09, camera.scale / 0.19));
-      const airK = Math.min(aircraftIconK(), 8 / 7);
+      const groundK = ui.gndIconZoom ? Math.max(0.3, Math.min(1.09, camera.scale / 0.19)) : 1;
+      const airK = ui.airIconZoom ? Math.min(aircraftIconK(), 8 / 7) : 1;
       const airT = Math.max(0, Math.min(1, ((ac.z || 0) - 2) / 6));
-      const acK = groundK + (airK - groundK) * airT;
+      const userK = (ui.gndIcon + (ui.airIcon - ui.gndIcon) * airT) / 100;
+      const acK = (groundK + (airK - groundK) * airT) * userK;
       ctx.scale(acK, acK);
     }
     ctx.fillStyle = color;
