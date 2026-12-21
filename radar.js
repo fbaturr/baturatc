@@ -4037,7 +4037,7 @@
       if (isFm && !followMeFree.has(u.id)) {
         // Follow Me: etiket varsayılan olarak marker'ın tam üstünde, hareketle birlikte gider
         const fmInfo = getUnitTagLines(u);
-        labelOffsets.set(u.id, { dx: -fmInfo.w * 0.5, dy: -fmInfo.h - 10, pinned: true });
+        labelOffsets.set(u.id, { dx: -fmInfo.w * 0.5, dy: -fmInfo.h - 7, pinned: true });
         orbitLabelAnchor.delete(u.id);
         continue;
       }
@@ -4844,7 +4844,12 @@
     ctx.rotate(ac.rHeading);
     if (!isVeh) {
       // Uçak sembolü zoom'a göre ölçeklenir (varsayılan boyut = 1.0)
-      const acK = aircraftIconK();
+      // Yerdeki uçak: eski davranış (zoom ile 0.3–1.09). Havadaki uçak: zoom eğrisi, en fazla 8/7.
+      // Havalanma/inişte ani sıçrama olmasın diye z = 2–8 m arasında yumuşak geçiş.
+      const groundK = Math.max(0.3, Math.min(1.09, camera.scale / 0.19));
+      const airK = Math.min(aircraftIconK(), 8 / 7);
+      const airT = Math.max(0, Math.min(1, ((ac.z || 0) - 2) / 6));
+      const acK = groundK + (airK - groundK) * airT;
       ctx.scale(acK, acK);
     }
     ctx.fillStyle = color;
@@ -4928,12 +4933,16 @@
       nearX = triCx;
       nearY = triBase - triH;
     }
+    // Follow Me etiketi varsayılan (simgenin tam üstü) konumdayken çizgi çizilmez
+    const fmNoLine = ac.unitType === 'FOLLOW_ME' && !followMeFree.has(ac.id);
+    if (!fmNoLine) {
     ctx.beginPath();
     ctx.moveTo(p.sx, p.sy);
     ctx.lineTo(nearX, nearY);
     ctx.strokeStyle = isSelected ? 'rgba(250, 204, 33, 0.85)' : isVeh ? 'rgba(255, 26, 26, 0.75)' : 'rgba(203, 213, 225, 0.62)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
+    }
 
     // Uçak etiketinde kutu yok (araçlarda ve yangında kalır)
     if (isVeh || ac.fireOn) {
