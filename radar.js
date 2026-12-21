@@ -2177,15 +2177,6 @@
     'R03L_F__R21R_TDZ_1'
   ]);
   PATTERN_ZOOM_KEEP_IDS_UPPER.forEach((id) => PATTERN_ZOOM_KEEP_IDS.add(id));
-  function isRunwaySurfaceDot(wp) {
-    return wp.type === 'ground' && Math.abs(wp.x) <= 1880 && (Math.abs(wp.y) <= 23 || Math.abs(wp.y + 210) <= 23);
-  }
-  function isLowerRunwayDot(wp) {
-    if (wp.type !== 'ground' || Math.abs(wp.x) > 1880) return false;
-    if (Math.abs(wp.y) <= 23) return true;
-    // 03L/21R gösteriliyorsa üst pist de 03R/21L ile aynı görünürlük kuralına uyar
-    return !hide03L21R && Math.abs(wp.y + 210) <= 23;
-  }
   // Her karede bir kez hesaplanır: seçili uçak havada mı, zoom patern uzaklığında mı?
   function dotContext() {
     const sel = selectedAircraftId ? renderAcMap.get(selectedAircraftId) : null;
@@ -5575,7 +5566,6 @@
       rwyHolder[rwy.id] = holder ? holder.id : null;
       if (!holder) continue;
 
-      const rwyName = `${rwy.thr03.name}/${rwy.thr21.name}`;
       for (const ac of on) {
         if (ac.id === holder.id) continue;
         found.push({

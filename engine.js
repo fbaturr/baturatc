@@ -3362,10 +3362,6 @@
           if (tdIdx < resolvedRoute.length) {
             resolvedRoute[tdIdx].isTouchdownTarget = true;
 
-            const startHighZ = lastAirIdx >= 0 ? resolvedRoute[lastAirIdx].z : ac.z;
-            const prevAnchor = lastAirIdx >= 0 ? resolvedRoute[lastAirIdx] : { x: ac.x, y: ac.y };
-            const tdNode = resolvedRoute[tdIdx];
-            const directDist = Math.max(40, Math.hypot(tdNode.x - prevAnchor.x, tdNode.y - prevAnchor.y));
 
             // Fazla yüksekse otomatik alçalış spirali (DESC_ORB) eklenmez: uçak çizilen rotayı doğrudan izler.
           }
