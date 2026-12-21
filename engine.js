@@ -3233,40 +3233,7 @@
             const tdNode = resolvedRoute[tdIdx];
             const directDist = Math.max(40, Math.hypot(tdNode.x - prevAnchor.x, tdNode.y - prevAnchor.y));
 
-            if (startHighZ > 115 && startHighZ / directDist > 0.195) {
-              const neededTotalDist = startHighZ / 0.105;
-              const deficitM = Math.max(0, neededTotalDist - directDist);
-              const rLoop = Math.max(320, (env.orbitRadiusM || 400) * 0.85);
-              const loopCircum = 2 * Math.PI * rLoop;
-              const numLoops = Math.min(3, Math.max(1, Math.ceil(deficitM / loopCircum)));
-
-              const inAng = Math.atan2(tdNode.y - prevAnchor.y, tdNode.x - prevAnchor.x);
-              const ux = Math.cos(inAng);
-              const uy = Math.sin(inAng);
-              const sideSign = prevAnchor.y < -105 ? -1 : 1;
-              const px = -uy * sideSign;
-              const py = ux * sideSign;
-
-              const spiralPts = [];
-              const cx = tdNode.x - ux * (rLoop * 2.0) + px * rLoop;
-              const cy = tdNode.y - uy * (rLoop * 2.0) + py * rLoop;
-              const totalCorners = numLoops * 4;
-              for (let k = 0; k < totalCorners; k++) {
-                const frac = (k + 1) / (totalCorners + 1);
-                const zStep = Math.max(42, startHighZ * (1 - frac * 0.88));
-                const ang = inAng - sideSign * (Math.PI * 0.5) + sideSign * ((k + 1) * (Math.PI * 0.5));
-                spiralPts.push({
-                  id: `DESC_ORB_${k + 1}`,
-                  label: 'ALÇALIŞ',
-                  x: Math.round(cx + Math.cos(ang) * rLoop),
-                  y: Math.round(cy + Math.sin(ang) * rLoop),
-                  z: Math.round(zStep),
-                  type: 'air'
-                });
-              }
-              resolvedRoute.splice(tdIdx, 0, ...spiralPts);
-              tdIdx += spiralPts.length;
-            }
+            // Fazla yüksekse otomatik alçalış spirali (DESC_ORB) eklenmez: uçak çizilen rotayı doğrudan izler.
           }
 
           const lastWp = resolvedRoute[resolvedRoute.length - 1];
