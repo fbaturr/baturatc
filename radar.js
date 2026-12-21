@@ -88,6 +88,8 @@
   const TAG_HOLD_MS = 4000; // orbit
   var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
   var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
+  var selBox = true; // ayar: seçili uçağın çağrı adı kutusu
+  try { selBox = localStorage.getItem('baturatc_selBox') !== '0'; } catch (_) { /* yoksay */ }
   // ekran ayar modu: boyut (%) ve konum (px)
   const UI_DEFAULTS = {
     al: {}, // uyarı türü -> { size, x, y, box, color }
@@ -3212,24 +3214,30 @@
     const refRow = ref && (ref.closest('label') || ref.parentElement);
     if (!refRow) return;
     // Diğer tiklerle aynı görünüm için mevcut satır kopyalanır
-    const row = refRow.cloneNode(true);
-    row.removeAttribute('id');
-    row.removeAttribute('for');
-    const chk = row.querySelector('input');
-    chk.id = 'chkTagSnap';
-    chk.checked = tagSnap;
-    chk.addEventListener('change', () => {
-      tagSnap = chk.checked;
-      try { localStorage.setItem('baturatc_tagSnap', tagSnap ? '1' : '0'); } catch (_) { /* yoksay */ }
-    });
-    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-    let done = false;
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      if (!node.textContent.trim()) continue;
-      node.textContent = done ? '' : ' Etiket uçağa geri yapışsın';
-      done = true;
-    }
+    const copyRow = (id, text, checked, key, set) => {
+      const row = refRow.cloneNode(true);
+      row.removeAttribute('id');
+      row.removeAttribute('for');
+      row.removeAttribute('title');
+      const chk = row.querySelector('input');
+      chk.id = id;
+      chk.checked = checked;
+      chk.addEventListener('change', () => {
+        set(chk.checked);
+        try { localStorage.setItem(key, chk.checked ? '1' : '0'); } catch (_) { /* yoksay */ }
+      });
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      let done = false;
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (!node.textContent.trim()) continue;
+        node.textContent = done ? '' : ' ' + text;
+        done = true;
+      }
+      return row;
+    };
+    const row = copyRow('chkTagSnap', 'Etiket uçağa geri yapışsın', tagSnap, 'baturatc_tagSnap', (v) => { tagSnap = v; });
+    const boxRow = copyRow('chkSelBox', 'Seçili çağrı adı kutusu', selBox, 'baturatc_selBox', (v) => { selBox = v; });
     const make = (text, fn) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -3243,6 +3251,7 @@
     const stab = document.getElementById('chkStabilMode');
     ((stab && stab.closest('label')) || refRow).after(row);
     refRow.after(
+      boxRow,
       make('🎨 Seçili uçak rengi ▾', toggleColorWheel),
       make('🔠 Yazı boyutu / ekran ayarı ▾', () => {
         drawer.classList.add('hidden');
@@ -5521,7 +5530,7 @@
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
     }
     // Seçili uçak: yazılara teğet dikdörtgen kutu (üstteki üçgen dahil)
-    if (isSelected && !isVeh) {
+    if (selBox && isSelected && !isVeh) {
       ctx.strokeStyle = selColor;
       ctx.lineWidth = 1.1;
       ctx.strokeRect(tagX + 7 * ls - 2, tagY - 6 * ls, boxW - 14 * ls + 4, boxH + 6 * ls);
