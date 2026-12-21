@@ -583,45 +583,73 @@
   let seenAlertId = null;
   const tagAlertEls = new Map();
   const ALERT_STYLES = {
-    ooc: { bg: 'rgba(127,29,29,.92)', fg: '#fecaca', bd: '#ef4444', blink: true, ms: 12000 },
-    orbit: { bg: 'rgba(120,83,9,.92)', fg: '#fde68a', bd: '#f59e0b', ms: 7000 },
-    air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 6000 },
-    ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 6000 },
-    pas: { bg: 'rgba(124,45,18,.92)', fg: '#fed7aa', bd: '#fb923c', ms: 7000 },
+    ooc: { bg: 'rgba(127,29,29,.92)', fg: '#fecaca', bd: '#ef4444', blink: true, ms: 8000 },
+    orbit: { bg: 'rgba(120,83,9,.92)', fg: '#fde68a', bd: '#f59e0b', ms: 8000 },
+    air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 8000 },
+    ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 8000 },
+    pas: { bg: 'rgba(131,24,67,.94)', fg: '#fbcfe8', bd: '#ec4899', ms: 8000 },
     tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 30000 }
   };
   const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:6px;vertical-align:-2px" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
+  // Kısayol düğmesinin (PAS = GOAROUND, TAG = TOUCHGO) gerçek renklerini okur; bulunamazsa yedek renk kullanılır
+  function shortcutColors(cmd, fb) {
+    try {
+      const btn = document.querySelector('.cmd-btn[data-cmd="' + cmd + '"]');
+      if (!btn) return fb;
+      const cs = getComputedStyle(btn);
+      const solid = (c) => c && c !== 'transparent' && !/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(c);
+      return {
+        bg: solid(cs.backgroundColor) ? cs.backgroundColor : fb.bg,
+        fg: solid(cs.color) ? cs.color : fb.fg,
+        bd: solid(cs.borderTopColor) ? cs.borderTopColor : fb.bd
+      };
+    } catch (_) { return fb; }
+  }
+  // Uyarı yığını: pist ihlali bandıyla aynı yerde (radar üst orta); ihlal bandı varsa onun altına iner
+  function positionAlertStack(extraTop) {
+    const box = document.getElementById('radarAlertStack');
+    if (!box) return;
+    const cr = canvas.getBoundingClientRect();
+    box.style.top = Math.round(cr.top + 10 + (extraTop || 0)) + 'px';
+    box.style.left = Math.round(cr.left + cr.width / 2) + 'px';
+  }
   function showRadarAlert(text, kind, callsign) {
     let box = document.getElementById('radarAlertStack');
     if (!box) {
       box = document.createElement('div');
       box.id = 'radarAlertStack';
-      box.style.cssText = 'position:fixed;top:96px;left:10px;z-index:9000;display:flex;flex-direction:column;gap:4px;align-items:flex-start;pointer-events:none;';
+      box.style.cssText = 'position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;gap:4px;align-items:center;pointer-events:none;';
       const st = document.createElement('style');
       st.textContent = '@keyframes radarAlertBlink{50%{opacity:.45}}';
       document.head.appendChild(st);
       document.body.appendChild(box);
+      positionAlertStack(0);
     }
     if (kind === 'tag_done') {
       const prev = tagAlertEls.get(callsign);
       tagAlertEls.delete(callsign);
       if (prev && prev.isConnected) {
-        prev.style.color = '#4ade80';
-        prev.style.borderColor = '#22c55e';
-        prev.style.background = 'rgba(5,46,22,.94)';
+        const gc = shortcutColors('TOUCHGO', { bg: 'rgba(5,46,22,.94)', fg: '#4ade80', bd: '#22c55e' });
+        prev.style.color = gc.fg;
+        prev.style.borderColor = gc.bd;
+        prev.style.background = gc.bg;
+        prev.style.animation = 'none';
         prev.insertAdjacentHTML('beforeend', TICKS_SVG);
-        setTimeout(() => prev.remove(), 6000);
+        setTimeout(() => prev.remove(), 8000);
         return;
       }
     }
-    const sty = ALERT_STYLES[kind === 'tag_done' ? 'tag_start' : kind] || ALERT_STYLES.orbit;
+    const sty = Object.assign({}, ALERT_STYLES[kind === 'tag_done' ? 'tag_start' : kind] || ALERT_STYLES.orbit);
+    if (kind === 'pas') Object.assign(sty, shortcutColors('GOAROUND', sty));
     const el = document.createElement('div');
     const icon = kind === 'ooc' ? '⚠ ' : kind === 'orbit' ? '↻ ' : '';
     el.textContent = icon + text;
-    el.style.cssText = `font:bold 13px Consolas,monospace;padding:3px 8px;border-radius:3px;line-height:1.2;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};animation:radarAlertBlink .9s infinite;`;
+    el.style.cssText = `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;line-height:1.2;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};animation:radarAlertBlink .9s infinite;`;
     if (kind === 'tag_done') {
-      el.style.color = '#4ade80';
-      el.style.borderColor = '#22c55e';
+      const gc = shortcutColors('TOUCHGO', { bg: 'rgba(5,46,22,.94)', fg: '#4ade80', bd: '#22c55e' });
+      el.style.color = gc.fg;
+      el.style.borderColor = gc.bd;
+      el.style.background = gc.bg;
       el.insertAdjacentHTML('beforeend', TICKS_SVG);
     }
     box.appendChild(el);
@@ -630,7 +658,7 @@
       if (old) old.remove();
       tagAlertEls.set(callsign, el);
     }
-    setTimeout(() => el.remove(), kind === 'tag_done' ? 6000 : sty.ms);
+    setTimeout(() => el.remove(), kind === 'tag_done' ? 8000 : sty.ms);
     while (box.children.length > 8) box.firstChild.remove();
   }
 
@@ -5057,14 +5085,14 @@
         found.push({
           key: `${rwy.id}|${ac.id}|ENTER`,
           offenderId: ac.id,
-          text: `${rwyName}: ${ac.callsign} piste girdi — pist ${holder.callsign} tarafından dolu!`
+          text: `${ac.callsign} piste girdi — pist ${holder.callsign} tarafından dolu!`
         });
       }
       for (const ac of finals) {
         found.push({
           key: `${rwy.id}|${ac.id}|FINAL`,
           offenderId: ac.id,
-          text: `${rwyName}: ${ac.callsign} inişe geldi — pist ${holder.callsign} tarafından dolu!`
+          text: `${ac.callsign} inişe geldi — pist ${holder.callsign} tarafından dolu!`
         });
       }
     }
@@ -5083,7 +5111,8 @@
   }
 
   function drawIncursionAlerts(W, nowMs) {
-    if (!activeIncursions.length) return;
+    if (!activeIncursions.length) { positionAlertStack(0); return; }
+    positionAlertStack(30 + Math.min(3, activeIncursions.length) * 18 + 8);
     const blink = Math.floor(nowMs / 450) % 2 === 0;
     ctx.save();
     ctx.setLineDash([]);

@@ -2260,7 +2260,7 @@
           else if (!orbiting && d > 18520 && ac.wasIn10Nm && !ac.oocAlerted) {
             ac.oocAlerted = true;
             ac.wasIn10Nm = false;
-            pushAlert('ooc', ac.callsign, `${ac.callsign} OUT OF CONTROL!!`);
+            pushAlert('ooc', ac.callsign, `${ac.callsign} OUT OF CONTROL!`);
           }
         }
       });
@@ -2883,7 +2883,7 @@
         };
         ac.customSpeedKt = null;
         const gaRes = assignCommand(ac, 'FLY', [gaWp]);
-        if (gaRes && gaRes.ok) { gaRes.targetLabel = 'PAS GEÇME'; pushAlert('pas', ac.callsign, `${ac.callsign} PAS`); }
+        if (gaRes && gaRes.ok) { gaRes.targetLabel = 'PAS GEÇME'; pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`); }
         return gaRes;
       }
 
