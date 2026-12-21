@@ -2213,6 +2213,58 @@
     let nextAcSeq = 10;
     let nextPuddleSeq = 1;
     let crashEventSeq = 0;
+    // Radar uyarıları (kontrol dışı / orbit tamamlandı); id'ler artan, istemci görülenleri atlar
+    let alertSeq = Date.now();
+    const alertEvents = [];
+    function pushAlert(kind, callsign, text) {
+      alertEvents.push({ id: ++alertSeq, kind, callsign, text });
+      if (alertEvents.length > 20) alertEvents.shift();
+    }
+    function checkAirAlerts() {
+      aircraftMap.forEach((ac) => {
+        if (ac.crashed || ac.unitType !== 'AIRCRAFT' || isGroundVehicleUnit(ac.unitType)) return;
+        // Yer/hava geçişleri: AIRBORNE / ON THE GROUND (TOUCH AND GO sırasında kendi uyarısı çıkar)
+        const tg = ac.touchGo;
+        if (tg && tg.phase === 'ROLL' && !ac._tagShown) {
+          ac._tagShown = true;
+          pushAlert('tag_start', ac.callsign, `${ac.callsign} TOUCH AND GO`);
+        }
+        if (ac._tagShown && !tg && ac.z > 0.8) {
+          ac._tagShown = false;
+          ac._tagSuppressUntilAir = true;
+          pushAlert('tag_done', ac.callsign, `${ac.callsign} TOUCH AND GO`);
+        }
+        const stNow = ac.z > 2.0 ? 'A' : (ac.z <= 0.6 ? 'G' : ac._st);
+        if (ac._st === undefined) {
+          ac._st = stNow; // ilk gözlem: sessiz
+        } else if (stNow !== ac._st) {
+          ac._st = stNow;
+          const tagBusy = ac._tagShown || (tg && tg.phase === 'ROLL');
+          if (stNow === 'A' && ac._tagSuppressUntilAir) {
+            ac._tagSuppressUntilAir = false;
+          } else if (!tagBusy) {
+            pushAlert(stNow === 'A' ? 'air' : 'ground', ac.callsign, `${ac.callsign} ${stNow === 'A' ? 'AIRBORNE' : 'ON THE GROUND'}`);
+          }
+        }
+        // Orbit tamamlandı: ilk tam turda bir kez uyarır, orbit sürer
+        const oc = ac.orbitCenter;
+        if (oc && (ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && oc.revs >= 1 && !oc.alerted) {
+          oc.alerted = true;
+          pushAlert('orbit', ac.callsign, `${ac.callsign} ORBIT COMPLETED`);
+        }
+        // 10 NM'in içinden dışına çıkan havadaki uçak: kontrol dışı
+        const d = Math.hypot(ac.x, ac.y + 105);
+        const orbiting = ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT' || ac.activeCommand === 'HOLD';
+        if (ac.z > 20) {
+          if (d < 18520 - 150) { ac.wasIn10Nm = true; ac.oocAlerted = false; }
+          else if (!orbiting && d > 18520 && ac.wasIn10Nm && !ac.oocAlerted) {
+            ac.oocAlerted = true;
+            ac.wasIn10Nm = false;
+            pushAlert('ooc', ac.callsign, `${ac.callsign} OUT OF CONTROL!!`);
+          }
+        }
+      });
+    }
     let lastCrashEvent = null;
     let simElapsedSec = 0;
     let windClock = 0;
@@ -2831,7 +2883,7 @@
         };
         ac.customSpeedKt = null;
         const gaRes = assignCommand(ac, 'FLY', [gaWp]);
-        if (gaRes && gaRes.ok) gaRes.targetLabel = 'PAS GEÇME';
+        if (gaRes && gaRes.ok) { gaRes.targetLabel = 'PAS GEÇME'; pushAlert('pas', ac.callsign, `${ac.callsign} PAS`); }
         return gaRes;
       }
 
@@ -4586,7 +4638,9 @@
       }
       // Havada 4 uçak: 10 NM kuzey, güney, batı, doğu
       [['N_10NM', Math.PI / 2], ['S_10NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
-        assignCommand(spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad }), 'ORBIT_R', []);
+        const dac = spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
+        assignCommand(dac, 'ORBIT_R', []);
+        if (dac.orbitCenter) dac.orbitCenter.alerted = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme
       });
       createAircraft({ id: 'AC_FLW', unitType: 'FOLLOW_ME', callsign: 'FLW-01', waypointId: 'FM_BASE', headingRad: 0 });
     }
@@ -5228,6 +5282,7 @@
           syncGateToStand(ac);
         }
         checkAllCollisions(prevPos);
+        checkAirAlerts();
         recordKeyframe(false);
       }
     }
@@ -5380,6 +5435,7 @@
         constructionZones: constructionZones.slice(),
         aircraft: list,
         lastCrashEvent,
+        alerts: alertEvents.slice(),
         replay: {
           active: false,
           playing: false,
