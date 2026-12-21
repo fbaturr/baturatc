@@ -5491,6 +5491,8 @@
       ? selColor
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
+      : ac.z > 4 // havadaki uçak: çağrı adıyla aynı açık pembe
+      ? '#ffb6d9'
       : ac.isHeli
       ? '#f87171'
       : ac.rules === 'VFR'
