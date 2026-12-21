@@ -3200,6 +3200,51 @@
   }
 
   // Taksi yolu eksenini köşelerde yuvarlatarak çizer (kıvrımlı, gerçekçi dönüşler)
+  // Apron içinde serbest biten taksiyolu ucu keskin/yuvarlak bitmesin: apron kenarından uca doğru aprona karışarak solar.
+  function worldPointInPoly(x, y, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  function taxiFadeInfo(twy) {
+    if (twy._fade !== undefined) return twy._fade;
+    twy._fade = null;
+    const pts = twy.points || [];
+    if (pts.length < 2) return null;
+    const inApron = (x, y) => AIRPORT.APRONS.some((ap) => worldPointInPoly(x, y, ap.polygon));
+    const shared = (x, y) => AIRPORT.TAXIWAYS.some((o) => o !== twy && (o.points || []).some((q) => Math.hypot(q[0] - x, q[1] - y) < 2));
+    const ends = [
+      { e: pts[pts.length - 1], p: pts[pts.length - 2] },
+      { e: pts[0], p: pts[1] }
+    ];
+    for (const { e, p } of ends) {
+      if (!inApron(e[0], e[1]) || shared(e[0], e[1])) continue;
+      const segLen = Math.hypot(p[0] - e[0], p[1] - e[1]) || 1;
+      const ux = (p[0] - e[0]) / segLen, uy = (p[1] - e[1]) / segLen;
+      let dist = 0;
+      while (dist < Math.min(segLen, 70) && inApron(e[0] + ux * dist, e[1] + uy * dist)) dist += 1;
+      dist = Math.max(14, dist);
+      twy._fade = { ex: e[0], ey: e[1], sx: e[0] + ux * dist, sy: e[1] + uy * dist };
+      break;
+    }
+    return twy._fade;
+  }
+
+  function taxiFadeStyle(twy, rgb, alpha) {
+    const f = taxiFadeInfo(twy);
+    if (!f) return `rgba(${rgb}, ${alpha})`;
+    const a = worldToScreen(f.sx, f.sy);
+    const b = worldToScreen(f.ex, f.ey);
+    const g = ctx.createLinearGradient(a.sx, a.sy, b.sx, b.sy);
+    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  }
+
   function traceTaxiPath(pts, width) {
     const n = pts.length;
     const S = (x, y) => worldToScreen(x, y);
@@ -3374,13 +3419,13 @@
       // Yumuşak dış omuz (kenara doğru solan geçiş)
       ctx.beginPath();
       traceTaxiPath(twy.points, twy.width);
-      ctx.strokeStyle = 'rgba(49, 69, 86, 0.28)';
+      ctx.strokeStyle = taxiFadeStyle(twy, '49, 69, 86', 0.28);
       ctx.lineWidth = Math.max(3.0, (twy.width + 11) * camera.scale);
       ctx.stroke();
       // Kenar şeridi
       ctx.beginPath();
       traceTaxiPath(twy.points, twy.width);
-      ctx.strokeStyle = '#2e4153';
+      ctx.strokeStyle = taxiFadeStyle(twy, '46, 65, 83', 1);
       ctx.lineWidth = Math.max(2.0, (twy.width + 5) * camera.scale);
       ctx.stroke();
     });
@@ -3393,7 +3438,7 @@
     AIRPORT.TAXIWAYS.forEach((twy) => {
       ctx.beginPath();
       traceTaxiPath(twy.points, twy.width);
-      ctx.strokeStyle = '#1f2b36';
+      ctx.strokeStyle = taxiFadeStyle(twy, '31, 43, 54', 1);
       ctx.lineWidth = Math.max(1.4, twy.width * camera.scale);
       ctx.stroke();
     });
@@ -3869,7 +3914,16 @@
       if (!anc) {
         const useDefault = labelAnchorReset.has(u.id);
         labelAnchorReset.delete(u.id);
-        const cur = (!useDefault && resolvedTagPos.get(u.id)) || { x: pp.sx + 13, y: pp.sy - 30 };
+        let cur = (!useDefault && resolvedTagPos.get(u.id)) || null;
+        if (!cur) {
+          // Varsayılan konum: meydanın (apron/bina) içine düşüyorsa uçağa en yakın dış noktaya al
+          cur = { x: pp.sx + 13, y: pp.sy - 30 };
+          if (!SIM.isGroundVehicleUnit(u.unitType)) {
+            const inf = getUnitTagLines(u);
+            const spot = findLabelSpotOutsideApron(pp.sx, pp.sy, cur.x, cur.y, inf.w, inf.h, W, H);
+            if (spot) cur = spot;
+          }
+        }
         const w0 = screenToWorld(cur.x, cur.y);
         anc = { wx: w0.wx, wy: w0.wy };
         orbitLabelAnchor.set(u.id, anc);
@@ -4231,6 +4285,58 @@
         it.y = spot.y;
       }
     }
+  }
+
+  // Varsayılan etiket konumu için: etiket kutusu apron/bina poligonlarına değiyor mu?
+  function rectHitsScreenPoly(x, y, w, h, P) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < P.length; i++) {
+      if (P[i][0] < minX) minX = P[i][0];
+      if (P[i][0] > maxX) maxX = P[i][0];
+      if (P[i][1] < minY) minY = P[i][1];
+      if (P[i][1] > maxY) maxY = P[i][1];
+    }
+    if (x + w < minX || x > maxX || y + h < minY || y > maxY) return false;
+    if (noGoPolyContains(P, x + w * 0.5, y + h * 0.5)) return true;
+    if (noGoPolyContains(P, x, y) || noGoPolyContains(P, x + w, y) || noGoPolyContains(P, x, y + h) || noGoPolyContains(P, x + w, y + h)) return true;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      if (noGoSegmentHitsRect(P[j][0], P[j][1], P[i][0], P[i][1], x, y, x + w, y + h)) return true;
+    }
+    return false;
+  }
+
+  function noGoPolyContains(P, x, y) {
+    let inside = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+
+  function findLabelSpotOutsideApron(px, py, dx0, dy0, w, h, W, H) {
+    const polys = [];
+    AIRPORT.APRONS.forEach((ap) => polys.push(ap.polygon.map(([wx, wy]) => { const q = worldToScreen(wx, wy); return [q.sx, q.sy]; })));
+    (AIRPORT.BUILDINGS || []).forEach((b) => polys.push(b.polygon.map(([wx, wy]) => { const q = worldToScreen(wx, wy); return [q.sx, q.sy]; })));
+    const walls = labelWallRects();
+    const free = (x, y) => {
+      if (x < 4 || y < 4 || x > W - w - 4 || y > H - h - 4) return false;
+      if (rectHitsWall(x, y, w, h, walls)) return false;
+      for (let k = 0; k < polys.length; k++) if (rectHitsScreenPoly(x, y, w, h, polys[k])) return false;
+      return true;
+    };
+    if (free(dx0, dy0)) return { x: dx0, y: dy0 };
+    // Uçaktan dışa doğru halkalar; ilk tercih varsayılan yön (sağ üst)
+    const base = Math.atan2(dy0 + h * 0.5 - py, dx0 + w * 0.5 - px);
+    for (let r = 14; r <= 700; r += 6) {
+      for (let a = 0; a < 24; a++) {
+        const ang = base + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * (Math.PI / 12);
+        const x = px + Math.cos(ang) * r - w * 0.5;
+        const y = py + Math.sin(ang) * r - h * 0.5;
+        if (free(x, y)) return { x, y };
+      }
+    }
+    return null;
   }
 
   function computeLabelLayout(units, W, H) {

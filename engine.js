@@ -346,6 +346,31 @@
     }
   }
 
+  /**
+   * Piste çapraz bağlanan taksiyolunun her iki yanına yumuşak, teğet dolgu (fillet) ekler.
+   * (jx,jy) taksiyolunun pist eksenindeki başlangıcı, (p1x,p1y) ilk noktasıdır; kenar pist kenarına göre hesaplanır.
+   */
+  function addDiagonalFillets(jx, jy, p1x, p1y, halfTwyW, halfRwyW = 22.5) {
+    const L = Math.hypot(p1x - jx, p1y - jy) || 1;
+    const dx = (p1x - jx) / L;
+    const dy = (p1y - jy) / L;
+    if (Math.abs(dy) < 0.05) return;
+    const sgn = dy > 0 ? 1 : -1;
+    const edgeY = jy + sgn * halfRwyW;
+    const xe = jx + dx * (halfRwyW / Math.abs(dy));
+    [-1, 1].forEach((s) => {
+      const cx = xe - (s * halfTwyW) / dy;
+      const ux = cx >= xe ? 1 : -1;
+      const cosT = Math.max(-0.999, Math.min(0.999, ux * dx));
+      const theta = Math.acos(cosT);
+      const t = Math.max(14, Math.min(46, 24 / Math.tan(theta / 2)));
+      const t1x = cx + ux * t, t1y = edgeY;
+      const t2x = cx + dx * t, t2y = edgeY + dy * t;
+      const curve = makeQuadBezierPts(t1x, t1y, cx, edgeY, t2x, t2y, 8);
+      TAXIWAY_FILLETS.push([[Math.round(cx * 10) / 10, edgeY], ...curve]);
+    });
+  }
+
   // 1. Perpendicular Runway 03L/21R (y = -210) Junctions
   addJunctionFilletsAndArcs(-1800, -210, 1, 22.5, 12, 30, true, false, true);  // A2 -> 03L
   addJunctionFilletsAndArcs(-1180, -210, 1, 22.5, 12, 28, true, true, true);   // E -> 03L/21R
@@ -362,11 +387,7 @@
     const signX = hs.tx < hs.x ? -1 : 1;
     YELLOW_TAXI_ARCS.push(makeQuadBezierPts(hs.tx, hs.ty, hs.x, -210, hs.x - signX * 75, -210, 8));
     YELLOW_TAXI_ARCS.push(makeQuadBezierPts(hs.tx, hs.ty, hs.x, -210, hs.x + signX * 55, -210, 7));
-    TAXIWAY_FILLETS.push([
-      [hs.x - 42, -187.5], [hs.x + 42, -187.5],
-      [(hs.x + hs.tx) * 0.5 + 16, (hs.ty - 210) * 0.45 - 210],
-      [(hs.x + hs.tx) * 0.5 - 16, (hs.ty - 210) * 0.45 - 210]
-    ]);
+    addDiagonalFillets(hs.x, -210, hs.tx, hs.ty, 12);
   });
 
   // 2. Runway 03R/21L (y = 0) Junctions (Both North side dirY=-1 and South side dirY=+1!)
@@ -383,19 +404,16 @@
   [
     { x: -760, tx: -560, ty: -145, hx: -692.1, hdx: 155, hdy: -105 },   // D
     { x: -230, tx: -30, ty: -135, hx: -153.3, hdx: 175, hdy: -105 },    // C
-    { x: -230, tx: -140, ty: 120, hx: -197.2, hdx: 75, hdy: 105 },      // C1
+    { x: -230, tx: -140, ty: 120, fp: [-80, 210], hx: -197.2, hdx: 75, hdy: 105 },      // C1
     { x: 940, tx: 670, ty: -140, hx: 848, hdx: -210, hdy: -105 },       // B
-    { x: 940, tx: 1005, ty: 65, hx: 986, hdx: 62, hdy: 62 },            // B1
+    { x: 940, tx: 1005, ty: 65, fp: [1005, 65], hx: 986, hdx: 62, hdy: 62 },            // B1
     { x: 1360, tx: 1120, ty: -145, hx: 1276.7, hdx: -190, hdy: -105 }   // F
   ].forEach((hs) => {
     YELLOW_TAXI_ARCS.push(makeQuadBezierPts(hs.tx, hs.ty, hs.x, 0, hs.x - 70, 0, 8));
     YELLOW_TAXI_ARCS.push(makeQuadBezierPts(hs.tx, hs.ty, hs.x, 0, hs.x + 70, 0, 8));
-    const edgeY = hs.ty < 0 ? -22.5 : 22.5;
-    TAXIWAY_FILLETS.push([
-      [hs.x - 42, edgeY], [hs.x + 42, edgeY],
-      [(hs.x + hs.tx) * 0.5 + 16, hs.ty * 0.42],
-      [(hs.x + hs.tx) * 0.5 - 16, hs.ty * 0.42]
-    ]);
+    // Fillet gerçek taksiyolu yönüne göre (C1 ve B1'in ilk noktası arc noktasından farklıdır)
+    const fp = hs.fp || [hs.tx, hs.ty];
+    addDiagonalFillets(hs.x, 0, fp[0], fp[1], 12);
     const dirSign = hs.ty < 0 ? -1 : 1;
     // Bekleme çizgisi taksiyolunun gerçek eksenine oturur ve eksene dik çizilir
     const hl = Math.hypot(hs.hdx, hs.hdy);
@@ -442,7 +460,7 @@
         [-772, 504], [-718, 544], [-668, 584], [-622, 624], [-578, 660]
       ],
       polygon: [
-        [-1870, 285], [-870, 285], [-760, 232], [-375, 578], [-658, 759],
+        [-1870, 285], [-870, 285], [-800, 268], [-742, 248], [-375, 578], [-658, 759],
         [-665, 753], [-675, 744], [-687, 734], [-698, 725], [-709, 715],
         [-720, 706], [-731, 696], [-742, 687], [-753, 677], [-765, 667],
         [-776, 657], [-788, 647], [-800, 637], [-812, 627], [-825, 617],
