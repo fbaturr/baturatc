@@ -2271,48 +2271,49 @@
         }
         // Orbit tamamlandı: ilk tam turda bir kez uyarır, orbit sürer
         const oc = ac.orbitCenter;
-        if (oc && (ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && oc.revs >= 1 && !oc.alerted) {
-          oc.alerted = true;
+        if (oc && (ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && !oc.noAlert && oc.revs > (oc.alertedRevs || 0)) {
+          oc.alertedRevs = oc.revs; // her tamamlanan tur için bir uyarı
           pushAlert('orbit', ac.callsign, `${ac.callsign} ORBIT COMPLETED`);
         }
-        // 5 NM'e dışarıdan giren havadaki uçak: yönüyle birlikte bilgi uyarısı
+        // Bilgi uyarıları (mavi, kutusuz): komuttan bağımsız, uçak ilgili noktayı kat edince bir kez çıkar.
+        // Uçak o bölgede doğduysa (ilk gözlemde içerideyse) sessiz kalır.
         {
+          const airborne = ac.z > 5;
+          // 1) 5 NM çemberini dışarıdan içeriye geçiş
           const dx5 = ac.x, dy5 = ac.y + 105;
           const d5 = Math.hypot(dx5, dy5);
-          if (d5 > 9260 + 150) ac._was5Out = true;
-          else if (d5 < 9260 && ac._was5Out && ac.z > 20) {
-            ac._was5Out = false;
+          if (ac._prevD5 !== undefined && ac._prevD5 >= 9260 && d5 < 9260 && ac.z > 20) {
             const dir5 = Math.abs(dy5) >= Math.abs(dx5) ? (dy5 < 0 ? 'WEST' : 'EAST') : (dx5 < 0 ? 'SOUTH' : 'NORTH');
             pushAlert('nm5', ac.callsign, `${ac.callsign} 5NM ${dir5} OF AERODROME`);
-            ac._entry5 = dir5; // sonraki downwind / final uyarısı için giriş yönü
           }
-          // WEST/EAST girişi: downwind hattına gelince DOWNWIND veya RIGHT AND DOWNWIND (aktif piste göre sol/sağ devre)
-          // NORTH/SOUTH girişi: pist ekseninde piste dönük hizalanınca FINAL
-          if (ac._entry5 && ac.z > 5) {
-            const ndw1 = AIRPORT.WAYPOINT_MAP['NDW_1'];
-            const patY = ndw1 ? Math.abs(ndw1.y) : 1460;
-            const patX = ndw1 ? Math.abs(ndw1.x) : 3404;
-            if (ac._entry5 === 'WEST' || ac._entry5 === 'EAST') {
-              const northSide = ac._entry5 === 'WEST';
-              const sideY = northSide ? -patY : patY;
-              if (Math.abs(ac.y - sideY) < 150 && Math.abs(ac.x) <= patX + 150) {
-                const w03 = isWind03Active();
-                const leftSide = northSide ? w03 : !w03; // 03: kuzey (y<0) taraf sol devre; 21: güney (y>0) taraf sol devre
-                pushAlert('nm5', ac.callsign, `(${ac._entry5}) ${ac.callsign} ${leftSide ? 'DOWNWIND' : 'RIGHT AND DOWNWIND'}`);
-                ac._entry5 = null;
-              }
-            } else {
-              for (const rwyYf of [0, -210]) {
-                const ax = Math.abs(ac.x);
-                const inbound = ac.x < 0 ? Math.cos(ac.headingRad) > 0 : Math.cos(ac.headingRad) < 0;
-                if (Math.abs(ac.y - rwyYf) < 100 && ax > 1875 && ax <= 9500 && inbound) {
-                  pushAlert('nm5', ac.callsign, `(${ac._entry5}) ${ac.callsign} FINAL`);
-                  ac._entry5 = null;
-                  break;
-                }
-              }
+          ac._prevD5 = d5;
+
+          // 2) Orta eksendeki downwind hareket noktaları (N: WEST girişi, S: EAST girişi), içeriye doğru geçerken
+          const hd = ac.headingRad || 0;
+          [['N', 'N_5NM__NDW_5_M', -2760, true], ['S', 'S_5NM__SDW_5_M', 2760, false]].forEach(([tag, id, fbY, northSide]) => {
+            const mw = AIRPORT.WAYPOINT_MAP[id];
+            const mx = mw ? mw.x : 0;
+            const my = mw ? mw.y : fbY;
+            const inside = Math.hypot(ac.x - mx, ac.y - my) < 200;
+            const key = '_inMid' + tag;
+            const inbound = northSide ? Math.sin(hd) > 0 : Math.sin(hd) < 0;
+            if (ac[key] !== undefined && inside && !ac[key] && airborne && inbound) {
+              const w03 = isWind03Active();
+              const leftSide = northSide ? w03 : !w03; // 03: kuzey (y<0) taraf sol devre; 21: güney (y>0) taraf sol devre
+              pushAlert('nm5', ac.callsign, `(${northSide ? 'WEST' : 'EAST'}) ${ac.callsign} ${leftSide ? 'DOWNWIND' : 'RIGHT AND DOWNWIND'}`);
+            }
+            ac[key] = inside;
+          });
+
+          // 3) Pist ekseninde 2.5 NM noktasını piste dönük geçiş: FINAL
+          const axF = Math.abs(ac.x);
+          if (ac._prevAx !== undefined && ac._prevAx > 4630 && axF <= 4630 && airborne) {
+            const inboundF = ac.x < 0 ? Math.cos(hd) > 0 : Math.cos(hd) < 0;
+            if (inboundF && (Math.abs(ac.y) < 100 || Math.abs(ac.y + 210) < 100)) {
+              pushAlert('nm5', ac.callsign, `(${ac.x > 0 ? 'NORTH' : 'SOUTH'}) ${ac.callsign} FINAL`);
             }
           }
+          ac._prevAx = axF;
         }
         // 10 NM'in içinden dışına çıkan havadaki uçak: kontrol dışı
         const d = Math.hypot(ac.x, ac.y + 105);
@@ -4683,7 +4684,7 @@
       [['N_10NM', Math.PI / 2], ['S_10NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
         const dac = spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
         assignCommand(dac, 'ORBIT_R', []);
-        if (dac.orbitCenter) dac.orbitCenter.alerted = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme
+        if (dac.orbitCenter) dac.orbitCenter.noAlert = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme
       });
       createAircraft({ id: 'AC_FLW', unitType: 'FOLLOW_ME', callsign: 'FLW-01', waypointId: 'FM_BASE', headingRad: 0 });
     }

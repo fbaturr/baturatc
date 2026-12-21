@@ -584,9 +584,10 @@
   const tagAlertEls = new Map();
   const ALERT_STYLES = {
     ooc: { bg: 'rgba(127,29,29,.92)', fg: '#fecaca', bd: '#ef4444', blink: true, ms: 8000 },
-    orbit: { bg: 'rgba(120,83,9,.92)', fg: '#fde68a', bd: '#f59e0b', ms: 8000 },
+    orbit: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
     air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 8000 },
     ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 8000 },
+    nm5: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
     pas: { bg: 'rgba(131,24,67,.94)', fg: '#fbcfe8', bd: '#ec4899', ms: 8000 },
     tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 30000 }
   };
@@ -620,7 +621,7 @@
       box.id = 'radarAlertStack';
       box.style.cssText = 'position:fixed;top:68px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;flex-direction:column;gap:4px;align-items:center;pointer-events:none;';
       const st = document.createElement('style');
-      st.textContent = '@keyframes radarAlertBlink{50%{opacity:.45}}';
+      st.textContent = '@keyframes radarAlertBlink{50%{opacity:.45}} @keyframes radarAlertFade{0%,100%{opacity:1}50%{opacity:.2}}';
       document.head.appendChild(st);
       document.body.appendChild(box);
       positionAlertStack(0);
@@ -644,7 +645,7 @@
     const el = document.createElement('div');
     const icon = kind === 'ooc' ? '⚠ ' : kind === 'orbit' ? '↻ ' : '';
     el.textContent = icon + text;
-    el.style.cssText = `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;line-height:1.2;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};animation:radarAlertBlink .9s infinite;`;
+    el.style.cssText = `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;line-height:1.2;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};animation:${kind === 'nm5' ? 'none' : kind === 'orbit' ? 'radarAlertFade 1.6s ease-in-out infinite' : 'radarAlertBlink .9s infinite'};`;
     if (kind === 'tag_done') {
       const gc = shortcutColors('TOUCHGO', { bg: 'rgba(5,46,22,.94)', fg: '#4ade80', bd: '#22c55e' });
       el.style.color = gc.fg;
@@ -652,14 +653,14 @@
       el.style.background = gc.bg;
       el.insertAdjacentHTML('beforeend', TICKS_SVG);
     }
-    box.appendChild(el);
+    box.insertBefore(el, box.firstChild);
     if (kind === 'tag_start') {
       const old = tagAlertEls.get(callsign);
       if (old) old.remove();
       tagAlertEls.set(callsign, el);
     }
     setTimeout(() => el.remove(), kind === 'tag_done' ? 8000 : sty.ms);
-    while (box.children.length > 8) box.firstChild.remove();
+    while (box.children.length > 8) box.lastChild.remove();
   }
 
   function syncTowerPermissionButtons(perms) {
