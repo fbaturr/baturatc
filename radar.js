@@ -2146,13 +2146,14 @@
   let crowdCache = { key: '', hidden: new Set() };
   function isAirDotCrowded(wp) {
     if (wp.category !== 'pattern') return false;
-    const MIN_PX = 18;
+    const MIN_PX = 14;
     const key = camera.scale.toFixed(5);
     if (crowdCache.key !== key) {
       const list = AIRPORT.WAYPOINTS.filter((w) => w.type === 'air' && w.category === 'pattern' && !isHiddenAirDot(w));
       const rank = (w) => {
-        if (w.isSubNode) return 2;
-        return /^(NDW|SDW)_[2-8]$/.test(w.id) ? 1 : 0;
+        if (/^(NDW|SDW)_[19]$/.test(w.id)) return 0; // patern köşeleri her zaman önce korunur
+        if (w.isSubNode) return 3;
+        return /^(NDW|SDW)_[2-8]$/.test(w.id) ? 2 : 1;
       };
       list.sort((a, b) => rank(a) - rank(b));
       const kept = [];
