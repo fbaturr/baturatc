@@ -590,13 +590,13 @@
     pas: { bg: 'rgba(124,45,18,.92)', fg: '#fed7aa', bd: '#fb923c', ms: 7000 },
     tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 30000 }
   };
-  const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:8px;vertical-align:-2px" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
+  const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:6px;vertical-align:-2px" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
   function showRadarAlert(text, kind, callsign) {
     let box = document.getElementById('radarAlertStack');
     if (!box) {
       box = document.createElement('div');
       box.id = 'radarAlertStack';
-      box.style.cssText = 'position:fixed;top:96px;left:10px;z-index:9000;display:flex;flex-direction:column;gap:6px;pointer-events:none;';
+      box.style.cssText = 'position:fixed;top:96px;left:10px;z-index:9000;display:flex;flex-direction:column;gap:4px;align-items:flex-start;pointer-events:none;';
       const st = document.createElement('style');
       st.textContent = '@keyframes radarAlertBlink{50%{opacity:.45}}';
       document.head.appendChild(st);
@@ -618,8 +618,7 @@
     const el = document.createElement('div');
     const icon = kind === 'ooc' ? '⚠ ' : kind === 'orbit' ? '↻ ' : '';
     el.textContent = icon + text;
-    el.style.cssText = `font:bold 13px Consolas,monospace;padding:7px 12px;border-radius:4px;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};`
-      + (sty.blink ? 'animation:radarAlertBlink .9s infinite;' : '');
+    el.style.cssText = `font:bold 13px Consolas,monospace;padding:3px 8px;border-radius:3px;line-height:1.2;letter-spacing:.5px;background:${sty.bg};color:${sty.fg};border:1px solid ${sty.bd};animation:radarAlertBlink .9s infinite;`;
     if (kind === 'tag_done') {
       el.style.color = '#4ade80';
       el.style.borderColor = '#22c55e';
@@ -4792,7 +4791,10 @@
     if (!isVeh) {
       // Uçak sembolü zoom ile ölçeklenir (varsayılan zoom 0.19 = mevcut boyut)
       const acK = Math.max(0.3, Math.min(1.09, camera.scale / 0.19)); // en büyük hali: patern zoomundaki (~0.208) boyut
-      ctx.scale(acK, acK);
+      // 5 NM görünümüne gelene kadar (uzaktayken) simge 2 kat; 5 NM ve yakınında normal boyut
+      const s5Icon = Math.max(camera.minScale, Math.min(cssW / 22000, cssH / 20000));
+      const bigK = 1 + Math.max(0, Math.min(1, (s5Icon * 1.12 - camera.scale) / (s5Icon * 0.12)));
+      ctx.scale(acK * bigK, acK * bigK);
     }
     ctx.fillStyle = color;
 
