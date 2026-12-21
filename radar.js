@@ -95,7 +95,8 @@
     al: {}, // uyarı türü -> { size, x, y, box, color }
     airTag: 100, gndTag: 100, tagZoom: true,
     airTagZoom: true, gndTagZoom: true, // çağrı adı: zoom ile küçülsün (havadaki / yerdeki ayrı)
-    airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true // uçak simgesi boyutu (%) ve zoom ile ölçeklenme
+    airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true, // uçak simgesi boyutu (%) ve zoom ile ölçeklenme
+    ringOn: true, ringR: 20, ringW: 3 // uyarı halkası: göster, yarıçap (px), kalınlık
   };
   var ui = Object.assign({}, UI_DEFAULTS);
   var uiPreview = null; // ayar modunda örneği gösterilen uyarı türü
@@ -3099,6 +3100,36 @@
   };
   let uiPanel = null;
   let uiSample = null;
+  // Ayarları yedekleme: tüm baturatc_ ayarları (radar + kule) tek kodda; başka cihaza yapıştırılır
+  function exportSettings() {
+    const o = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('baturatc_') === 0) o[k] = localStorage.getItem(k);
+      }
+    } catch (_) { /* yoksay */ }
+    const code = 'BATURATC1:' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    navigator.clipboard.writeText(code).then(() => {
+      showToast('Ayar kodu kopyalandı. Diğer cihazda "Ayarları yükle" ile yapıştır.');
+    }).catch(() => {
+      prompt('Bu ayar kodunu kopyala:', code);
+    });
+  }
+  function importSettings() {
+    const code = prompt('Ayar kodunu yapıştır (yüklenince sayfa yenilenir):');
+    if (!code) return;
+    try {
+      const o = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^BATURATC1:/, '')))));
+      const keys = Object.keys(o).filter((k) => k.indexOf('baturatc_') === 0 && typeof o[k] === 'string');
+      if (!keys.length) throw new Error('boş');
+      keys.forEach((k) => localStorage.setItem(k, o[k]));
+      showToast('Ayarlar yüklendi, sayfa yenileniyor…');
+      setTimeout(() => location.reload(), 700);
+    } catch (_) {
+      showToast('Ayar kodu geçersiz.', true);
+    }
+  }
   let uiMoved = null; // Ayarlar penceresinden Kişiselleştirme paneline taşınan öğeler
   // Ayar pencereleri üst barın hemen altında, sol üstte açılır
   function topLeftY() {
@@ -3214,6 +3245,7 @@
     button('Uyarılar', () => openUiMode('alerts'), true);
     button('Çağrı adı', () => openUiMode('tags'), true);
     button('Uçak boyutu', () => openUiMode('icons'), true);
+    button('Uyarı halkası', () => openUiMode('ring'), true);
     button('Seçili uçak rengi', toggleColorWheel, true);
     if (uiMoved) {
       uiMoved.keyBtn.style.margin = '0 0 6px';
@@ -3272,6 +3304,16 @@
         save();
         openUiMode('tags');
       });
+    } else if (page === 'ring') {
+      head('Uyarı halkası');
+      check('Halka göster', ui.ringOn, (v) => { ui.ringOn = v; save(); });
+      slider('Boyut (px)', ui.ringR, 8, 60, (v) => { ui.ringR = v; save(); });
+      slider('Kalınlık', ui.ringW, 1, 10, (v) => { ui.ringW = v; save(); });
+      reset(() => {
+        ['ringOn', 'ringR', 'ringW'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        save();
+        openUiMode('ring');
+      });
     } else if (page === 'icons') {
       head('Havadaki uçak');
       slider('Boyut %', ui.airIcon, 30, 300, (v) => { ui.airIcon = v; save(); });
@@ -3285,6 +3327,9 @@
         openUiMode('icons');
       });
     }
+    head('Yedek');
+    button('📋 Ayarları kopyala', exportSettings, true);
+    button('📥 Ayarları yükle', importSettings, true);
     if (uiMoved) {
       uiMoved.alphaRow.style.marginTop = '12px';
       add(uiMoved.alphaRow);
@@ -3870,7 +3915,7 @@
   }
 
   function renderRadar(nowMs) {
-    if (window.__towerOverlayOn) { requestAnimationFrame(renderRadar); return; }
+    if (window.__towerOverlayOn) { updateRunwayIncursions(nowMs || performance.now()); requestAnimationFrame(renderRadar); return; }
     const W = cssW;
     const H = cssH;
     stepZoomAnim();
@@ -5760,7 +5805,7 @@
     return base.fg;
   }
   function drawAirRings(nowMs) {
-    if (!alertRings.size) return;
+    if (!alertRings.size || !ui.ringOn) return;
     const pulse = 0.5 + 0.5 * Math.cos((nowMs / 1600) * Math.PI * 2);
     for (const [cs, r] of Array.from(alertRings)) {
       if (nowMs > r.until) { alertRings.delete(cs); continue; }
@@ -5771,9 +5816,9 @@
       ctx.save();
       ctx.globalAlpha = 0.2 + 0.8 * pulse;
       ctx.beginPath();
-      ctx.arc(p.sx, p.sy, 20, 0, Math.PI * 2);
+      ctx.arc(p.sx, p.sy, ui.ringR, 0, Math.PI * 2);
       ctx.strokeStyle = alertRingColor(r.kind);
-      ctx.lineWidth = 3;
+      ctx.lineWidth = ui.ringW;
       ctx.stroke();
       ctx.restore();
     }
