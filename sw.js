@@ -1,8 +1,8 @@
 /* BATURATC service worker.
  * Strateji: önce ağ, ağ yoksa önbellek. Böylece yeni yüklediğin sürüm hemen görünür,
  * internet olmadığında (tek cihaz modu) site yine açılır.
- * Sürümü değiştirince CACHE_VERSION'ı da değiştir (pwa.js içindeki BATURATC_VERSION ile aynı tut). */
-const CACHE_VERSION = 'baturatc-v1.2.1';
+ * Dosya güncellerken sürüm numarası değiştirmek gerekmez. */
+const CACHE_VERSION = 'baturatc';
 const CORE = [
   './', './index.html', './tower.html', './tower.css', './tower.js',
   './radar.html', './radar.css', './radar.js', './strips.html', './dual.html',
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // yazı tipleri, sinyal sunucusu vb. dokunulmaz
   event.respondWith(
-    fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' }).then((res) => { // tarayıcı önbelleğindeki eski dosya kullanılmaz
       if (res && res.ok) {
         const copy = res.clone();
         caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});

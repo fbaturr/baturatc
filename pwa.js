@@ -1,5 +1,4 @@
-/* BATURATC PWA yardımcısı: service worker kaydı, sürüm bilgisi ve "Uygulama olarak yükle" düğmesi. */
-window.BATURATC_VERSION = 'v1.2.1'; // sw.js içindeki CACHE_VERSION ile aynı tut
+/* BATURATC PWA yardımcısı: service worker kaydı ve "Uygulama olarak yükle" düğmesi. */
 (function () {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () {
@@ -10,8 +9,6 @@ window.BATURATC_VERSION = 'v1.2.1'; // sw.js içindeki CACHE_VERSION ile aynı t
   var isStandalone = window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
-  var verEl = document.getElementById('appVersion');
-  if (verEl) verEl.textContent = window.BATURATC_VERSION;
 
   var box = document.getElementById('installBox');
   if (!box || isStandalone) return;

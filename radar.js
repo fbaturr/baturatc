@@ -1475,8 +1475,6 @@
     };
   }
 
-  // Ders modu (ders.js) okun harita üzerindeki yerini bulmak için kullanır
-  window.BATURATC_VIEW = { canvas: canvas, worldToScreen: worldToScreen, size: function () { return { w: cssW, h: cssH }; } };
 
   function screenToWorld(sx, sy) {
     return {
