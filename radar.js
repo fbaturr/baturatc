@@ -83,6 +83,9 @@
   const followMeFree = new Set(); // elle sürüklenen Follow Me etiketleri (diğerleri hep marker'ın tam üstünde)
   const resolvedTagPos = new Map(); // acId -> { x, y }
   const tagZoneState = new Map(); // acId -> 'pattern' | 'inside' | null (çağrı adı bölge kuralı)
+  const tagModeState = new Map(); // acId -> 'pattern' | 'orbit' | 'escort' | null (etiketin uçağı takip biçimi)
+  const tagHold = new Map(); // acId -> { releaseAt, sig } elle çekilen etiket: bırakıldıktan 10 sn sonra uçağın yanına döner
+  const TAG_HOLD_MS = 10000;
   let draggingTag = null;
   let scrubbingReplay = false;
 
@@ -4051,7 +4054,10 @@
       liveIds.add(u.id);
       const isFm = u.unitType === 'FOLLOW_ME';
       updateTagZone(u);
+      u._tagAdj = false;
       if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
+        // Elle çekilen etiket (10 NM'den gelen / orbitteki uçak): bırakıldıktan 10 sn sonra uçağın yanına döner
+        if (u._tagMode === 'escort' || u._tagMode === 'orbit') tagHold.set(u.id, { releaseAt: null, sig: tagCmdSig(u) });
         orbitLabelAnchor.delete(u.id);
         if (isFm) { followMeFree.add(u.id); followMeReleaseAt.delete(u.id); }
         continue;
@@ -4073,8 +4079,29 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
+      if (u._tagMode === 'escort' || u._tagMode === 'orbit') {
+        const hold = tagHold.get(u.id);
+        if (hold) {
+          const nowT = Date.now();
+          const sigNow = tagCmdSig(u);
+          if (hold.releaseAt === null) hold.releaseAt = nowT;
+          if (sigNow !== hold.sig) { hold.sig = sigNow; hold.releaseAt = nowT; } // yeni komut: 10 sn daha beklesin
+          if (nowT - hold.releaseAt >= TAG_HOLD_MS) { tagHold.delete(u.id); orbitLabelAnchor.delete(u.id); }
+        }
+        if (!tagHold.has(u.id)) {
+          const o = adjacentTagOffset(u, u._tagMode);
+          labelOffsets.set(u.id, { dx: o.dx, dy: o.dy, pinned: true });
+          orbitLabelAnchor.delete(u.id);
+          u._tagAdj = true;
+          continue;
+        }
+        // elle çekilmiş: aşağıdaki serbest konum koduna düşer (etiket bıraktığın yerde kalır)
+      } else if (tagHold.has(u.id)) {
+        tagHold.delete(u.id);
+      }
       if (u._tagZone === 'pattern') {
         // Paternde: etiket uçağın hemen dışında (kuzey: üst, güney: alt, batı/doğu base: yan) ve onunla birlikte hareket eder
+        u._tagAdj = true;
         const inf = getUnitTagLines(u);
         const g = 13;
         let dx = -inf.w * 0.5, dy = -inf.h - g;
@@ -4112,6 +4139,8 @@
     }
     for (const id of Array.from(followMeFree)) { if (!liveIds.has(id)) followMeFree.delete(id); }
     for (const id of Array.from(tagZoneState.keys())) { if (!liveIds.has(id)) tagZoneState.delete(id); }
+    for (const id of Array.from(tagModeState.keys())) { if (!liveIds.has(id)) tagModeState.delete(id); }
+    for (const id of Array.from(tagHold.keys())) { if (!liveIds.has(id)) tagHold.delete(id); }
 
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
@@ -4199,7 +4228,7 @@
   function patternHalf() { return { px: AIRPORT.PAT_X || 3404, py: AIRPORT.PAT_Y || 1460 }; }
 
   function updateTagZone(u) {
-    if (SIM.isGroundVehicleUnit(u.unitType)) { u._tagZone = null; u._patEdge = null; return; }
+    if (SIM.isGroundVehicleUnit(u.unitType)) { u._tagZone = null; u._patEdge = null; u._tagMode = null; return; }
     const { px, py } = patternHalf();
     const airborne = (u.z || 0) > 2.5;
     const prev = tagZoneState.get(u.id) || null;
@@ -4223,9 +4252,56 @@
         zone = 'inside'; // kalkış sonrası patern çizgilerinden çıkana kadar
       }
     }
+    // Takip biçimi: orbit > patern > 10 NM'den gelen (uçağın sağında)
+    const prevMode = tagModeState.get(u.id) || null;
+    let mode = null;
+    const orbiting = airborne && u.orbitCenter && (u.activeCommand === 'ORBIT_L' || u.activeCommand === 'ORBIT_R' || u.activeCommand === 'ORBIT');
+    if (orbiting) {
+      mode = 'orbit';
+      zone = (prev === 'inside' && Math.abs(u.rx) <= px && Math.abs(u.ry) <= py) ? 'inside' : null;
+      edge = null;
+    } else if (zone === 'pattern') {
+      mode = 'pattern';
+    } else if (airborne && zone === null) {
+      const tx = -u.rx, ty = -(u.ry + 105);
+      const dist = Math.hypot(tx, ty);
+      if (dist <= 10 * AIRPORT.NM_TO_M && dist > 1) {
+        const cosIn = (Math.cos(u.rHeading) * tx + Math.sin(u.rHeading) * ty) / dist;
+        if (cosIn > (prevMode === 'escort' ? -0.2 : 0.2)) mode = 'escort';
+      }
+    }
     u._tagZone = zone;
     u._patEdge = edge;
+    u._tagMode = mode;
     tagZoneState.set(u.id, zone);
+    tagModeState.set(u.id, mode);
+  }
+
+  // Komut imzası: yeni komut/rota verilince değişir (elle çekilmiş etiketin süresini yeniler)
+  function tagCmdSig(u) {
+    const r = Array.isArray(u.activeRoute) ? u.activeRoute.map((w) => (w && w.id ? w.id : '') + ':' + Math.round((w && w.x) || 0) + ',' + Math.round((w && w.y) || 0)).join(';') : '';
+    return String(u.activeCommand || '') + '|' + r;
+  }
+
+  // Etiketin uçağa göre yanındaki konumu: 'escort' = uçağın sağında, 'orbit' = orbitin iç tarafında (merkeze doğru)
+  function adjacentTagOffset(u, mode) {
+    const inf = getUnitTagLines(u);
+    const g = 14;
+    let ux, uy, cap = Infinity;
+    if (mode === 'orbit' && u.orbitCenter) {
+      const pp = worldToScreen(u.rx, u.ry);
+      const c = worldToScreen(u.orbitCenter.x, u.orbitCenter.y);
+      const vx = c.sx - pp.sx, vy = c.sy - pp.sy;
+      const L = Math.hypot(vx, vy);
+      if (L < 0.5) { ux = 0; uy = 1; } else { ux = vx / L; uy = vy / L; }
+      cap = Math.max(g, u.orbitCenter.radius * camera.scale);
+    } else {
+      ux = -Math.sin(u.rHeading); // uçağın sağ tarafı
+      uy = Math.cos(u.rHeading);
+    }
+    const sup = Math.abs(ux) * inf.w * 0.5 + Math.abs(uy) * inf.h * 0.5;
+    const dist = Math.min(g + sup, cap);
+    return { dx: ux * dist - inf.w * 0.5, dy: uy * dist - inf.h * 0.5 };
   }
 
   function patternRectScreen() {
@@ -5065,7 +5141,7 @@
       nearY = triBase - triH;
     }
     // Follow Me etiketi varsayılan (simgenin tam üstü) konumdayken çizgi çizilmez
-    const fmNoLine = (ac.unitType === 'FOLLOW_ME' && !followMeFree.has(ac.id)) || (ac._tagZone === 'pattern' && !(draggingTag && draggingTag.id === ac.id));
+    const fmNoLine = (ac.unitType === 'FOLLOW_ME' && !followMeFree.has(ac.id)) || (ac._tagAdj && !(draggingTag && draggingTag.id === ac.id));
     if (!fmNoLine) {
     ctx.beginPath();
     ctx.moveTo(p.sx, p.sy);
