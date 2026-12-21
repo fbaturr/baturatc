@@ -88,6 +88,16 @@
   const TAG_HOLD_MS = 4000; // orbit
   var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
   var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
+  // ekran ayar modu: boyut (%) ve konum (px)
+  const UI_DEFAULTS = {
+    alertSize: 100, alertX: 0, alertY: 0,
+    incSize: 100, incX: 0, incY: 0,
+    crashSize: 100, crashX: 0, crashY: 0,
+    airTag: 100, gndTag: 100, tagZoom: true
+  };
+  var ui = Object.assign({}, UI_DEFAULTS);
+  var uiPreview = false;
+  try { Object.assign(ui, JSON.parse(localStorage.getItem('baturatc_ui') || '{}')); } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
     selColor = localStorage.getItem('baturatc_selColor') || selColor;
@@ -626,7 +636,16 @@
     box.style.top = Math.round(cr.top + 10 + (extraTop || 0)) + 'px';
     box.style.left = Math.round(cr.left + cr.width / 2) + 'px';
   }
-  function showRadarAlert(text, kind, callsign) {
+  function applyAlertUi() {
+    [['radarAlertStack', 'alert'], ['hudCrashLines', 'crash'], ['hudErrorLine', 'crash']].forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.transformOrigin = '0 0';
+      el.style.scale = String(ui[k + 'Size'] / 100);
+      el.style.translate = `${ui[k + 'X']}px ${ui[k + 'Y']}px`;
+    });
+  }
+  function ensureAlertStack() {
     let box = document.getElementById('radarAlertStack');
     if (!box) {
       box = document.createElement('div');
@@ -637,7 +656,12 @@
       document.head.appendChild(st);
       document.body.appendChild(box);
       positionAlertStack(0);
+      applyAlertUi();
     }
+    return box;
+  }
+  function showRadarAlert(text, kind, callsign) {
+    const box = ensureAlertStack();
     if (kind === 'tag_done') {
       const prev = tagAlertEls.get(callsign);
       tagAlertEls.delete(callsign);
@@ -2417,12 +2441,12 @@
   const KEY_ACTIONS = {
     pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x',
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
-    undoStep: 'Geri al (adım adım)', selColor: 'Seçili uçak rengi', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
+    undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
     pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4',
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
-    undoStep: 'KeyZ', selColor: 'KeyC', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
+    undoStep: 'KeyZ', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
   const KEY_RESERVED = new Set(['Escape', 'Backspace', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
   var keyBinds = Object.assign({}, KEY_DEFAULTS);
@@ -2543,11 +2567,6 @@
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {
       e.preventDefault();
       if (btnTwyNames) btnTwyNames.click();
-      return;
-    }
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'selColor')) {
-      e.preventDefault();
-      toggleColorWheel();
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'focus')) {
@@ -2991,6 +3010,112 @@
     document.body.appendChild(colorWheel);
   }
 
+  let uiPanel = null;
+  let uiSamples = [];
+  function clearUiPreview() {
+    uiPreview = false;
+    uiSamples.forEach((el) => el.remove());
+    uiSamples = [];
+  }
+  function showUiPreview() {
+    uiPreview = true;
+    const add = (parent, text, css, cls) => {
+      if (!parent) return;
+      const el = document.createElement('div');
+      el.textContent = text;
+      el.style.cssText = css;
+      if (cls) el.className = cls;
+      parent.appendChild(el);
+      uiSamples.push(el);
+    };
+    const box = ensureAlertStack();
+    [['air', 'THY123 AIRBORNE'], ['ground', 'THY123 ON THE GROUND'], ['pas', 'THY123 GO AROUND!'],
+      ['tag_start', 'THY123 TOUCH AND GO'], ['nm5', 'THY123 5NM NORTH OF AERODROME'],
+      ['orbit', 'THY123 ORBIT COMPLETED'], ['ooc', 'THY123 OUT OF CONTROL!']].forEach(([kind, text]) => {
+      const st = ALERT_STYLES[kind];
+      add(box, text, `font:bold 16px Consolas,monospace;padding:4px 10px;border-radius:3px;background:${st.bg};color:${st.fg};border:1px solid ${st.bd}`);
+    });
+    add(document.getElementById('hudCrashLines'), 'ÖRNEK KAZA UYARISI', '', 'hud-crash-line');
+    applyAlertUi();
+  }
+  function openUiMode(page) {
+    clearUiPreview();
+    if (uiPanel) uiPanel.remove();
+    uiPanel = document.createElement('div');
+    uiPanel.style.cssText = 'position:fixed;right:12px;top:90px;z-index:10000;width:240px;max-height:70vh;overflow:auto;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace';
+    const button = (text, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.style.margin = '0 4px 6px 0';
+      b.addEventListener('click', fn);
+      uiPanel.appendChild(b);
+    };
+    const save = () => {
+      try { localStorage.setItem('baturatc_ui', JSON.stringify(ui)); } catch (_) { /* yoksay */ }
+      applyAlertUi();
+    };
+    const head = (text) => {
+      const h = document.createElement('div');
+      h.textContent = text;
+      h.style.cssText = 'margin:8px 0 2px;font-weight:bold';
+      uiPanel.appendChild(h);
+    };
+    const slider = (label, key, min, max) => {
+      const row = document.createElement('label');
+      row.style.display = 'block';
+      const val = document.createElement('span');
+      const inp = document.createElement('input');
+      inp.type = 'range';
+      inp.min = min;
+      inp.max = max;
+      inp.value = ui[key];
+      inp.style.width = '100%';
+      val.textContent = `${label}: ${ui[key]}`;
+      inp.addEventListener('input', () => {
+        ui[key] = Number(inp.value);
+        val.textContent = `${label}: ${ui[key]}`;
+        save();
+      });
+      row.append(val, inp);
+      uiPanel.appendChild(row);
+    };
+    button('Uyarılar', () => openUiMode('alerts'));
+    button('Çağrı adı', () => openUiMode('tags'));
+    button('Kapat', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
+    if (page === 'alerts') {
+      showUiPreview();
+      [['Uyarı yazıları', 'alert'], ['Pist ihlali bandı', 'inc'], ['Kaza / hata yazıları', 'crash']].forEach(([title, k]) => {
+        head(title);
+        slider('Boyut %', k + 'Size', 50, 250);
+        slider('Yatay', k + 'X', -800, 800);
+        slider('Dikey', k + 'Y', -200, 800);
+      });
+    } else if (page === 'tags') {
+      head('Çağrı adı boyutu');
+      slider('Havadaki %', 'airTag', 50, 250);
+      slider('Yerdeki %', 'gndTag', 50, 250);
+      const row = document.createElement('label');
+      row.style.display = 'block';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = ui.tagZoom;
+      chk.addEventListener('change', () => { ui.tagZoom = chk.checked; save(); });
+      row.append(chk, ' Zoom ile küçülsün / büyüsün');
+      uiPanel.appendChild(row);
+    }
+    if (page) button('Sıfırla', () => {
+      Object.keys(UI_DEFAULTS).forEach((k) => {
+        const isTag = k === 'airTag' || k === 'gndTag' || k === 'tagZoom';
+        if (isTag === (page === 'tags')) ui[k] = UI_DEFAULTS[k];
+      });
+      save();
+      openUiMode(page);
+    });
+    document.body.appendChild(uiPanel);
+  }
+  applyAlertUi();
+
   (function initTagSettings() {
     const ref = document.getElementById('chkRangeRings');
     const refRow = ref && (ref.closest('label') || ref.parentElement);
@@ -3011,7 +3136,14 @@
     btn.type = 'button';
     btn.textContent = 'Seçili uçak rengi';
     btn.addEventListener('click', toggleColorWheel);
-    refRow.after(row, btn);
+    const uiBtn = document.createElement('button');
+    uiBtn.type = 'button';
+    uiBtn.textContent = 'Yazı boyutu / ekran ayarı';
+    uiBtn.addEventListener('click', () => {
+      document.getElementById('settingsDrawer').classList.add('hidden');
+      openUiMode();
+    });
+    refRow.after(row, btn, uiBtn);
   })();
 
   document.getElementById('btnUndoConstr').addEventListener('click', () => {
@@ -4458,7 +4590,7 @@
 
   function getUnitTagLines(ac) {
     const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
-    const ls = isVeh ? 1 : tagSizeFactor(ac);
+    const ls = isVeh ? 1 : (ui.tagZoom ? tagSizeFactor(ac) : 1) * ((ac.z || 0) > 2.5 ? ui.airTag : ui.gndTag) / 100;
     // Follow Me kutusu zoom'a göre ölçeklenir: uzaklaşınca küçücük kalır, yakınlaşınca tam boyut
     const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
@@ -5393,8 +5525,9 @@
   }
 
   function drawIncursionAlerts(W, nowMs) {
-    if (!activeIncursions.length) { positionAlertStack(0); return; }
-    positionAlertStack(30 + Math.min(3, activeIncursions.length) * 18 + 8);
+    const incList = activeIncursions.length ? activeIncursions : uiPreview ? [{ text: 'ÖRNEK: RWY 03R MEŞGUL' }] : [];
+    if (!incList.length) { positionAlertStack(0); return; }
+    positionAlertStack((30 + Math.min(3, incList.length) * 18 + 8) * ui.incSize / 100 + ui.incY);
     const blink = Math.floor(nowMs / 450) % 2 === 0;
     ctx.save();
     ctx.setLineDash([]);
@@ -5412,13 +5545,16 @@
     }
 
     // Üst orta uyarı bandı
-    const lines = activeIncursions.slice(0, 3).map((i) => i.text);
+    const lines = incList.slice(0, 3).map((i) => i.text);
     ctx.font = 'bold 13px Arial';
     const textW = Math.max(...lines.map((l) => ctx.measureText(l).width), ctx.measureText('⚠ PİST İHLALİ').width);
     const boxW = Math.min(W - 20, textW + 36);
     const boxH = 30 + lines.length * 18;
     const bx = W / 2 - boxW / 2;
     const by = 10;
+    ctx.translate(W / 2 + ui.incX, by + ui.incY);
+    ctx.scale(ui.incSize / 100, ui.incSize / 100);
+    ctx.translate(-W / 2, -by);
     ctx.fillStyle = blink ? 'rgba(185, 28, 28, 0.95)' : 'rgba(127, 29, 29, 0.95)';
     ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = '#fecaca';
