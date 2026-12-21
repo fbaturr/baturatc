@@ -1395,10 +1395,9 @@
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const rect = canvas.getBoundingClientRect();
-    const zoomIn = e.deltaY < 0;
-    // Yakınlaştırma fare konumuna, uzaklaştırma ekranın tam ortasına göre
-    const mx = zoomIn ? e.clientX - rect.left : rect.width / 2;
-    const my = zoomIn ? e.clientY - rect.top : rect.height / 2;
+    // Yakınlaştırma ve uzaklaştırma ekranın tam ortasına göre
+    const mx = rect.width / 2;
+    const my = rect.height / 2;
     const w0 = screenToWorld(mx, my);
     const dY = Math.max(-100, Math.min(100, e.deltaY));
     const factor = Math.exp(-dY * 0.0016);
@@ -4021,7 +4020,13 @@
   function tagSizeFactor(ac) {
     const dNm = Math.hypot(ac.rx, ac.ry + 105) / AIRPORT.NM_TO_M;
     const t = Math.max(0, Math.min(1, (TAG_FAR_NM - dNm) / (TAG_FAR_NM - TAG_NEAR_NM)));
-    return (TAG_SIZE_MIN + (TAG_SIZE_MAX - TAG_SIZE_MIN) * t) / TAG_SIZE_REF;
+    const distSize = TAG_SIZE_MIN + (TAG_SIZE_MAX - TAG_SIZE_MIN) * t;
+    // Uzaklaştıkça küçül: 10 NM SAHA görünümünde (ve daha uzakta) her çağrı adı en küçük boyuta iner,
+    // 5 NM görünümünde ve yakınında mesafeye göre eski boyutunu alır; arası logaritmik.
+    const s10 = Math.max(camera.minScale, Math.min(cssW / 43500, cssH / 39500));
+    const s5 = Math.max(camera.minScale, Math.min(cssW / 22000, cssH / 20000));
+    const z = Math.max(0, Math.min(1, Math.log(camera.scale / s10) / Math.log(Math.max(1.01, s5 / s10))));
+    return (TAG_SIZE_MIN + (distSize - TAG_SIZE_MIN) * z) / TAG_SIZE_REF;
   }
 
   function getUnitTagLines(ac) {
@@ -4319,13 +4324,23 @@
     AIRPORT.APRONS.forEach((ap) => polys.push(ap.polygon.map(([wx, wy]) => { const q = worldToScreen(wx, wy); return [q.sx, q.sy]; })));
     (AIRPORT.BUILDINGS || []).forEach((b) => polys.push(b.polygon.map(([wx, wy]) => { const q = worldToScreen(wx, wy); return [q.sx, q.sy]; })));
     const walls = labelWallRects();
+    updateLabelNoGoScreen();
     const free = (x, y) => {
       if (x < 4 || y < 4 || x > W - w - 4 || y > H - h - 4) return false;
       if (rectHitsWall(x, y, w, h, walls)) return false;
+      if (rectHitsNoGo(x, y, w, h)) return false;
       for (let k = 0; k < polys.length; k++) if (rectHitsScreenPoly(x, y, w, h, polys[k])) return false;
       return true;
     };
     if (free(dx0, dy0)) return { x: dx0, y: dy0 };
+    // Meydanın içinde doğan uçak: etiket uçağın hemen altına, meydanın dışındaki en yakın boş yere iner
+    for (let dy = 12; dy <= 1400; dy += 4) {
+      for (let k = 0; k <= 40; k++) {
+        const dx = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6;
+        const x = px - w * 0.5 + dx, y = py + dy;
+        if (free(x, y)) return { x, y };
+      }
+    }
     // Uçaktan dışa doğru halkalar; ilk tercih varsayılan yön (sağ üst)
     const base = Math.atan2(dy0 + h * 0.5 - py, dx0 + w * 0.5 - px);
     for (let r = 14; r <= 700; r += 6) {
