@@ -2273,7 +2273,8 @@
         const oc = ac.orbitCenter;
         if (oc && (ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && !oc.noAlert && oc.revs > (oc.alertedRevs || 0)) {
           oc.alertedRevs = oc.revs; // her tamamlanan tur için bir uyarı
-          pushAlert('orbit', ac.callsign, `${ac.callsign} ORBIT COMPLETED`);
+          // Yalnızca 5 NM ve içindeki uçakların uyarısı gösterilir (5-10 NM arası sessiz)
+          if (Math.hypot(ac.x, ac.y + 105) <= 9260) pushAlert('orbit', ac.callsign, `${ac.callsign} ORBIT COMPLETED`);
         }
         // Bilgi uyarıları (mavi, kutusuz): komuttan bağımsız, uçak ilgili noktayı kat edince bir kez çıkar.
         // Uçak o bölgede doğduysa (ilk gözlemde içerideyse) sessiz kalır.
@@ -2654,7 +2655,10 @@
         landingSettleActive: false,
         orbitCenter: null,
         holdAnchor: null,
-        lastActionState: null
+        lastActionState: null,
+        // N_/S_ (Batı/Doğu) eksen girişinden gelen uçak: komut almazsa NDW_5 / SDW_5 noktasında durup bekler
+        axisArrival: (isAirSpawn && !isVeh && wp && /^(N|S)_/.test(wp.id)) ? wp.id[0] : null,
+        waitHold: false
       };
 
       const env = getEnvelope(ac);
@@ -3787,6 +3791,12 @@
         return;
       }
 
+      // Eksen girişi bekleme durumu: herhangi bir komut gelince biter
+      if (ac.axisArrival) {
+        const uncommanded = ac.activeCommand === 'FLY' && !ac.spline && (!ac.activeRoute || (ac.routeIndex || 0) >= ac.activeRoute.length);
+        if (!uncommanded) { ac.axisArrival = null; ac.waitHold = false; }
+      }
+
       // 0a. TOUCH AND GO: temas sonrası ~3 sn pistte gider, sonra yeniden kalkıp devam eder
       if (ac.touchGo && !env.isVehicle) {
         const tg = ac.touchGo;
@@ -4502,6 +4512,39 @@
         }
         finalizeMetrics(ac, prevZ, dt);
         return;
+      }
+
+      // 2c. Batı (N_) / Doğu (S_) girişinden gelen, komutsuz uçak: NDW_5 / SDW_5 noktasında durur, yeni komuta kadar bekler
+      if (ac.axisArrival && ac.activeCommand === 'FLY' && ac.z > 4 && !env.isVehicle) {
+        const tw = AIRPORT.WAYPOINT_MAP[ac.axisArrival === 'N' ? 'NDW_5' : 'SDW_5'];
+        if (tw) {
+          const dx = tw.x - ac.x, dy = tw.y - ac.y;
+          const d = Math.hypot(dx, dy);
+          const rem = dx * Math.cos(ac.headingRad) + dy * Math.sin(ac.headingRad);
+          if (!ac.waitHold && (d < 12 || (rem <= 0 && d < 200))) {
+            ac.x = tw.x; ac.y = tw.y; ac.speedKt = 0; ac.waitHold = true;
+          } else if (!ac.waitHold && rem < -200) {
+            ac.axisArrival = null; // nokta zaten geride kalmış: normal uçuş
+          }
+          if (ac.axisArrival) {
+            ac.isLandingPhase = false;
+            if (ac.waitHold) {
+              ac.speedKt = 0;
+            } else {
+              const baseSpd = ac.customSpeedKt !== null ? Math.max(20, ac.customSpeedKt) : env.cruiseKt;
+              const capKt = Math.max(6, (d * 0.35) / KT_TO_MPS);
+              ac.speedKt += (Math.min(baseSpd, capKt) - ac.speedKt) * Math.min(1, 2.2 * dt);
+              const stepM = ac.speedKt * KT_TO_MPS * dt;
+              ac.x += Math.cos(ac.headingRad) * stepM;
+              ac.y += Math.sin(ac.headingRad) * stepM;
+            }
+            ac.bankDeg += (0 - ac.bankDeg) * Math.min(1, 3.8 * dt);
+            const goalZ = ac.targetAirZ > 2 ? ac.targetAirZ : ac.z;
+            stepVerticalPhysics(ac, { desiredZ: goalZ, distToStationEnd: 0, targetEndZ: goalZ, phase: 'CRUISE' }, env, dt);
+            finalizeMetrics(ac, prevZ, dt);
+            return;
+          }
+        }
       }
 
       // 3. CONTINUOUS FLIGHT AFTER FINISHING WAYPOINTS
@@ -5387,7 +5430,8 @@
         routeIndex: ac.routeIndex,
         splinePreview: ac.spline ? ac.spline.previewPoints : null,
         orbitCenter: ac.orbitCenter,
-        holdAnchor: ac.holdAnchor
+        holdAnchor: ac.holdAnchor,
+        waitHold: !!ac.waitHold
       };
     }
 

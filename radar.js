@@ -4189,24 +4189,39 @@
     const s10 = Math.max(camera.minScale, Math.min(cssW / 43500, cssH / 39500));
     const s5 = Math.max(camera.minScale, Math.min(cssW / 22000, cssH / 20000));
     const z = Math.max(0, Math.min(1, Math.log(camera.scale / s10) / Math.log(Math.max(1.01, s5 / s10))));
-    return (TAG_SIZE_MIN + (distSize - TAG_SIZE_MIN) * z) / TAG_SIZE_REF;
+    const base = (TAG_SIZE_MIN + (distSize - TAG_SIZE_MIN) * z) / TAG_SIZE_REF;
+    // Yerdeki uçak: meydan zoom'una (ground ön ayarı) ve daha yakınına gelene kadar %60 boyut
+    if ((ac.z || 0) <= 2.5) {
+      const sG = Math.min(cssW / 4250, cssH / 1450);
+      const t = Math.max(0, Math.min(1, (camera.scale - sG * 0.85) / (sG * 0.15)));
+      return base * (0.6 + 0.4 * t);
+    }
+    return base;
+  }
+
+  // Follow Me çağrı adı kutusu: 0.05 ve altı zoom'da %35, 0.4 ve üstünde %100 (arası logaritmik)
+  function followMeTagScale() {
+    const t = (Math.log(camera.scale) - Math.log(0.05)) / (Math.log(0.4) - Math.log(0.05));
+    return 0.35 + 0.65 * Math.max(0, Math.min(1, t));
   }
 
   function getUnitTagLines(ac) {
     const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
     const ls = isVeh ? 1 : tagSizeFactor(ac);
+    // Follow Me kutusu zoom'a göre ölçeklenir: uzaklaşınca küçücük kalır, yakınlaşınca tam boyut
+    const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
     const line2 = !isVeh ? (ac.aircraftType || '') : '';
-    ctx.font = isVeh ? '8.5px Consolas, monospace' : `bold ${15 * ls}px Consolas, monospace`;
+    ctx.font = isVeh ? `${8.5 * vs}px Consolas, monospace` : `bold ${15 * ls}px Consolas, monospace`;
     const w1 = ctx.measureText(line1).width;
     let w2 = 0;
     if (!isVeh && line2) {
       ctx.font = `${11 * ls}px Consolas, monospace`;
       w2 = ctx.measureText(line2).width;
     }
-    const w = Math.max(w1, w2) + (isVeh ? 8 : 14 * ls);
-    const h = isVeh ? 14 : (line2 ? 34 * ls : 23 * ls);
-    return { line1, line2, w, h, small: isVeh, ls };
+    const w = Math.max(w1, w2) + (isVeh ? 8 * vs : 14 * ls);
+    const h = isVeh ? 14 * vs : (line2 ? 34 * ls : 23 * ls);
+    return { line1, line2, w, h, small: isVeh, ls, vs };
   }
 
   // Seçili unsur paneli = yasaklı bölge. Panelin o anki gerçek kutusu kullanılır:
@@ -4840,6 +4855,7 @@
     }
 
     ctx.save();
+    if (ac.waitHold) ctx.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(nowMs * 0.004));
 
     if (ac.fireOn || ac.smokeOn) {
       const pulseR = 14 + Math.sin(nowMs * 0.01) * 4;
@@ -4946,10 +4962,13 @@
     const tagY = layoutItem ? layoutItem.y : (p.sy - 30);
     const { line1, line2, w: boxW, h: boxH } = info;
     const ls = info.ls || 1;
+    const vs = info.vs || 1;
 
     const VEH_RED = '#ff1a1a';
     ctx.save();
-    ctx.font = isVeh ? '8.5px Consolas, monospace' : `bold ${15 * ls}px Consolas, monospace`;
+    // Bekleyen (NDW_5 / SDW_5'te duran) uçak: aynı renkte yavaşça solup belirir
+    if (ac.waitHold) ctx.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(nowMs * 0.004));
+    ctx.font = isVeh ? `${8.5 * vs}px Consolas, monospace` : `bold ${15 * ls}px Consolas, monospace`;
 
     // Connect leader line cleanly from aircraft symbol to nearest point on tag box!
     let nearX = Math.max(tagX, Math.min(tagX + boxW, p.sx));
@@ -4981,7 +5000,7 @@
         : 'rgba(28, 6, 8, 0.92)';
       ctx.fillRect(tagX, tagY, boxW, boxH);
       ctx.strokeStyle = ac.fireOn ? '#f97316' : VEH_RED;
-      ctx.lineWidth = ac.fireOn ? 1.5 : 1;
+      ctx.lineWidth = ac.fireOn ? 1.5 : Math.max(0.5, vs);
       ctx.strokeRect(tagX, tagY, boxW, boxH);
     }
 
@@ -4990,8 +5009,8 @@
     ctx.fillStyle = isSelected ? SEL_YELLOW : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const tX = isVeh ? 4 : 7 * ls;
-    ctx.fillText(line1, tagX + tX, tagY + (isVeh ? 2.5 : 4 * ls));
+    const tX = isVeh ? 4 * vs : 7 * ls;
+    ctx.fillText(line1, tagX + tX, tagY + (isVeh ? 2.5 * vs : 4 * ls));
 
     if (!isVeh) {
       // Çağrı adının üstünde, yazıya ortalı, yazıyla aynı renkte dolu eşkenar üçgen
