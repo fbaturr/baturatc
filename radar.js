@@ -2115,9 +2115,63 @@
     const h = cssH || window.innerHeight - 46;
     return Math.max(camera.minScale, Math.min(w / 22000, h / 20000));
   }
+  // Uçak simgesi boyut çarpanı (1.0 = varsayılan). Meydan ve yakını 1.0, patern 8/7, 5 NM 10/7, 10 NM 2.0.
+  // Aralarda log-zoom üzerinde yumuşak (smoothstep) geçiş yapılır.
+  function aircraftIconK() {
+    const w = cssW || window.innerWidth;
+    const h = cssH || window.innerHeight - 46;
+    const pts = [
+      { s: Math.max(camera.minScale, Math.min(w / 43500, h / 39500)), k: 2.0 },      // 10 NM
+      { s: Math.max(camera.minScale, Math.min(w / 22000, h / 20000)), k: 10 / 7 },   // 5 NM
+      { s: Math.max(camera.minScale, Math.min(w / 8900, h / 3300)), k: 8 / 7 },      // patern
+      { s: Math.min(w / 4250, h / 1450), k: 1.0 }                                    // meydan
+    ];
+    const sc = camera.scale;
+    if (sc <= pts[0].s) return pts[0].k;
+    if (sc >= pts[3].s) return pts[3].k;
+    for (let i = 0; i < 3; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (sc <= b.s) {
+        const span = Math.log(b.s / a.s);
+        if (!(span > 1e-6)) return b.k;
+        let t = Math.log(sc / a.s) / span;
+        t = t * t * (3 - 2 * t);
+        return a.k + (b.k - a.k) * t;
+      }
+    }
+    return 1.0;
+  }
+  // Patern (downwind vb.) hava noktaları uzaklaşınca üst üste binmesin: ekranda birbirine MIN_PX'ten
+  // yakın olanlar seyreltilir. Köşe/uç noktalar (1 ve 9, diğer ana noktalar) önce korunur. Önbellek zoom'a bağlı.
+  let crowdCache = { key: '', hidden: new Set() };
+  function isAirDotCrowded(wp) {
+    if (wp.category !== 'pattern') return false;
+    const MIN_PX = 18;
+    const key = camera.scale.toFixed(5);
+    if (crowdCache.key !== key) {
+      const list = AIRPORT.WAYPOINTS.filter((w) => w.type === 'air' && w.category === 'pattern' && !isHiddenAirDot(w));
+      const rank = (w) => {
+        if (w.isSubNode) return 2;
+        return /^(NDW|SDW)_[2-8]$/.test(w.id) ? 1 : 0;
+      };
+      list.sort((a, b) => rank(a) - rank(b));
+      const kept = [];
+      const hidden = new Set();
+      for (const w of list) {
+        const px = w.x * camera.scale, py = w.y * camera.scale;
+        let ok = true;
+        for (const k of kept) {
+          if (Math.hypot(px - k.px, py - k.py) < MIN_PX) { ok = false; break; }
+        }
+        if (ok) kept.push({ px, py }); else hidden.add(w.id);
+      }
+      crowdCache = { key, hidden };
+    }
+    return crowdCache.hidden.has(wp.id);
+  }
   function isDotSuppressedByContext(wp, dc) {
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
-    if (wp.type === 'air') return false; // hava noktaları hiçbir zaman bağlama göre gizlenmez
+    if (wp.type === 'air') return isAirDotCrowded(wp); // patern hava noktaları yalnızca birbirine çok yaklaşınca seyreltilir
     if (wp.type !== 'ground') return false;
     if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
@@ -4789,12 +4843,9 @@
     ctx.translate(p.sx, p.sy);
     ctx.rotate(ac.rHeading);
     if (!isVeh) {
-      // Uçak sembolü zoom ile ölçeklenir (varsayılan zoom 0.19 = mevcut boyut)
-      const acK = Math.max(0.3, Math.min(1.09, camera.scale / 0.19)); // en büyük hali: patern zoomundaki (~0.208) boyut
-      // 5 NM görünümüne gelene kadar (uzaktayken) simge 2 kat; 5 NM ve yakınında normal boyut
-      const s5Icon = Math.max(camera.minScale, Math.min(cssW / 22000, cssH / 20000));
-      const bigK = 1 + Math.max(0, Math.min(1, (s5Icon * 1.12 - camera.scale) / (s5Icon * 0.12)));
-      ctx.scale(acK * bigK, acK * bigK);
+      // Uçak sembolü zoom'a göre ölçeklenir (varsayılan boyut = 1.0)
+      const acK = aircraftIconK();
+      ctx.scale(acK, acK);
     }
     ctx.fillStyle = color;
 
