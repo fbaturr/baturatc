@@ -4705,7 +4705,7 @@
     // Merkezde: tamamlanan tam tur sayısı (uçak seçili olsun olmasın)
     ctx.save();
     ctx.fillStyle = '#93c5fd';
-    ctx.font = `bold ${Math.max(9, Math.min(14, R * 0.9))}px Consolas, monospace`;
+    ctx.font = `bold ${Math.max(7, Math.min(10, R * 0.9))}px Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(o.revs || 0), c.sx, c.sy);

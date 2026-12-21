@@ -3534,11 +3534,14 @@
     }
 
     // Orbit: tam bir 360° tur toplam 90 sn sürer (yarıçap hızdan türetilir)
+    const ORBIT_RADIUS_K = 0.5; // orbit yarıçapı çarpanı
+    const ORBIT_PERIOD_SEC = 90; // bir tam orbit süresi
     function orbitRadiusFor90(ac, env) {
       const kt = ac.customSpeedKt !== null && ac.customSpeedKt !== undefined
         ? Math.max(20, ac.customSpeedKt)
         : (env.patternTurnKt || 80);
-      return Math.max(120, (kt * KT_TO_MPS * 90) / (2 * Math.PI));
+      // Orbit çemberi eski yarıçapın yarısı; tur süresi yine 90 sn kalsın diye orbit hızı çevre/90 sn olarak ayarlanır
+      return Math.max(60, ((kt * KT_TO_MPS * 90) / (2 * Math.PI)) * ORBIT_RADIUS_K);
     }
 
     // Downwind'e (NDW_n / SDW_n) giren uçak: aktif piste göre base'e döner, paterni dolanıp tekrar downwind'e girer; yeni komut gelene kadar sürer.
@@ -4584,7 +4587,8 @@
         ac.isLandingPhase = false;
         const oc = ac.orbitCenter;
         const maxOrbSpd = Math.sqrt(oc.radius * GRAVITY * Math.tan(((env.maxBankDeg || 28) * Math.PI) / 180)) / KT_TO_MPS;
-        const rawTargetSpd = ac.customSpeedKt !== null ? Math.max(20, ac.customSpeedKt) : env.patternTurnKt;
+        // Tur süresi her zaman ORBIT_PERIOD_SEC: hız = çevre / süre
+        const rawTargetSpd = (2 * Math.PI * oc.radius) / ORBIT_PERIOD_SEC / KT_TO_MPS;
         const targetSpd = Math.min(rawTargetSpd, maxOrbSpd * 1.05);
         ac.speedKt += (targetSpd - ac.speedKt) * Math.min(1, 2.0 * dt);
         const speedMps = ac.speedKt * KT_TO_MPS;
