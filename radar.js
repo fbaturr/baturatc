@@ -5013,8 +5013,9 @@
       w2 = ctx.measureText(line2).width;
     }
     const w = Math.max(w1, w2) + (isVeh ? 8 * vs : 14 * ls);
-    const h = isVeh ? 14 * vs : (line2 ? 34 * ls : 23 * ls);
-    return { line1, line2, w, h, small: isVeh, ls, vs };
+    const line3 = !isVeh && ac.isLocal ? 'LOCAL' : '';
+    const h = isVeh ? 14 * vs : (line2 ? 34 * ls : 23 * ls) + (line3 ? 12 * ls : 0);
+    return { line1, line2, line3, w, h, small: isVeh, ls, vs };
   }
 
   // Seçili unsur paneli = yasaklı bölge. Panelin o anki gerçek kutusu kullanılır:
@@ -5763,7 +5764,7 @@
     const info = layoutItem ? layoutItem.info : getUnitTagLines(ac);
     const tagX = layoutItem ? layoutItem.x : (p.sx + 13);
     const tagY = layoutItem ? layoutItem.y : (p.sy - 30);
-    const { line1, line2, w: boxW, h: boxH } = info;
+    const { line1, line2, line3, w: boxW, h: boxH } = info;
     const ls = info.ls || 1;
     const vs = info.vs || 1;
 
@@ -5829,6 +5830,13 @@
       ctx.font = `${11 * ls}px Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
+    }
+    // LOCAL uçak: tipin altında, aynı boyda, turuncu
+    if (line3) {
+      ctx.font = `${11 * ls}px Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText(line3, tagX + boxW / 2, tagY + (line2 ? 32 : 20) * ls);
     }
     // Seçili uçak: yazılara teğet dikdörtgen kutu (üstteki üçgen dahil)
     if (selBox && isSelected && !isVeh) {
