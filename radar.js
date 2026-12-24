@@ -300,40 +300,11 @@
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     net.send(obj);
-    if (radioOn && obj.type === 'ASSIGN_COMMAND') speakReadback(obj);
   }
 
   // İzleyici: yalnızca uçak seçilip bilgisi görülür
   if (VIEW_ONLY) document.body.classList.add('view-only');
 
-  // TELSİZ: pilotun talimatı sesli tekrarı (varsayılan kapalı)
-  let radioOn = false;
-  try { radioOn = localStorage.getItem('baturatc_radio') === '1'; } catch (_) { /* yoksay */ }
-  const btnRadio = document.getElementById('btnRadio');
-  if (btnRadio) {
-    btnRadio.classList.toggle('active', radioOn);
-    btnRadio.addEventListener('click', () => {
-      radioOn = !radioOn;
-      btnRadio.classList.toggle('active', radioOn);
-      try { localStorage.setItem('baturatc_radio', radioOn ? '1' : '0'); } catch (_) { /* yoksay */ }
-      if (!radioOn && window.speechSynthesis) window.speechSynthesis.cancel();
-    });
-  }
-  function speakReadback(msg) {
-    if (!window.speechSynthesis) return;
-    const phrases = {
-      TAXI: 'Taxiing', FLY: 'Proceeding as cleared', HOLD: 'Holding position', PUSHBACK: 'Push back approved',
-      GOAROUND: 'Going around', TOUCHGO: 'Cleared touch and go', ORBIT_L: 'Orbit left', ORBIT_R: 'Orbit right',
-      LINEUP: 'Line up and wait', TAKEOFF: 'Cleared for take off', LAND: 'Cleared to land'
-    };
-    const text = phrases[msg.command];
-    const ac = renderAcMap.get(msg.id);
-    if (!text || !ac) return;
-    const u = new SpeechSynthesisUtterance(`${text}, ${String(ac.callsign || '').split('').join(' ')}`);
-    u.lang = 'en-US';
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(u);
-  }
 
   let errorLineTimer = null;
   // Sol üstte kutusuz/markersız bilgi yazısı (en fazla 4 sn)
@@ -1212,6 +1183,8 @@
       return;
     }
     const ac = renderAcMap.get(selectedAircraftId);
+    const holdBtn = document.querySelector('.cmd-btn[data-cmd="HOLD"]');
+    if (holdBtn && ac) holdBtn.firstChild.textContent = ac.paused ? 'CONTINUE' : 'HOLD';
     if (!ac) {
       deselectAircraft();
       return;

@@ -3852,6 +3852,13 @@
         return;
       }
 
+      if (ac.paused) {
+        ac.speedKt = 0;
+        ac.vzMps = 0;
+        finalizeMetrics(ac, prevZ, dt);
+        return;
+      }
+
       // Eksen girişi bekleme durumu: herhangi bir komut gelince biter
       if (ac.axisArrival) {
         const uncommanded = ac.activeCommand === 'FLY' && !ac.spline && (!ac.activeRoute || (ac.routeIndex || 0) >= ac.activeRoute.length);
@@ -5032,6 +5039,16 @@
           if (!ac) return { ok: false, error: 'Unsur bulunamadı.' };
           const rawCmd = String(msg.command || '').toUpperCase();
           const undoSnap = deepClone(ac);
+          // HOLD: komutlara dokunmadan olduğu yerde dondur; tekrar basınca (CONTINUE) kaldığı yerden devam
+          const resume = () => { ac.paused = false; ac.speedKt = ac.pausedSpeedKt || 0; };
+          if (rawCmd === 'HOLD' && !ac.crashed && !(msg.route && msg.route.length)) {
+            if (ac.paused) resume();
+            else { ac.paused = true; ac.pausedSpeedKt = ac.speedKt; ac.speedKt = 0; }
+            commandUndoStack.push({ id: ac.id, snap: undoSnap });
+            if (commandUndoStack.length > 30) commandUndoStack.shift();
+            return { ok: true };
+          }
+          if (ac.paused) resume(); // başka komut verilince bekleme biter
           const res = assignCommand(ac, rawCmd, msg.route);
           if (!res.ok) return { ok: false, reply: { type: 'COMMAND_ERROR', id: ac.id, message: res.error } };
           commandUndoStack.push({ id: ac.id, snap: undoSnap });
@@ -5509,6 +5526,7 @@
         targetAirZ: Math.round((ac.targetAirZ || ac.z || 0) * 10) / 10,
         hasLastAction: !!(ac.lastActionState || (ac.activeCommand && ac.activeCommand !== 'IDLE' && ac.activeCommand !== 'CRASHED')),
         activeCommand: ac.activeCommand,
+        paused: !!ac.paused,
         activeRoute: ac.activeRoute,
         routeIndex: ac.routeIndex,
         splinePreview: ac.spline ? ac.spline.previewPoints : null,
