@@ -341,6 +341,19 @@
     });
   });
 
+  // Karlı dağlar aç/kapat
+  let snowOn = false;
+  try { snowOn = localStorage.getItem('baturatc_towerSnow') === '1'; } catch (_) { /* yoksay */ }
+  (function initSnow() {
+    const inp = document.getElementById('inpSnow');
+    if (!inp) return;
+    inp.checked = snowOn;
+    inp.addEventListener('change', () => {
+      snowOn = inp.checked;
+      try { localStorage.setItem('baturatc_towerSnow', snowOn ? '1' : '0'); } catch (_) { /* yoksay */ }
+    });
+  })();
+
   // Saat (Correct Time) boyutu (%), sol üstteki Ayarlar'dan değiştirilir
   (function initClockSize() {
     const inp = document.getElementById('inpClockSize');
@@ -1042,7 +1055,7 @@
     uniform float uFresnelR0;
     uniform sampler2D uTex;
 
-    uniform float uGrassFade, uGrassBright, uGrassContrast;
+    uniform float uGrassFade, uGrassBright, uGrassContrast, uSnow;
     float hash21(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float vnoise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -1167,7 +1180,8 @@
         float ridge = vnoise(vec2((s + slant) / 330.0, y / 900.0)) * 0.65 + vnoise(vec2((s + slant * 1.4) / 110.0, y / 260.0)) * 0.35;
         float shade = smoothstep(0.42, 0.58, ridge);
         litColor = base.rgb * (0.82 + 0.36 * shade);
-        if (vUV.y > 1.5) {
+        if (uSnow > 0.5) litColor *= 1.45;
+        if (uSnow > 0.5 && vUV.y > 1.5) {
           float snow = smoothstep(0.30, 0.52, vUV.x + (ridge - 0.5) * 0.9);
           vec3 snowCol = mix(vec3(0.58, 0.67, 0.80), vec3(0.97, 0.97, 0.95), shade);
           litColor = mix(litColor, snowCol, snow);
@@ -1219,6 +1233,7 @@
     uGrassFade: gl.getUniformLocation(prog, 'uGrassFade'),
     uGrassBright: gl.getUniformLocation(prog, 'uGrassBright'),
     uGrassContrast: gl.getUniformLocation(prog, 'uGrassContrast'),
+    uSnow: gl.getUniformLocation(prog, 'uSnow'),
     uTex: gl.getUniformLocation(prog, 'uTex')
   };
 
@@ -1634,7 +1649,7 @@
   terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
   terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
-  // Dağlar: üç opak katman, sivri sırtlar (kaya/kar dokusu shader'da)
+  // Dağlar: üç opak katman, sivri sırtlar (kaya dokusu shader'da)
   function mountainRange(radius, base, amp, seed, foot, body, snowy) {
     const N = 720;
     const height = (i) => {
@@ -1656,9 +1671,9 @@
       for (let k = 0; k < 2; k++) [A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]].forEach(v);
     }
   }
-  mountainRange(25500, 750, 3300, 1.3, [0.55, 0.66, 0.78], [0.34, 0.43, 0.58], true);
-  mountainRange(23000, 380, 2000, 4.1, [0.45, 0.54, 0.66], [0.25, 0.33, 0.47], true);
-  mountainRange(20500, 160, 620, 2.6, [0.34, 0.44, 0.40], [0.20, 0.30, 0.28], false);
+  mountainRange(25500, 750, 3300, 1.3, [0.40, 0.49, 0.60], [0.22, 0.29, 0.40], true);
+  mountainRange(23000, 380, 2000, 4.1, [0.30, 0.38, 0.45], [0.19, 0.24, 0.29], true);
+  mountainRange(20500, 160, 620, 2.6, [0.24, 0.32, 0.25], [0.13, 0.21, 0.16], false);
 
   const worldMarkingsBuilder = new MeshBuilder();
 
@@ -3566,6 +3581,7 @@
     gl.uniform3f(loc.uCamPos, cam.x, cam.y, cam.z);
     gl.uniform1f(loc.uVisMeters, Math.max(150, atis.visibility));
     gl.uniform1f(loc.uOvercast, isOvercast);
+    gl.uniform1f(loc.uSnow, snowOn ? 1.0 : 0.0);
     gl.uniform1f(loc.uGrassFade, grassLook.fade / 100);
     gl.uniform1f(loc.uGrassBright, grassLook.bright / 100);
     gl.uniform1f(loc.uGrassContrast, grassLook.contrast / 100);
