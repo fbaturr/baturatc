@@ -997,6 +997,7 @@
       vColor = aColor;
       vUV = aUV;
       gl_Position = uViewProj * wp;
+      if (wp.y > 0.0 && wp.y < 0.2) gl_Position.z -= wp.y * 0.08;
     }
   `;
 
@@ -1583,45 +1584,40 @@
   terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
   terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
-  for (let i = 0; i < 36; i++) {
-    const a1 = (i / 36) * Math.PI * 2;
-    const a2 = ((i + 1) / 36) * Math.PI * 2;
-    const rIn = 21500;
-    const rPeak = 25000;
-    const hPeak = 320 + 220 * Math.abs(Math.sin(i * 1.7 + 0.5));
-    terrainBuilder.addTri(
-      [Math.cos(a1) * rIn, 0, Math.sin(a1) * rIn],
-      [Math.cos(a2) * rIn, 0, Math.sin(a2) * rIn],
-      [Math.cos((a1 + a2) * 0.5) * rPeak, hPeak, Math.sin((a1 + a2) * 0.5) * rPeak],
-      [0, 0.85, 0.5],
-      [0.42, 0.44, 0.47, 1]
-    );
+  // Dağ sıraları: kırıklı sırt, güneş/gölge yamacı, kar tepeleri (arkada açık, önde koyu)
+  const mtnRnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  function mountainRange(radius, count, minH, maxH, lit, shade, snow, seed) {
+    const P = (t, h, r = radius) => [Math.cos((t / count) * Math.PI * 2) * r, h, Math.sin((t / count) * Math.PI * 2) * r];
+    const tri = (a, b, c, col) => terrainBuilder.addTri(a, b, c, [0, 0.85, 0.5], col);
+    const fan = (pts, col) => { for (let k = 1; k < pts.length - 1; k++) tri(pts[0], pts[k], pts[k + 1], col); };
+    const valley = (i) => minH * (0.35 + 0.35 * mtnRnd(seed + (i % count) * 7));
+    for (let i = 0; i < count; i++) {
+      const r = (k) => mtnRnd(seed + i * 13 + k);
+      const v0 = valley(i), v1 = valley(i + 1);
+      const tp = 0.35 + 0.3 * r(1), h = minH + (maxH - minH) * r(2) * r(2) * 1.15;
+      const s1 = [tp * 0.55, v0 + (h - v0) * (0.45 + 0.25 * r(3))];
+      const s2 = [tp + (1 - tp) * 0.45, v1 + (h - v1) * (0.40 + 0.30 * r(4))];
+      const top = P(i + tp, h), foot = P(i + tp + 0.12, 0);
+      const mid = P(i + tp - 0.05, h * 0.55);
+      fan([foot, P(i + 0.22, 0), P(i, v0), P(i + s1[0], s1[1]), top, mid], lit);
+      fan([foot, mid, top, P(i + s2[0], s2[1]), P(i + 1, v1), P(i + 1.22, 0)], shade);
+      if (snow && h > minH + (maxH - minH) * 0.35) {
+        const f = 0.55, down = (p) => P(i + tp + (p[0] - tp) * f, h + (p[1] - h) * f, radius - 80);
+        const t = P(i + tp, h, radius - 80), c = P(i + tp - 0.01, h * 0.80, radius - 80);
+        fan([t, down(s1), P(i + tp - 0.11, h * 0.66, radius - 80), P(i + tp - 0.05, h * 0.78, radius - 80), P(i + tp - 0.02, h * 0.62, radius - 80), c], snow);
+        fan([t, c, P(i + tp + 0.04, h * 0.64, radius - 80), P(i + tp + 0.07, h * 0.78, radius - 80), P(i + tp + 0.13, h * 0.65, radius - 80), down(s2)], [snow[0] * 0.74, snow[1] * 0.78, snow[2] * 0.86, 1]);
+      }
+    }
   }
+  mountainRange(24500, 34, 900, 2100, [0.55, 0.58, 0.68, 1], [0.40, 0.44, 0.56, 1], [0.97, 0.98, 1.0, 1], 11);
+  mountainRange(21000, 46, 420, 1150, [0.40, 0.39, 0.40, 1], [0.23, 0.25, 0.31, 1], null, 503);
 
   const worldMarkingsBuilder = new MeshBuilder();
 
   // --- REALISTIC CONCRETE APRONS, TAXILANES & FULL ERA SAFETY CLEARANCE ENVELOPES (1000248835.jpg!) ---
   AIRPORT.APRONS.forEach((ap) => {
     pavementBuilder.addExtrudedPolygon(ap.polygon, 0, 0.05, [0.38, 0.39, 0.40, 1], [0.49, 0.50, 0.50, 1]);
-    // Beton plak derzleri (apron sınırına kırpılır)
-    [0, 1].forEach((axis) => {
-      const other = 1 - axis;
-      const vals = ap.polygon.map((p) => p[axis]);
-      for (let c = Math.min(...vals) + 7.5; c < Math.max(...vals); c += 15) {
-        const hits = [];
-        ap.polygon.forEach((a, i) => {
-          const b = ap.polygon[(i + 1) % ap.polygon.length];
-          if ((a[axis] > c) !== (b[axis] > c)) hits.push(a[other] + ((c - a[axis]) / (b[axis] - a[axis])) * (b[other] - a[other]));
-        });
-        hits.sort((p, q) => p - q);
-        for (let i = 0; i + 1 < hits.length; i += 2) {
-          const line = [hits[i], hits[i + 1]].map((v) => (axis === 0 ? [c, v] : [v, c]));
-          worldMarkingsBuilder.addPolylineRibbon(line, 0.22, 0.056, [0.29, 0.31, 0.34, 1]);
-        }
-      }
-    });
     if (ap.taxilanePts && ap.taxilanePts.length > 1) {
-      worldMarkingsBuilder.addPolylineRibbon(ap.taxilanePts, 1.05, 0.068, [0.12, 0.14, 0.17, 1]);
       worldMarkingsBuilder.addPolylineRibbon(ap.taxilanePts, 0.58, 0.072, [0.96, 0.78, 0.12, 1]);
     }
   });
@@ -1715,7 +1711,6 @@
     }
 
     // Yellow lead-in centerline & multi-type nosewheel stop-bars
-    worldMarkingsBuilder.addPolylineRibbon([pt(-16, 0), pt(14.5, 0)], 1.08, 0.074, [0.12, 0.14, 0.16, 1]);
     worldMarkingsBuilder.addPolylineRibbon([pt(-16, 0), pt(14.5, 0)], 0.60, 0.078, yelLine);
     worldMarkingsBuilder.addPolylineRibbon([pt(13.5, -4.4), pt(13.5, 4.4)], 0.80, 0.079, yelLine);
     worldMarkingsBuilder.addPolylineRibbon([pt(10.0, -3.2), pt(10.0, 3.2)], 0.52, 0.079, whiteLine);
@@ -1732,7 +1727,6 @@
   AIRPORT.TAXIWAYS.forEach((twy) => {
     pavementBuilder.addPolylineRibbon(twy.points, twy.width + 4.5, 0.055, [0.22, 0.26, 0.30, 1]);
     pavementBuilder.addPolylineRibbon(twy.points, twy.width, 0.075, [0.17, 0.20, 0.24, 1]);
-    worldMarkingsBuilder.addPolylineRibbon(twy.points, 1.05, 0.092, [0.10, 0.12, 0.15, 1]);
     worldMarkingsBuilder.addPolylineRibbon(twy.points, 0.58, 0.096, [0.97, 0.80, 0.12, 1]);
     for (let i = 0; i < twy.points.length - 1; i++) {
       const [x1, z1] = twy.points[i];
@@ -1750,7 +1744,6 @@
   if (AIRPORT.YELLOW_TAXI_ARCS) {
     AIRPORT.YELLOW_TAXI_ARCS.forEach((arc) => {
       if (arc && arc.length >= 2) {
-        worldMarkingsBuilder.addPolylineRibbon(arc, 1.05, 0.134, [0.09, 0.11, 0.14, 1]);
         worldMarkingsBuilder.addPolylineRibbon(arc, 0.56, 0.138, [0.98, 0.82, 0.12, 1]);
       }
     });
@@ -3455,8 +3448,8 @@
     lastFrameTime = now;
     if (rawMs > 34) { slowAccumMs += rawMs; fastAccumMs = 0; }
     else if (rawMs < 20) { fastAccumMs += rawMs; slowAccumMs = 0; }
-    if (slowAccumMs > 600 && resScale > 0.6) {
-      resScale = Math.max(0.6, resScale - 0.15); slowAccumMs = 0; resizeAllCanvases();
+    if (slowAccumMs > 1500 && resScale > 0.6) {
+      resScale = Math.max(0.6, resScale - 0.05); slowAccumMs = 0; resizeAllCanvases();
     } else if (fastAccumMs > 8000 && resScale < 1) {
       resScale = Math.min(1, resScale + 0.1); fastAccumMs = 0; resizeAllCanvases();
     }
@@ -3515,7 +3508,7 @@
     gl.enable(gl.DEPTH_TEST);
 
     const aspect = canvas.width / Math.max(1, canvas.height);
-    const proj = mat4Perspective((cam.fovDeg * Math.PI) / 180, aspect, 2.0, 42000.0);
+    const proj = mat4Perspective((cam.fovDeg * Math.PI) / 180, aspect, 5.0, 42000.0);
     const view = mat4LookDirection(cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
     const viewProj = mat4Multiply(proj, view);
     placeAtisMonitor();
