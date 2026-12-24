@@ -1019,6 +1019,12 @@
     uniform float uFresnelR0;
     uniform sampler2D uTex;
 
+    float hash21(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+
     void main() {
       // In mirrored reflection pass, discard any fragment that pokes above the ground plane!
       if (uReflectPass > 0.5 && vWorldPos.y > 0.19) {
@@ -1026,7 +1032,7 @@
       }
 
       float dist = length(vWorldPos - uCamPos);
-      float effVis = uVisMeters >= 9500.0 ? 28500.0 : max(180.0, uVisMeters * 1.45);
+      float effVis = uVisMeters >= 9500.0 ? 48000.0 : max(180.0, uVisMeters * 1.45);
       float fogFactor = clamp(1.0 - exp(-pow(dist / effVis, 1.55)), 0.0, 1.0);
 
       // Exact projected ground silhouette shadow pass (overhead sun)
@@ -1037,10 +1043,20 @@
       }
 
       vec4 base = vColor;
+      bool flatGnd = vNorm.y > 0.92 && vWorldPos.y < 0.2;
+      if (uUseTex < 0.5 && flatGnd && base.g > base.r * 1.5 && base.g > base.b * 2.5) {
+        float near = clamp(1.0 - dist / 1800.0, 0.0, 1.0);
+        float n = vnoise(vWorldPos.xz * 0.012) * 0.6 + vnoise(vWorldPos.xz * 0.09) * 0.4;
+        float blade = (vnoise(vWorldPos.xz * 1.3) - 0.5) * near;
+        float stripe = step(0.5, fract(vWorldPos.z / 36.0)) * clamp(1.0 - dist / 3500.0, 0.0, 1.0);
+        base.rgb *= 0.80 + 0.36 * n + 0.28 * blade + 0.07 * stripe;
+      }
       if (uUseTex > 0.5) {
         vec4 texCol = texture2D(uTex, vUV);
         if (texCol.a < 0.06) discard;
         base *= texCol;
+        // Pist: asfalt koyu, boyalar parlak
+        if (flatGnd) base.rgb *= dot(base.rgb, vec3(0.333)) < 0.45 ? 0.58 : 1.18;
       }
 
       vec3 litColor;
@@ -1099,10 +1115,24 @@
         outAlpha = base.a * (1.0 - reflStrength);
       }
 
+      if (uUnlit > 0.5 && vWorldPos.y > 250.0) {
+        vec3 d = normalize(vWorldPos - uCamPos);
+        float up = max(d.y, 0.0);
+        litColor = mix(vec3(0.72, 0.84, 0.95), vec3(0.16, 0.43, 0.82), pow(up, 0.45));
+        vec2 p = d.xz / (up + 0.12) * 1.6;
+        float c = vnoise(p) * 0.55 + vnoise(p * 2.7) * 0.3 + vnoise(p * 6.5) * 0.15;
+        litColor = mix(litColor, vec3(1.0, 0.98, 0.95), smoothstep(0.52, 0.78, c) * smoothstep(0.02, 0.16, up));
+        litColor = mix(litColor, vec3(0.58, 0.63, 0.69), uOvercast);
+        fogFactor *= uOvercast * 0.5;
+      }
       vec3 clearFog = vec3(0.68, 0.80, 0.91);
       vec3 wxFog = vec3(0.60, 0.66, 0.72);
       vec3 fogColor = mix(clearFog, wxFog, max(uOvercast, clamp(1.0 - uVisMeters / 6000.0, 0.0, 1.0)));
-      gl_FragColor = vec4(mix(litColor, fogColor, fogFactor), outAlpha);
+      vec3 col = mix(litColor, fogColor, fogFactor);
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(lum), col, 1.22);
+      col = (col - 0.5) * 1.08 + 0.5;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), outAlpha);
     }
   `;
 
@@ -1547,18 +1577,8 @@
     }
   })();
 
-  terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.34, 0.37, 0.22, 1]);
-  terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.34, 0.37, 0.22, 1]);
-
-  // Meydan çevresinde tarla parçaları (sabit, meydanın dışında)
-  [[0.38, 0.40, 0.23], [0.45, 0.40, 0.25], [0.27, 0.34, 0.20], [0.40, 0.33, 0.22]].forEach((c, k) => {
-    for (let i = 0; i < 40; i++) {
-      const x = -9000 + ((i * 4 + k) * 1377) % 18000;
-      const z = (i % 2 ? 1 : -1) * (1300 + ((i * 7 + k * 3) * 613) % 7000);
-      const w = 180 + ((i * 97 + k * 41) % 320);
-      terrainBuilder.addQuad([x - w, 0.02, z - w * 0.6], [x - w, 0.02, z + w * 0.6], [x + w, 0.02, z + w * 0.6], [x + w, 0.02, z - w * 0.6], [0, 1, 0], [c[0], c[1], c[2], 1]);
-    }
-  });
+  terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
+  terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
   for (let i = 0; i < 36; i++) {
     const a1 = (i / 36) * Math.PI * 2;
@@ -1784,6 +1804,7 @@
 
   AIRPORT.RUNWAYS.forEach((rwy) => {
     const hw = rwy.width * 0.5 + 1.5;
+    [-1, 1].forEach((side) => worldMarkingsBuilder.addPolylineRibbon([[rwy.xStart, rwy.y + side * (hw + 1.5)], [rwy.xEnd, rwy.y + side * (hw + 1.5)]], 1.8, 0.14, [0.97, 0.97, 0.94, 1]));
     for (let x = rwy.xStart; x <= rwy.xEnd; x += 60) {
       worldLightsBuilder.addBox(x, 0.45, rwy.y - hw, 1.1, 0.7, 1.1, [1.0, 0.96, 0.84, 1]);
       worldLightsBuilder.addBox(x, 0.45, rwy.y + hw, 1.1, 0.7, 1.1, [1.0, 0.96, 0.84, 1]);
@@ -1806,11 +1827,14 @@
 
   // --- TERMINAL BUILDINGS, ELEVATED 3D PASSENGER JETBRIDGES (Clearance for buses underneath!) & FLOODLIGHTS ---
   AIRPORT.BUILDINGS.forEach((b) => {
-    buildingsBuilder.addExtrudedPolygon(b.polygon, 0, b.height, [0.66, 0.68, 0.70, 1], [0.36, 0.40, 0.45, 1]);
-    buildingsBuilder.addExtrudedPolygon(b.polygon, b.height, b.height + 0.7, [0.86, 0.88, 0.90, 1], [0.30, 0.33, 0.37, 1]);
-    if (b.height >= 14) {
-      buildingsBuilder.addExtrudedPolygon(b.polygon, b.height * 0.38, b.height * 0.78, [0.14, 0.26, 0.38, 1], [0.30, 0.36, 0.42, 1]);
+    const wall = [0.80, 0.79, 0.75, 1], roof = [0.36, 0.40, 0.45, 1], glass = [0.08, 0.27, 0.46, 1];
+    const lo = b.height >= 14 ? b.height * 0.38 : b.height, hi = b.height >= 14 ? b.height * 0.78 : b.height;
+    buildingsBuilder.addExtrudedPolygon(b.polygon, 0, lo, wall, roof);
+    if (hi > lo) {
+      buildingsBuilder.addExtrudedPolygon(b.polygon, lo, hi, glass, roof);
+      buildingsBuilder.addExtrudedPolygon(b.polygon, hi, b.height, wall, roof);
     }
+    buildingsBuilder.addExtrudedPolygon(b.polygon, b.height, b.height + 0.7, [0.93, 0.94, 0.95, 1], [0.27, 0.31, 0.37, 1]);
   });
 
   if (AIRPORT.JETBRIDGES) {
@@ -3413,7 +3437,7 @@
 
   // Netlik: dokunmatik cihazda DPR tavanı 2; kare süresi çok uzarsa çözünürlük en fazla %15 düşer
   let resScale = 1;
-  const MAX_RENDER_PIXELS = 2500000; // yaklaşık 1080p
+  const MAX_RENDER_PIXELS = 1800000; // yaklaşık 1080p
   function resizeAllCanvases() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * resScale * (qualityPct / 100);
     let w = Math.floor(window.innerWidth * dpr);
@@ -3448,8 +3472,8 @@
     lastFrameTime = now;
     if (rawMs > 34) { slowAccumMs += rawMs; fastAccumMs = 0; }
     else if (rawMs < 20) { fastAccumMs += rawMs; slowAccumMs = 0; }
-    if (slowAccumMs > 1500 && resScale > 0.6) {
-      resScale = Math.max(0.6, resScale - 0.05); slowAccumMs = 0; resizeAllCanvases();
+    if (slowAccumMs > 600 && resScale > 0.6) {
+      resScale = Math.max(0.6, resScale - 0.15); slowAccumMs = 0; resizeAllCanvases();
     } else if (fastAccumMs > 8000 && resScale < 1) {
       resScale = Math.min(1, resScale + 0.1); fastAccumMs = 0; resizeAllCanvases();
     }
