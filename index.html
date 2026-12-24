@@ -300,7 +300,6 @@
         <h3>KURUCU</h3>
         <div class="room-input-row">
           <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
-          <button type="button" class="mini-gen-btn" id="btnNewCode" title="Rastgele Kod Üret">Yeni Kod</button>
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
@@ -309,6 +308,7 @@
           <!-- BATURATC-GIZLI: Strip Kur butonu -->
           <button type="button" class="act-btn act-strips" id="btnHostStrips" hidden>Strip Kur</button>
         </div>
+        <p id="hostWarn" role="alert" hidden style="text-align:center;font-size:12.5px;font-weight:600;color:#b91c1c"></p>
         <!-- BATURATC-GIZLI: Davet linkini kopyala butonu -->
         <button type="button" id="btnCopyInvite" hidden>Davet Linkini Kopyala</button>
       </div>
@@ -388,7 +388,26 @@
 
     const inpHost = document.getElementById('inpHostRoom');
     const inpJoin = document.getElementById('inpJoinRoom');
-    inpHost.value = randomRoomCode();
+    // Son kurulan / yazılan kurucu kodu hatırlanır
+    const LAST_HOST_KEY = 'baturatc_lastHost';
+    const hostWarn = document.getElementById('hostWarn');
+    function saveHost(code) {
+      try { localStorage.setItem(LAST_HOST_KEY, code); } catch (_) { /* yoksay */ }
+    }
+    let lastHost = '';
+    try { lastHost = cleanCode(localStorage.getItem(LAST_HOST_KEY)); } catch (_) { /* yoksay */ }
+    inpHost.value = lastHost || randomRoomCode();
+    inpHost.addEventListener('input', () => {
+      hostWarn.hidden = true;
+      const pos = inpHost.selectionStart;
+      const v = inpHost.value.replace(/\s/g, '-').replace(/-{2,}/g, '-');
+      if (v !== inpHost.value) {
+        const p = Math.max(0, pos - (inpHost.value.length - v.length));
+        inpHost.value = v;
+        inpHost.setSelectionRange(p, p);
+      }
+      saveHost(cleanCode(inpHost.value));
+    });
 
     // Boşluk tuşu "-" yazar; son girilen katılma kodu hatırlanır
     const LAST_JOIN_KEY = 'baturatc_lastJoin';
@@ -415,12 +434,59 @@
       inpJoin.focus();
     }
 
-    document.getElementById('btnNewCode').addEventListener('click', () => {
-      inpHost.value = randomRoomCode();
-    });
+    // Oda zaten kurulu mu? (engine.js ile aynı oda kimlikleri, 3 yedek yuva)
+    function loadPeer() {
+      if (window.Peer) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+        sc.onload = resolve;
+        sc.onerror = reject;
+        document.head.appendChild(sc);
+      });
+    }
+    function roomExists(code) {
+      return loadPeer().then(() => new Promise((resolve) => {
+        const peer = new window.Peer();
+        let misses = 0;
+        let done = false;
+        const finish = (found) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          peer.destroy();
+          resolve(found);
+        };
+        const timer = setTimeout(() => finish(false), 4000);
+        peer.on('open', () => {
+          for (const suffix of ['', '-y1', '-y2']) {
+            peer.connect(`ltac-kopya-v1-${code.toLowerCase()}${suffix}`).on('open', () => finish(true));
+          }
+        });
+        peer.on('error', (err) => {
+          if (err.type !== 'peer-unavailable') finish(false);
+          else if (++misses === 3) finish(false);
+        });
+      })).catch(() => false);
+    }
 
-    document.getElementById('btnHostRadar').addEventListener('click', () => {
+    const btnHost = document.getElementById('btnHostRadar');
+    btnHost.addEventListener('click', async () => {
       const code = cleanCode(inpHost.value) || randomRoomCode();
+      inpHost.value = code;
+      hostWarn.hidden = true;
+      btnHost.disabled = inpHost.disabled = true;
+      btnHost.textContent = 'Kontrol…';
+      const taken = await roomExists(code);
+      btnHost.disabled = inpHost.disabled = false;
+      btnHost.textContent = 'Radar Kur';
+      if (taken) {
+        hostWarn.textContent = `${code} odası zaten kurulu. Başka bir kod gir.`;
+        hostWarn.hidden = false;
+        inpHost.focus();
+        return;
+      }
+      saveHost(code);
       location.href = `./radar.html?room=${encodeURIComponent(code)}&host=1`;
     });
 
