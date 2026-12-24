@@ -1886,16 +1886,113 @@
   });
 
   // --- TERMINAL BUILDINGS, ELEVATED 3D PASSENGER JETBRIDGES (Clearance for buses underneath!) & FLOODLIGHTS ---
-  AIRPORT.BUILDINGS.forEach((b) => {
-    const wall = [0.80, 0.79, 0.75, 1], roof = [0.36, 0.40, 0.45, 1], glass = [0.08, 0.27, 0.46, 1];
-    const lo = b.height >= 14 ? b.height * 0.38 : b.height, hi = b.height >= 14 ? b.height * 0.78 : b.height;
-    buildingsBuilder.addExtrudedPolygon(b.polygon, 0, lo, wall, roof);
-    if (hi > lo) {
-      buildingsBuilder.addExtrudedPolygon(b.polygon, lo, hi, glass, roof);
-      buildingsBuilder.addExtrudedPolygon(b.polygon, hi, b.height, wall, roof);
+  // Modern terminal mimarisi: dalgalı koyu metal çatı, sıcak ışıklı yüksek cam cephe, oval ışıklıklar
+  function addModernBuilding(mb, glow, b) {
+    let area = 0, per = 0;
+    b.polygon.forEach(([x1, z1], i) => {
+      const [x2, z2] = b.polygon[(i + 1) % b.polygon.length];
+      area += x1 * z2 - x2 * z1;
+      per += Math.hypot(x2 - x1, z2 - z1);
+    });
+    // Dalga eğrisi pürüzsüz olsun diye uzun kenarları böl
+    const src = area > 0 ? b.polygon.slice() : b.polygon.slice().reverse();
+    const poly = [];
+    src.forEach(([x1, z1], i) => {
+      const [x2, z2] = src[(i + 1) % src.length];
+      const parts = Math.max(1, Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 8));
+      for (let k = 0; k < parts; k++) poly.push([x1 + (x2 - x1) * k / parts, z1 + (z2 - z1) * k / parts]);
+    });
+    const n = poly.length, width = Math.abs(area) / per, h = b.height;
+    const edgeN = poly.map(([x1, z1], i) => {
+      const [x2, z2] = poly[(i + 1) % n];
+      const l = Math.max(0.001, Math.hypot(x2 - x1, z2 - z1));
+      return [(z2 - z1) / l, -(x2 - x1) / l, l];
+    });
+    // Dalga konuma bağlı: karşılıklı iki cephe birlikte yükselip alçalır
+    const wave = poly.map(([x, z]) => Math.sin((x + z * 0.6) * Math.PI * 2 / 85) * h * 0.3);
+    // d > 0 dışa, d < 0 içe öteleme; y sayı ya da köşe başına fonksiyon
+    const ring = (d, y) => poly.map(([x, z], i) => {
+      const a = edgeN[(i + n - 1) % n], c = edgeN[i];
+      const k = d / Math.max(0.5, 1 + a[0] * c[0] + a[1] * c[1]);
+      return [x + (a[0] + c[0]) * k, typeof y === 'function' ? y(i) : y, z + (a[1] + c[1]) * k];
+    });
+    const band = (lo, hi, col, target = mb) => {
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const u = [lo[j][0] - lo[i][0], lo[j][1] - lo[i][1], lo[j][2] - lo[i][2]];
+        const v = [hi[i][0] - lo[i][0], hi[i][1] - lo[i][1], hi[i][2] - lo[i][2]];
+        let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const l = Math.max(0.001, Math.hypot(m[0], m[1], m[2])) * (m[1] < -0.001 ? -1 : 1);
+        m = Math.abs(m[1]) < 0.001 ? [edgeN[i][0], 0, edgeN[i][1]] : [m[0] / l, m[1] / l, m[2] / l];
+        target.addQuad(lo[i], lo[j], hi[j], hi[i], m, col);
+      }
+    };
+    const metal = [0.30, 0.33, 0.39, 1], metalHi = [0.38, 0.41, 0.47, 1], rib = [0.66, 0.69, 0.74, 1];
+    const warm = [0.98, 0.86, 0.50, 1], warmHi = [0.72, 0.74, 0.58, 1], frame = [0.22, 0.24, 0.28, 1];
+    const at = (f, add) => (i) => h + wave[i] * f + add;
+
+    // Cephe: koyu kaide, dalgaya uyan ışıklı cam, kat çizgileri
+    band(ring(0, 0), ring(0, 1), frame);
+    band(ring(0, 1), ring(0, (i) => (h + wave[i]) * 0.45), warm, glow);
+    band(ring(0, (i) => (h + wave[i]) * 0.45), ring(0, at(1, 0)), warmHi, glow);
+    [0.3, 0.6].forEach((f) => band(ring(0.15, (i) => (h + wave[i]) * f), ring(0.15, (i) => (h + wave[i]) * f + 0.3), frame));
+    poly.forEach(([x1, z1], i) => {
+      const [nx, nz] = edgeN[i], y = h + wave[i];
+      mb.addBox(x1 + nx * 0.2, y * 0.5, z1 + nz * 0.2, 0.3, y, 0.3, frame);
+    });
+    // Kalın dalgalı saçak ve yumuşak kavisli metal çatı
+    const eave = ring(4.5, at(1, 0)), lip = ring(5, at(1, 2.2));
+    band(ring(0, at(1, -0.1)), eave, frame);
+    band(eave, lip, metalHi);
+    const r0 = ring(3.6, at(1, 2.6));
+    band(lip, r0, rib);
+    const r1 = ring(-width * 0.08, at(0.7, 5)), r1b = ring(-width * 0.095, at(0.66, 5.3));
+    const r2 = ring(-width * 0.2, at(0.35, 6.4)), r2b = ring(-width * 0.215, at(0.3, 6.6));
+    const r3 = ring(-width * 0.3, h + 7);
+    band(r0, r1, metal);
+    band(r1, r1b, rib);
+    band(r1b, r2, metalHi);
+    band(r2, r2b, rib);
+    band(r2b, r3, metal);
+    // Çatı kapağı (içbükey plan için kulak kesme üçgenlemesi)
+    const cross = (a, c, d) => (c[0] - a[0]) * (d[2] - a[2]) - (c[2] - a[2]) * (d[0] - a[0]);
+    const idx = r3.map((_, i) => i);
+    while (idx.length >= 3) {
+      let ear = idx.findIndex((cur, k) => {
+        const A = r3[idx[(k + idx.length - 1) % idx.length]], B = r3[cur], C = r3[idx[(k + 1) % idx.length]];
+        return cross(A, B, C) > 0 && !idx.some((q) => {
+          const P = r3[q];
+          return P !== A && P !== B && P !== C && cross(A, B, P) >= 0 && cross(B, C, P) >= 0 && cross(C, A, P) >= 0;
+        });
+      });
+      if (ear < 0) ear = 0;
+      mb.addTri(r3[idx[(ear + idx.length - 1) % idx.length]], r3[idx[ear]], r3[idx[(ear + 1) % idx.length]], [0, 1, 0], metalHi);
+      idx.splice(ear, 1);
     }
-    buildingsBuilder.addExtrudedPolygon(b.polygon, b.height, b.height + 0.7, [0.93, 0.94, 0.95, 1], [0.27, 0.31, 0.37, 1]);
-  });
+    // Sırt boyunca oval sarı ışıklıklar
+    const placed = [];
+    poly.forEach(([x, z], i) => {
+      const [nx, nz] = edgeN[i];
+      let depth = Infinity; // karşı cepheye uzaklık
+      for (let k = 0; k < n; k++) {
+        const [ax, az] = poly[k], [bx, bz] = poly[(k + 1) % n];
+        const ex = bx - ax, ez = bz - az, den = ex * nz - ez * nx;
+        if (Math.abs(den) < 1e-6) continue;
+        const t = (ex * (z - az) - ez * (x - ax)) / den, u = (nz * (x - ax) - nx * (z - az)) / den;
+        if (t > 1 && t < depth && u >= 0 && u <= 1) depth = t;
+      }
+      if (!isFinite(depth) || depth < 24) return;
+      const cx = x - nx * depth * 0.5, cz = z - nz * depth * 0.5;
+      if (placed.some(([px, pz]) => Math.hypot(px - cx, pz - cz) < 34)) return;
+      placed.push([cx, cz]);
+      const rw = Math.min(12, depth * 0.2), rl = 4;
+      const pt = (a) => [cx - nz * Math.cos(a) * rw + nx * Math.sin(a) * rl, h + 7.15, cz + nx * Math.cos(a) * rw + nz * Math.sin(a) * rl];
+      for (let k = 0; k < 12; k++) glow.addTri([cx, h + 7.15, cz], pt(k * Math.PI / 6), pt((k + 1) * Math.PI / 6), [0, 1, 0], [0.96, 0.88, 0.50, 1]);
+    });
+  }
+
+  // --- TERMINAL BUILDINGS ---
+  AIRPORT.BUILDINGS.forEach((b) => addModernBuilding(buildingsBuilder, worldLightsBuilder, b));
 
   if (AIRPORT.JETBRIDGES) {
     AIRPORT.JETBRIDGES.forEach((jb) => {
