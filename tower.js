@@ -1696,6 +1696,12 @@
     });
   }
 
+  // Apron 5 hareket noktaları (kırmızı)
+  AIRPORT.WAYPOINTS.filter((w) => w.category === 'pushback' && w.apronId === 'APRON_5').forEach((w) => {
+    worldMarkingsBuilder.addPolylineRibbon([[w.x - 2.2, w.y], [w.x + 2.2, w.y]], 4.4, 0.142, [0.09, 0.11, 0.14, 1]);
+    worldMarkingsBuilder.addPolylineRibbon([[w.x - 1.6, w.y], [w.x + 1.6, w.y]], 3.2, 0.146, [0.94, 0.27, 0.27, 1]);
+  });
+
   // --- RUNWAY HOLD-SHORT BARS & ELEVATED WIG-WAG GUARD LIGHTS ---
   if (AIRPORT.HOLD_SHORT_BARS) {
     AIRPORT.HOLD_SHORT_BARS.forEach((hb) => {
