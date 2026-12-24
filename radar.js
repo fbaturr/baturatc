@@ -4733,6 +4733,7 @@
       // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
       if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? gndTagSnap : (tagSnap && tagAirFollow.has(u.id)))) {
         u._tagAdj = true;
+        labelAnchorReset.delete(u.id); // tıklayınca etiket o an bulunduğu yerde kalsın
         const inf = getUnitTagLines(u);
         labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy: 13, pinned: true });
         orbitLabelAnchor.delete(u.id);
@@ -5590,10 +5591,10 @@
       PERSON: '#2dd4bf',
       TRUCK: '#a3e635'
     };
-    const color = ac.isLocal
-      ? '#fb923c'
-      : isSelected
+    const color = isSelected
       ? selColor
+      : ac.isLocal
+      ? '#fb923c'
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
       : ac.z > 4 // havadaki uçak: çağrı adıyla aynı açık pembe
@@ -5806,7 +5807,7 @@
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
     const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
-    ctx.fillStyle = ac.isLocal ? color : isSelected ? selColor : isVeh ? VEH_RED : (pink || color);
+    ctx.fillStyle = isSelected ? selColor : ac.isLocal ? color : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const tX = isVeh ? 4 * vs : 7 * ls;

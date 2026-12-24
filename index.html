@@ -173,6 +173,10 @@
     }
     .mini-gen-btn:hover { background: rgba(86, 110, 112, 0.07); color: var(--text); }
     .room-btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pov-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pov-col { display: flex; flex-direction: column; gap: 8px; }
+    .pov-col + .pov-col { border-left: 1px solid var(--line-strong); padding-left: 12px; }
+    .pov-col h4 { font-size: 12px; font-weight: 600; color: var(--text-soft); }
     .act-btn {
       font-family: var(--font-ui);
       padding: 10px 18px;
@@ -295,7 +299,8 @@
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
-          <button type="button" class="act-btn act-tower" id="btnHostTower">Kule Kur</button>
+          <!-- BATURATC-GIZLI: Kule Kur butonu -->
+          <button type="button" class="act-btn act-tower" id="btnHostTower" hidden>Kule Kur</button>
           <!-- BATURATC-GIZLI: Strip Kur butonu -->
           <button type="button" class="act-btn act-strips" id="btnHostStrips" hidden>Strip Kur</button>
         </div>
@@ -308,9 +313,15 @@
         <div class="room-input-row">
           <input type="text" id="inpJoinRoom" maxlength="16" placeholder="ARKADAŞININ ODA KODU" autocomplete="off" />
         </div>
-        <div class="room-btn-group">
-          <button type="button" class="act-btn act-tower" id="btnJoinTower">Kule POV Katıl</button>
-          <button type="button" class="act-btn act-radar" id="btnJoinRadar">Radar Katıl</button>
+        <div class="pov-split">
+          <div class="pov-col">
+            <h4>Radar Bakış Açısı</h4>
+            <button type="button" class="act-btn act-radar" id="btnJoinRadar">Radar Katıl</button>
+          </div>
+          <div class="pov-col">
+            <h4>Kule Bakış Açısı</h4>
+            <button type="button" class="act-btn act-tower" id="btnJoinTower">Kule POV Katıl</button>
+          </div>
           <!-- BATURATC-GIZLI: Strip Olarak Katıl butonu -->
           <button type="button" class="act-btn act-strips" id="btnJoinStrips" hidden>Strip Olarak Katıl</button>
         </div>
@@ -379,10 +390,28 @@
     const inpJoin = document.getElementById('inpJoinRoom');
     inpHost.value = randomRoomCode();
 
+    // Boşluk tuşu "-" yazar; son girilen katılma kodu hatırlanır
+    const LAST_JOIN_KEY = 'baturatc_lastJoin';
+    function saveJoin() {
+      try { localStorage.setItem(LAST_JOIN_KEY, cleanCode(inpJoin.value)); } catch (_) { /* yoksay */ }
+    }
+    inpJoin.addEventListener('input', () => {
+      const pos = inpJoin.selectionStart;
+      const v = inpJoin.value.replace(/\s/g, '-').replace(/-{2,}/g, '-');
+      if (v !== inpJoin.value) {
+        const p = Math.max(0, pos - (inpJoin.value.length - v.length));
+        inpJoin.value = v;
+        inpJoin.setSelectionRange(p, p);
+      }
+      saveJoin();
+    });
+    try { inpJoin.value = cleanCode(localStorage.getItem(LAST_JOIN_KEY)); } catch (_) { /* yoksay */ }
+
     // Auto-fill join code if user opened a friend's invite link (?join=LTAC-1234)
     const joinParam = cleanCode(new URLSearchParams(location.search).get('join'));
     if (joinParam) {
       inpJoin.value = joinParam;
+      saveJoin();
       inpJoin.focus();
     }
 
