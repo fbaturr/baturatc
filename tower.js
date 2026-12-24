@@ -321,14 +321,9 @@
     });
   })();
 
-  // Çim görünümü (%), sol üstteki Ayarlar'dan değiştirilir
-  const grassLook = { fade: 20, bright: 95, contrast: 230 };
+  // Renk ayarları (çim + karlı dağlar): kaydedilmez, her açılışta bu varsayılanlara döner
+  const grassLook = { fade: 20, bright: 80, contrast: 85 };
   [['fade', 'Fade'], ['bright', 'Bright'], ['contrast', 'Contrast']].forEach(([key, id]) => {
-    const store = 'baturatc_towerGrass' + id;
-    try {
-      const saved = localStorage.getItem(store);
-      if (saved !== null) grassLook[key] = Number(saved);
-    } catch (_) { /* yoksay */ }
     const inp = document.getElementById('inpGrass' + id);
     const lbl = document.getElementById('lblGrass' + id);
     if (!inp || !lbl) return;
@@ -337,21 +332,16 @@
     inp.addEventListener('input', () => {
       grassLook[key] = Number(inp.value);
       lbl.textContent = grassLook[key] + '%';
-      try { localStorage.setItem(store, inp.value); } catch (_) { /* yoksay */ }
     });
   });
 
   // Karlı dağlar aç/kapat
   let snowOn = false;
-  try { snowOn = localStorage.getItem('baturatc_towerSnow') === '1'; } catch (_) { /* yoksay */ }
   (function initSnow() {
     const inp = document.getElementById('inpSnow');
     if (!inp) return;
     inp.checked = snowOn;
-    inp.addEventListener('change', () => {
-      snowOn = inp.checked;
-      try { localStorage.setItem('baturatc_towerSnow', snowOn ? '1' : '0'); } catch (_) { /* yoksay */ }
-    });
+    inp.addEventListener('change', () => { snowOn = inp.checked; });
   })();
 
   // Saat (Correct Time) boyutu (%), sol üstteki Ayarlar'dan değiştirilir
@@ -1190,6 +1180,9 @@
         fogFactor *= mix(0.25, 1.0, max(uOvercast, clamp(1.0 - uVisMeters / 9000.0, 0.0, 1.0)));
         grass = 2.0;
       }
+      if (uUseTex > 0.5 && length(vWorldPos.xz) > 19000.0) {
+        fogFactor *= mix(0.25, 1.0, max(uOvercast, clamp(1.0 - uVisMeters / 9000.0, 0.0, 1.0)));
+      }
       vec3 clearFog = vec3(0.68, 0.80, 0.91);
       vec3 wxFog = vec3(0.60, 0.66, 0.72);
       vec3 fogColor = mix(clearFog, wxFog, max(uOvercast, clamp(1.0 - uVisMeters / 6000.0, 0.0, 1.0)));
@@ -1650,10 +1643,11 @@
   terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
   terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
+  const PORTRAIT_ANGLE = Math.PI - 0.17; // kuleden batıya bakınca, apron tarafına doğru
   // Dağlar: üç opak katman, sivri sırtlar (kaya dokusu shader'da)
-  function mountainRange(radius, base, amp, seed, foot, body, snowy) {
+  function mountainRange(radius, base, amp, seed, foot, body, snowy, hill) {
     const N = 720;
-    const height = (i) => {
+    const ridgeHeight = (i) => {
       const a = (i / N) * Math.PI * 2;
       const big = 1 - Math.abs(Math.sin(a * 7 + seed + 0.8 * Math.sin(a * 3 + seed)));
       const mid = 1 - Math.abs(Math.sin(a * 17 + seed * 2.3));
@@ -1661,9 +1655,23 @@
       const tiny = Math.sin(a * 89 + seed) * 0.6 + Math.sin(a * 151 + seed * 5) * 0.4;
       return base + amp * (0.62 * Math.pow(big, 1.6) * (0.7 + 0.3 * Math.sin(a * 2 + seed)) + 0.24 * mid + 0.11 * jag + 0.03 * tiny);
     };
+    // 0..1: portre tepesinin ağırlığı (yalnızca yakın sıra)
+    const hillAt = (i) => {
+      if (!hill) return 0;
+      const d = (i / N) * Math.PI * 2 - PORTRAIT_ANGLE;
+      return Math.exp(-Math.pow(Math.atan2(Math.sin(d), Math.cos(d)) / 0.11, 4));
+    };
+    const height = (i) => {
+      const w = hillAt(i), ridge = ridgeHeight(i);
+      const a = (i / N) * Math.PI * 2;
+      const rough = 70 * Math.sin(a * 131) + 45 * Math.sin(a * 277 + 1);
+      return ridge + w * Math.max(0, 2650 + ridge * 0.35 + rough - ridge);
+    };
     const column = (i) => {
       const a = (i / N) * Math.PI * 2, h = height(i);
-      return [[0, 0, foot], [h * 0.3, 0.3, body], [h, 1, body]]
+      const w = hillAt(i), soil = [0.50, 0.41, 0.29];
+      const mix = (c) => c.map((v, k) => v + (soil[k] - v) * Math.min(1, w * 1.4));
+      return [[0, 0, mix(foot)], [h * 0.3, 0.3, mix(body)], [h, 1, mix(body)]]
         .map(([y, t, c]) => [Math.cos(a) * radius, y, Math.sin(a) * radius, c, t]);
     };
     const v = (p) => terrainBuilder.pushVert(p[0], p[1], p[2], 0, 1, 0, p[3][0], p[3][1], p[3][2], 1, p[4], snowy ? 2 : 1);
@@ -1674,7 +1682,21 @@
   }
   mountainRange(25500, 750, 3300, 1.3, [0.40, 0.49, 0.60], [0.22, 0.29, 0.40], true);
   mountainRange(23000, 380, 2000, 4.1, [0.30, 0.38, 0.45], [0.19, 0.24, 0.29], true);
-  mountainRange(20500, 160, 620, 2.6, [0.24, 0.32, 0.25], [0.13, 0.21, 0.16], false);
+  mountainRange(20500, 160, 620, 2.6, [0.24, 0.32, 0.25], [0.13, 0.21, 0.16], false, true);
+
+  // Atatürk portresi ve imzası (Erzincan yamacındaki gibi), kuleye dönük
+  const portraitBuilder = new MeshBuilder();
+  (function buildPortrait() {
+    const R = 20420, H = 2500, W = H * 0.5, y0 = 250;
+    const ca = Math.cos(PORTRAIT_ANGLE), sa = Math.sin(PORTRAIT_ANGLE);
+    const p = (side, y) => [ca * R - sa * side * W * 0.5, y, sa * R + ca * side * W * 0.5];
+    portraitBuilder.addQuad(p(-1, y0), p(1, y0), p(1, y0 + H), p(-1, y0 + H), [-ca, 0, -sa], [1.35, 1.35, 1.35, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  })();
+  const meshPortrait = portraitBuilder.upload();
+  let portraitTex = null;
+  const portraitImg = new Image();
+  portraitImg.onload = () => { portraitTex = uploadCanvasTexture(portraitImg); };
+  portraitImg.src = 'ataturk.png';
 
   const worldMarkingsBuilder = new MeshBuilder();
 
@@ -4114,6 +4136,7 @@
     gl.depthMask(true);
 
     bindAndDrawMesh(meshTerrainOuter, identity);
+    if (portraitTex) bindAndDrawMesh(meshPortrait, identity, { tex: portraitTex });
 
     // =========================================================================
     // PASS 2: PHYSICALLY-BASED WET GROUND PLANAR REFLECTIONS (STENCIL MASKED, ZERO DOUBLE-BLEND!)
@@ -4197,7 +4220,7 @@
         if (ac.rz <= 4) { ac._wasGround = true; ac._dw = false; }
         else if (!ac._dw) {
           const onDownwind = Math.abs(Math.abs(ac.ry) - (AIRPORT.PAT_Y || 1460)) < 350 && Math.abs(ac.rx) < dwX;
-          const straightFinal = !ac._wasGround && Math.abs(ac.ry) < 500 && Math.abs(ac.rx) < 4000;
+          const straightFinal = !ac._wasGround && Math.abs(ac.ry) < 500 && Math.abs(ac.rx) < 5 * 1852;
           ac._dw = onDownwind || straightFinal;
         }
         if (!ac._beacon) {
@@ -4209,7 +4232,16 @@
         const p = projectWorldToScreen(ac.rx - Math.cos(ac.rHeading) * len * visualScale, ac.rz + top * visualScale, ac.ry - Math.sin(ac.rHeading) * len * visualScale, viewProj);
         const bAir = ac.rz > 4;
         if (ac._bAir !== bAir) { ac._bAir = bAir; ac._beacon.classList.toggle('air', bAir); }
-        const bDisp = p && (ac.rz <= 4 || ac._dw) ? 'block' : 'none';
+        // Havadaki sarı ışık: 5 NM'de çok zor seçilir, yaklaştıkça belirginleşir (en fazla eski boyutu)
+        const nm = Math.hypot(ac.rx, ac.ry) / 1852;
+        const near = bAir ? Math.max(0, Math.min(1, (5 - nm) / 4)) : 1; // 1 NM'de tam
+        const look = bAir ? Math.round(near * 50) / 50 : 1;
+        if (ac._look !== look) {
+          ac._look = look;
+          ac._beacon.style.transform = `scale(${0.35 + 0.65 * look})`;
+          ac._beacon.style.filter = `opacity(${0.15 + 0.85 * look * look})`;
+        }
+        const bDisp = p && (ac.rz <= 4 || (ac._dw && nm <= 5)) ? 'block' : 'none';
         if (ac._bDisp !== bDisp) { ac._bDisp = bDisp; ac._beacon.style.display = bDisp; }
         if (p) {
           const bx = Math.round(p.sx), by = Math.round(p.sy);

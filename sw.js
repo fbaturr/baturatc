@@ -7,7 +7,7 @@ const CORE = [
   './', './index.html', './tower.html', './tower.css', './tower.js',
   './radar.html', './radar.css', './radar.js', './strips.html', './dual.html',
   './engine.js', './taxi-route.js', './pwa.js', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png'
+  './icon-192.png', './icon-512.png', './ataturk.png'
 ];
 
 self.addEventListener('install', (event) => {
