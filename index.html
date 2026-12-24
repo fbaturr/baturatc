@@ -510,12 +510,14 @@
     document.getElementById('btnJoinTower').addEventListener('click', () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
+      if (!askName()) return;
       location.href = `./tower.html?room=${encodeURIComponent(code)}`;
     });
 
     document.getElementById('btnJoinRadar').addEventListener('click', () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
+      if (!askName()) return;
       location.href = `./radar.html?room=${encodeURIComponent(code)}&view=1`;
     });
 
@@ -523,6 +525,15 @@
     const PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2 = '22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2';
     function allowControl(code) {
       try { sessionStorage.setItem('baturatc_auth', code.toLowerCase()); } catch (_) { /* yoksay */ }
+    }
+    // Listede görünecek isim (vazgeçilirse null)
+    function askName() {
+      let old = '';
+      try { old = sessionStorage.getItem('baturatc_name') || ''; } catch (_) { /* yoksay */ }
+      const name = prompt('Adın:', old);
+      if (name === null || !name.trim()) return false;
+      try { sessionStorage.setItem('baturatc_name', name.trim().slice(0, 20)); } catch (_) { /* yoksay */ }
+      return true;
     }
     async function sha256(text) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -547,6 +558,7 @@
       const pass = prompt('Şifre:');
       if (pass === null) return;
       if (await sha256(pass.trim()) !== PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2) { warnHost('Şifre yanlış.'); return; }
+      if (!askName()) return;
       allowControl(code);
       location.href = `./radar.html?room=${encodeURIComponent(code)}`;
     });

@@ -5890,6 +5890,18 @@
 
     let sendFn = () => {};
 
+    // Bağlı kişi listesi için kimlik (tarayıcıya özel) ve isim (sekmeye özel)
+    function myUid() {
+      try {
+        let id = localStorage.getItem('atc_uid');
+        if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem('atc_uid', id); }
+        return id;
+      } catch (_e) { return Math.random().toString(36).slice(2, 10); }
+    }
+    function myName() {
+      try { return sessionStorage.getItem('baturatc_name') || ''; } catch (_e) { return ''; }
+    }
+
     // ========================================================================
     // MODE 1: ONLINE MULTIPLAYER ROOM (WebRTC P2P — GitHub Pages & Mobile Ready)
     // ========================================================================
@@ -5928,23 +5940,40 @@
         let done = false;
         let timer = null;
 
+        // Ortaklıktan düşürülenler: sayfa yenilense veya kurucu değişse de korunur
+        const BAN_KEY = `baturatc_bans:${code.toLowerCase()}`;
+        let bans = (state && state.bans) || null;
+        if (!bans) { try { bans = JSON.parse(sessionStorage.getItem(BAN_KEY)); } catch (_e) {} }
+        bans = bans || [];
+        const saveBans = () => { try { sessionStorage.setItem(BAN_KEY, JSON.stringify(bans)); } catch (_e) {} };
+        const sameAs = (b, i) => (b.uid && b.uid === i.uid) || (b.name && i.name && b.name.toLowerCase() === i.name.toLowerCase());
+        const isBanned = (i) => bans.some((b) => sameAs(b, i));
+
         function getCounts() {
           const c = { total: 1 + remoteConns.size, tower: 0, radar: 0, strips: 0 };
           if (c[role] !== undefined) c[role]++;
           for (const info of remoteConns.values()) if (c[info.role] !== undefined) c[info.role]++;
+          const radars = Array.from(remoteConns.values()).filter((i) => i.role === 'radar');
+          c.viewer = radars.filter((i) => i.view).length;
+          c.partner = radars.length - c.viewer;
+          c.list = Array.from(remoteConns.values()).filter((i) => i.role !== 'unknown').map((i) => ({
+            uid: i.uid, name: i.name || 'İsimsiz', kind: i.role !== 'radar' ? 'kule' : i.view ? 'izleyici' : 'ortak'
+          }));
+          c.bans = bans;
           return c;
         }
         const safeSend = (conn, data) => { if (conn.open) { try { conn.send(data); } catch (_e) {} } };
         function broadcast(data) { for (const conn of remoteConns.keys()) safeSend(conn, data); }
         function broadcastSnapshot() {
           const snap = world.serializeSnapshot(getCounts());
-          onMessage(snap);
+          onMessage(Object.assign({}, snap, { iAmHost: true }));
           broadcast(snap);
         }
         // Yedek durum + devralma sırası (0, 1, 2 ...)
         function sendBackup() {
           const st = world.exportState();
           if (!st) return;
+          st.bans = bans;
           let rank = 0;
           for (const conn of remoteConns.keys()) safeSend(conn, { type: 'STATE_BACKUP', state: st, rank: rank++, slot });
         }
@@ -5980,7 +6009,21 @@
           }
           world = root.SIM_ENGINE.createSimulationWorld();
           if (state) world.importState(state);
-          sendFn = (msg) => handleAction(msg, (r) => onMessage(r));
+          sendFn = (msg) => {
+            if (msg.type === 'KICK') {
+              for (const [conn, info] of remoteConns) {
+                if (info.uid !== msg.uid) continue;
+                if (!isBanned(info)) bans.push({ uid: info.uid, name: info.name });
+                safeSend(conn, { type: 'DEMOTE' });
+              }
+              saveBans();
+              broadcastSnapshot();
+            } else if (msg.type === 'UNBAN') {
+              bans = bans.filter((b) => b.uid !== msg.uid);
+              saveBans();
+              broadcastSnapshot();
+            } else handleAction(msg, (r) => onMessage(r));
+          };
           let lastTick = performance.now();
           let ticks = 0;
           stopTicker = createSteadyTicker(40, () => {
@@ -6019,9 +6062,14 @@
             if (data.type === 'PING') return;
             if (data.type === 'REGISTER_ROLE') {
               info.role = data.role || 'unknown';
+              info.view = !!data.view;
+              info.uid = String(data.uid || '');
+              info.name = String(data.name || '').slice(0, 20);
+              if (!info.view && isBanned(info)) safeSend(conn, { type: 'DEMOTE' });
               broadcastSnapshot();
               return;
             }
+            if (info.view || isBanned(info)) return; // izleyici ve düşürülen müdahale edemez
             handleAction(data, (r) => safeSend(conn, r));
           });
           const cleanup = () => { if (!done && remoteConns.delete(conn)) broadcastSnapshot(); };
@@ -6097,7 +6145,7 @@
             misses = 0;
             lastMsgAt = Date.now();
             onStatus({ connected: true, mode: 'webrtc-guest', roomCode: code, label: `ONLINE ODA: ${code}` });
-            c.send({ type: 'REGISTER_ROLE', role });
+            c.send({ type: 'REGISTER_ROLE', role, view: params.get('view') === '1', uid: myUid(), name: myName() });
           });
           c.on('data', (msg) => {
             if (done || conn !== c || !msg || typeof msg !== 'object') return;

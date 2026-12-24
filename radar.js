@@ -281,6 +281,13 @@
       if (msg.type === 'STATE_UPDATE') {
         peerSelections = msg.selections || {};
         onStateUpdate(msg);
+      } else if (msg.type === 'DEMOTE') {
+        if (VIEW_ONLY) return;
+        try { sessionStorage.removeItem('baturatc_auth'); } catch (_) { /* yoksay */ }
+        const q = new URLSearchParams(location.search);
+        q.set('view', '1');
+        q.delete('host');
+        location.replace(`${location.pathname}?${q}`);
       } else if (msg.type === 'COMMAND_ERROR') {
         showToast(msg.message, true);
       } else if (msg.type === 'COMMAND_APPLIED') {
@@ -354,6 +361,51 @@
       ctx.restore();
       n++;
     }
+  }
+
+  // Bağlı kişi listesi: "Bağlı" yazısına tıklayınca açılır; düğmeler yalnızca kurucuda
+  let peopleOpen = false;
+  let peopleSig = '';
+  let peopleMsg = null;
+  const peoplePanel = document.createElement('div');
+  peoplePanel.className = 'hud-chip hidden';
+  peoplePanel.style.cssText = 'pointer-events:auto;min-width:180px;max-height:40vh;overflow:auto';
+  connClientsBadge.after(peoplePanel);
+  connClientsBadge.style.pointerEvents = 'auto';
+  connClientsBadge.style.cursor = 'pointer';
+  connClientsBadge.title = 'Bağlı kişiler';
+  connClientsBadge.addEventListener('click', () => {
+    peopleOpen = !peopleOpen;
+    peoplePanel.classList.toggle('hidden', !peopleOpen);
+  });
+
+  function renderPeople(msg) {
+    const cc = msg.connectedClients;
+    const canManage = !!msg.iAmHost && MY_LABEL === 'KURUCU';
+    const sig = JSON.stringify([cc.list, cc.bans, canManage]);
+    if (sig === peopleSig) return;
+    peopleSig = sig;
+    peoplePanel.textContent = '';
+    const addRow = (text, btnText, action) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:3px 0';
+      const label = document.createElement('span');
+      label.textContent = text;
+      row.appendChild(label);
+      if (canManage && btnText) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = btnText;
+        b.addEventListener('click', () => net.send(action));
+        row.appendChild(b);
+      }
+      peoplePanel.appendChild(row);
+    };
+    const list = cc.list || [];
+    const bans = cc.bans || [];
+    list.forEach((p) => addRow(`${p.name} (${p.kind})`, p.kind === 'ortak' ? 'İzleyiciye düşür' : '', { type: 'KICK', uid: p.uid }));
+    bans.forEach((b) => addRow(`${b.name || 'İsimsiz'} (yasaklı)`, 'Banı kaldır', { type: 'UNBAN', uid: b.uid }));
+    if (!list.length && !bans.length) addRow('Kimse bağlı değil');
   }
 
   // İzleyici: yalnızca uçak seçilip bilgisi görülür
@@ -612,7 +664,9 @@
       btnRefl.textContent = reflOn ? '✨ Yansıma: AÇIK' : '🚫 Yansıma: Kapalı';
     }
 
-    connClientsBadge.textContent = `Bağlı — Kule: ${msg.connectedClients.tower} | Radar: ${msg.connectedClients.radar}`;
+    renderPeople(msg);
+    const cc = msg.connectedClients;
+    connClientsBadge.textContent = `Bağlı — Ortak: ${cc.partner || 0} | İzleyici: ${cc.viewer || 0} | Kule: ${cc.tower}`;
 
     document.getElementById('btnPause').innerHTML = msg.simPaused ? '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>' : '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg>';
     document.getElementById('btnPause').classList.toggle('active', msg.simPaused);
