@@ -445,30 +445,23 @@
         document.head.appendChild(sc);
       });
     }
-    function roomExists(code) {
-      return loadPeer().then(() => new Promise((resolve) => {
-        const peer = new window.Peer();
-        let misses = 0;
-        let done = false;
-        const finish = (found) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          peer.destroy();
-          resolve(found);
-        };
-        const timer = setTimeout(() => finish(false), 4000);
-        peer.on('open', () => {
-          for (const suffix of ['', '-y1', '-y2']) {
-            peer.connect(`ltac-kopya-v1-${code.toLowerCase()}${suffix}`).on('open', () => finish(true));
-          }
-        });
-        peer.on('error', (err) => {
-          if (err.type !== 'peer-unavailable') finish(false);
-          else if (++misses === 3) finish(false);
-        });
-      })).catch(() => false);
+    // Kimliği almayı dener: açılırsa boş, "unavailable-id" ise dolu (bağlantı aramaktan çok daha hızlı)
+    function idTaken(id) {
+      return new Promise((resolve) => {
+        const peer = new window.Peer(id);
+        const finish = (taken) => { clearTimeout(timer); peer.destroy(); resolve(taken); };
+        const timer = setTimeout(() => finish(false), 3000);
+        peer.on('open', () => finish(false));
+        peer.on('error', (err) => finish(err.type === 'unavailable-id'));
+      });
     }
+    function roomExists(code) {
+      return loadPeer()
+        .then(() => Promise.all(['', '-y1', '-y2'].map((x) => idTaken(`ltac-kopya-v1-${code.toLowerCase()}${x}`))))
+        .then((r) => r.includes(true))
+        .catch(() => false);
+    }
+    loadPeer().catch(() => {}); // sayfa açılırken hazır olsun
 
     const btnHost = document.getElementById('btnHostRadar');
     btnHost.addEventListener('click', async () => {
@@ -487,6 +480,7 @@
         return;
       }
       saveHost(code);
+      try { sessionStorage.setItem('baturatc_freshRoom', code); } catch (_) { /* yoksay */ }
       location.href = `./radar.html?room=${encodeURIComponent(code)}&host=1`;
     });
 

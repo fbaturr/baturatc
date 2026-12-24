@@ -5740,8 +5740,8 @@
  */
 (function (root) {
   const PEERJS_CDNS = [
-    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
   ];
 
   const ICE_SERVERS = [
@@ -5855,7 +5855,14 @@
       loadPeerJsScript()
         .then(() => {
           // host=1: önce odada yaşayan kurucu var mı bakılır, yoksa hemen kurulur
-          startWebRtcGuest(roomCode, null, 0, 0, wantsHost);
+          // Ana sayfa odanın boş olduğunu az önce doğruladıysa aramadan hemen kur (tek seferlik)
+          let fresh = false;
+          try {
+            fresh = sessionStorage.getItem('baturatc_freshRoom') === roomCode;
+            sessionStorage.removeItem('baturatc_freshRoom');
+          } catch (_e) {}
+          if (wantsHost && fresh) startWebRtcHost(roomCode, null, 0, (st) => startWebRtcGuest(roomCode, st, 0, 1, true));
+          else startWebRtcGuest(roomCode, null, 0, 0, wantsHost);
         })
         .catch((err) => {
           onStatus({ connected: false, mode: 'error', roomCode, label: err.message });
