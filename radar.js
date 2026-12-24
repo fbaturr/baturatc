@@ -300,6 +300,39 @@
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     net.send(obj);
+    if (radioOn && obj.type === 'ASSIGN_COMMAND') speakReadback(obj);
+  }
+
+  // İzleyici: yalnızca uçak seçilip bilgisi görülür
+  if (VIEW_ONLY) document.body.classList.add('view-only');
+
+  // TELSİZ: pilotun talimatı sesli tekrarı (varsayılan kapalı)
+  let radioOn = false;
+  try { radioOn = localStorage.getItem('baturatc_radio') === '1'; } catch (_) { /* yoksay */ }
+  const btnRadio = document.getElementById('btnRadio');
+  if (btnRadio) {
+    btnRadio.classList.toggle('active', radioOn);
+    btnRadio.addEventListener('click', () => {
+      radioOn = !radioOn;
+      btnRadio.classList.toggle('active', radioOn);
+      try { localStorage.setItem('baturatc_radio', radioOn ? '1' : '0'); } catch (_) { /* yoksay */ }
+      if (!radioOn && window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+  }
+  function speakReadback(msg) {
+    if (!window.speechSynthesis) return;
+    const phrases = {
+      TAXI: 'Taxiing', FLY: 'Proceeding as cleared', HOLD: 'Holding position', PUSHBACK: 'Push back approved',
+      GOAROUND: 'Going around', TOUCHGO: 'Cleared touch and go', ORBIT_L: 'Orbit left', ORBIT_R: 'Orbit right',
+      LINEUP: 'Line up and wait', TAKEOFF: 'Cleared for take off', LAND: 'Cleared to land'
+    };
+    const text = phrases[msg.command];
+    const ac = renderAcMap.get(msg.id);
+    if (!text || !ac) return;
+    const u = new SpeechSynthesisUtterance(`${text}, ${String(ac.callsign || '').split('').join(' ')}`);
+    u.lang = 'en-US';
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
   }
 
   let errorLineTimer = null;
@@ -1808,7 +1841,7 @@
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
-    if (e.button === 0 && !e.altKey && !placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
+    if (!VIEW_ONLY && e.button === 0 && !e.altKey && !placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
       const lay = cornerLayout();
       if (inRect(lay.rain, mx, my)) {
         e.preventDefault();
@@ -1963,7 +1996,7 @@
     if (e.touches.length === 1) {
       const mx = e.touches[0].clientX - rect.left;
       const my = e.touches[0].clientY - rect.top;
-      if (!placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
+      if (!VIEW_ONLY && !placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
         const whit = windWidgetHit(mx, my);
         if (whit === 'speed') {
           touchState = { mode: 'windSpeed', startX: mx, startY: my, dragged: false };
@@ -2416,6 +2449,7 @@
 
   function updateHoverTarget(mx, my) {
     if (mx < 0 || my < 0 || mx > cssW || my > cssH) return;
+    if (VIEW_ONLY) return;
     if (placingConstrMode) {
       canvas.style.cursor = 'copy';
       hoverNodeBadge.textContent = '🚧 İnşaat Sahası Modu: Kapatmak istediğiniz pist/taksiyolu/apron bölgesine tıklayın';
@@ -2481,6 +2515,12 @@
 
     const hitWp = findHitWaypoint(mx, my, isTouch);
     const hitAcId = findHitAircraft(mx, my, isTouch);
+
+    if (VIEW_ONLY) {
+      if (hitAcId) selectAircraft(hitAcId);
+      else deselectAircraft();
+      return;
+    }
 
     if (selectedAircraftId && shiftKey && !hitWp) {
       const w = screenToWorld(mx, my);

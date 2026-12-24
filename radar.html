@@ -18,6 +18,11 @@
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
 </style>
+  <style>
+    #btnRadio.active { color: #86efac; border-color: #22c55e; }
+    body.view-only :is(#btnQuickDefault, #btnToggleAtis, #btnToggleSpawn, #btnRadio, #btnToggleReplay, #btnPermPovHeight, #btnPermBirdsEye, .sim-speed-group, #linkOpenStrips, .ac-ctrl-block) { display: none !important; }
+    body.view-only #acFieldsGrid { pointer-events: none; }
+  </style>
 </head>
 <body>
   <header class="radar-topbar">
@@ -66,6 +71,7 @@
       <button type="button" class="perm-toggle-btn" id="btnPermBirdsEye" title="Kule ekranında Kuşbakışı (Bird's-Eye) görüş butonuna izin ver / kapat">Kuşbakışı</button>
       <button class="drawer-toggle-btn" id="btnToggleAtis" title="ATIS &amp; Hava" aria-label="HAVA">HAVA</button>
       <button class="drawer-toggle-btn accent" id="btnToggleSpawn" title="Trafik / Araç Ekle" aria-label="EKLE">EKLE</button>
+      <button type="button" class="drawer-toggle-btn" id="btnRadio" title="Telsiz sesi aç / kapat">TELSİZ</button>
       <button class="drawer-toggle-btn" id="btnToggleAcList" title="Tüm uçak ve araçların listesi">LİSTE (<span id="acListCount">0</span>)</button>
       <a href="./strips.html" id="linkOpenStrips" target="_blank" rel="opener" class="open-tower-link link-strip" title="Dijital Strip Holder Ekranını Aç">STRİP<svg class="ico-ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="./tower.html" id="linkOpenTower" class="open-tower-link" title="Kule POV Ekranını Aç">KULE<svg class="ico-ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -574,6 +580,6 @@
 
   <script src="engine.js?v=20261308"></script>
   <script src="taxi-route.js?v=20261225"></script>
-  <script src="radar.js?v=20261307"></script>
+  <script src="radar.js?v=20261309"></script>
 </body>
 </html>
