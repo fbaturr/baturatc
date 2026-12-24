@@ -273,7 +273,7 @@
       id: 'N5',
       label: 'G',
       width: 20,
-      points: [[1800, -210], [1800, -340], [1765, -388], [1695, -405], [1310, -415], [1235, -445], [1220, -495]],
+      points: [[1800, -210], [1800, -340], [1765, -388], [1695, -405], [1310, -415], [1250, -436], [1220, -452]],
       labelPositions: [[1540, -410], [1800, -318]]
     }
   ];
@@ -501,8 +501,8 @@
       id: 'APRON_5',
       name: 'APRON 5',
       labelPos: [1120, -535],
-      taxilanePts: [[1245, -440], [1220, -490], [980, -490], [680, -490], [380, -490]],
-      polygon: [[340, -565], [1310, -565], [1310, -475], [340, -475]]
+      taxilanePts: [[1245, -440], [1220, -452], [980, -452], [680, -452], [380, -452]],
+      polygon: [[340, -565], [1310, -565], [1310, -418], [340, -418]]
     }
   ];
 
@@ -867,7 +867,7 @@
   addGround('N5_4', 'G4', 1242, -444, 'apron');
   ['238', '239', '240', '242', '243', '286', '287', '288', '289', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6'].forEach((num, i) => {
     const x = 380 + i * 60;
-    addStandAndPushback(num, x, -520, x, -490, 'APRON_5');
+    addStandAndPushback(num, x, -520, x, -452, 'APRON_5');
   });
 
   // --- AIR WAYPOINTS (3.0° Glideslope Calibrated so ANY ground landing succeeds physically & smoothly!) ---
@@ -4802,10 +4802,27 @@
       createAircraft({ id: 'AC_FLW', unitType: 'FOLLOW_ME', callsign: 'FLW-01', waypointId: 'FM_BASE', headingRad: 0 });
     }
 
+    // Ortak imleci: kim hangi uçağı seçmiş (5 sn haber gelmezse silinir)
+    const selections = new Map();
+    function currentSelections() {
+      const out = {};
+      for (const [cid, s] of selections) {
+        if (Date.now() - s.at > 5000) selections.delete(cid);
+        else out[cid] = { id: s.id, label: s.label };
+      }
+      return out;
+    }
+
     function applyAction(msg) {
       if (!msg || typeof msg.type !== 'string') return { ok: false };
 
       switch (msg.type) {
+        case 'SET_SELECTION': {
+          if (msg.id) selections.set(String(msg.cid), { id: msg.id, label: msg.label === 'KURUCU' ? 'KURUCU' : 'ORTAK', at: Date.now() });
+          else selections.delete(String(msg.cid));
+          return { ok: true };
+        }
+
         case 'UPDATE_ATIS': {
           const d = msg.data || {};
           if (d.windDir !== undefined && !Number.isNaN(Number(d.windDir))) {
@@ -5600,7 +5617,7 @@
 
     function serializeSnapshot(connectedClients = { total: 1, tower: 0, radar: 1 }) {
       if (replayMode && historyFrames.length > 0) {
-        return buildInterpolatedReplaySnapshot(connectedClients);
+        return Object.assign(buildInterpolatedReplaySnapshot(connectedClients), { selections: currentSelections() });
       }
 
       const list = [];
@@ -5610,6 +5627,7 @@
       const totalDur = Math.max(simElapsedSec, historyFrames.length > 0 ? historyFrames[historyFrames.length - 1].simTimeSec : 0);
       return {
         type: 'STATE_UPDATE',
+        selections: currentSelections(),
         serverTime: Date.now(),
         zTime: computeZTime(),
         simSpeed,

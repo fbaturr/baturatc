@@ -10,6 +10,21 @@
 (function () {
   const AIRPORT = window.AIRPORT_DATA;
 
+  // İzleyici (?view=1) ayarları ayrı saklanır: aynı tarayıcıda bile kurucunun ayarlarına dokunmaz
+  const localStorage = (function () {
+    const real = window.localStorage;
+    if (new URLSearchParams(location.search).get('view') !== '1') return real;
+    const P = 'izleyici:';
+    const own = () => Object.keys(real).filter((k) => k.indexOf(P) === 0).map((k) => k.slice(P.length));
+    return {
+      getItem: (k) => real.getItem(P + k),
+      setItem: (k, v) => real.setItem(P + k, v),
+      removeItem: (k) => real.removeItem(P + k),
+      key: (i) => own()[i],
+      get length() { return own().length; }
+    };
+  })();
+
   // Meydan kodu yanına küçük harfli şehir/meydan adı (LTAC hariç): "LTCD erzincan"
   const ICAO_CITY_NAMES = {
     LTAB: 'ankara güvercinlik', LTAD: 'ankara etimesgut', LTAE: 'ankara akıncı', LTAF: 'adana',
@@ -264,6 +279,7 @@
     },
     onMessage(msg) {
       if (msg.type === 'STATE_UPDATE') {
+        peerSelections = msg.selections || {};
         onStateUpdate(msg);
       } else if (msg.type === 'COMMAND_ERROR') {
         showToast(msg.message, true);
@@ -300,6 +316,44 @@
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     net.send(obj);
+  }
+
+  // Ortak imleci: seçtiğim uçağı odadakilere bildir (izleyici yalnızca görür)
+  const MY_CID = Math.random().toString(36).slice(2, 10);
+  const MY_LABEL = new URLSearchParams(location.search).get('host') === '1' ? 'KURUCU' : 'ORTAK';
+  let peerSelections = {}; // cid -> { id, label }
+  let sentSel = null;
+  let sentSelAt = 0;
+  if (!VIEW_ONLY) {
+    setInterval(() => {
+      const now = Date.now();
+      if (selectedAircraftId === sentSel && now - sentSelAt < 1000) return;
+      sentSel = selectedAircraftId;
+      sentSelAt = now;
+      net.send({ type: 'SET_SELECTION', cid: MY_CID, id: sentSel, label: MY_LABEL });
+    }, 200);
+  }
+
+  function drawPeerSelections(ac, p) {
+    let n = 0;
+    for (const cid in peerSelections) {
+      const s = peerSelections[cid];
+      if (cid === MY_CID || s.id !== ac.id) continue;
+      const color = s.label === 'KURUCU' ? '#c084fc' : '#f59e0b';
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 15 + n * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(s.label, p.sx, p.sy + 27 + n * 14);
+      ctx.restore();
+      n++;
+    }
   }
 
   // İzleyici: yalnızca uçak seçilip bilgisi görülür
@@ -5606,6 +5660,7 @@
     const p = worldToScreen(ac.rx, ac.ry);
     const isSelected = ac.id === selectedAircraftId;
     const isHovered = ac.id === hoveredAircraftId;
+    drawPeerSelections(ac, p);
     const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
 
     const unitColors = {
