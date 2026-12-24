@@ -15,9 +15,18 @@
     const real = window.localStorage;
     if (new URLSearchParams(location.search).get('view') !== '1') return real;
     const P = 'izleyici:';
+    // İzleyicinin varsayılan ayarları
+    const DEF = {
+      baturatc_focus: '0', baturatc_stabil: '0', baturatc_tagSnap: '1', baturatc_autoStop: '1',
+      baturatc_twyNames: '1', baturatc_hide03L21R: '1', baturatc_gridBg: '0', baturatc_ils: '1',
+      baturatc_rings: '1', baturatc_gndTagSnap: '1', baturatc_selBox: '0', baturatc_selColor: '#ff69b4'
+    };
     const own = () => Object.keys(real).filter((k) => k.indexOf(P) === 0).map((k) => k.slice(P.length));
     return {
-      getItem: (k) => real.getItem(P + k),
+      getItem: (k) => {
+        const v = real.getItem(P + k);
+        return v !== null ? v : DEF[k] ?? null;
+      },
       setItem: (k, v) => real.setItem(P + k, v),
       removeItem: (k) => real.removeItem(P + k),
       key: (i) => own()[i],
@@ -318,8 +327,15 @@
 
   // İzleme modu (?view=1): odaya hiçbir komut gönderilmez
   const VIEW_ONLY = new URLSearchParams(location.search).get('view') === '1';
-  // Kule ekranından hava ayarı değiştirilebildiği için izleyicide KULE düğmesi de gizlenir
-  if (VIEW_ONLY) { const lk = document.getElementById('linkOpenTower'); if (lk) lk.style.display = 'none'; }
+  // İzleyici kuleye de izleyici olarak geçer (kurucu bu bağlantıdan gelen komutları reddeder)
+  if (VIEW_ONLY) {
+    const lk = document.getElementById('linkOpenTower');
+    if (lk) {
+      const u = new URL(lk.href, location.href);
+      u.searchParams.set('view', '1');
+      lk.href = u.toString();
+    }
+  }
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     net.send(obj);

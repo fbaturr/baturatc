@@ -4070,7 +4070,9 @@
     function show(on) {
       if (!frame) {
         frame = document.createElement('iframe');
-        frame.src = './radar.html?embed=1' + (room ? '&room=' + encodeURIComponent(room) : '');
+        // Kuleye misafir olarak girilen oda: radar da yalnızca izleyici açılır
+        const guest = !!room && new URLSearchParams(location.search).get('host') !== '1';
+        frame.src = './radar.html?embed=1' + (room ? '&room=' + encodeURIComponent(room) : '') + (guest ? '&view=1' : '');
         frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:1000;background:#07131f';
         document.body.appendChild(frame);
       }
