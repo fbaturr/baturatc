@@ -121,7 +121,10 @@
     return false;
   }
 
-  function pickDepartureLevelForDest(destIcao, seed = Math.random()) {
+  const VFR_DEP_LEVELS = ['6500 FT', '7500 FT', '8500 FT', '9500 FT'];
+
+  function pickDepartureLevelForDest(destIcao, seed = Math.random(), rules) {
+    if (rules === 'VFR') return VFR_DEP_LEVELS[Math.floor(Math.abs(seed) * 9973) % VFR_DEP_LEVELS.length];
     const isEast = isAirportEastOfLTAC(destIcao);
     const levels = isEast ? EAST_DEP_LEVELS : WEST_DEP_LEVELS;
     const idx = Math.floor(Math.abs(seed) * 9973) % levels.length;
@@ -498,8 +501,8 @@
       id: 'APRON_5',
       name: 'APRON 5',
       labelPos: [1120, -535],
-      taxilanePts: [[1245, -440], [1220, -490], [1100, -490], [980, -490], [940, -490]],
-      polygon: [[860, -565], [1310, -565], [1310, -475], [860, -475]]
+      taxilanePts: [[1245, -440], [1220, -490], [980, -490], [680, -490], [380, -490]],
+      polygon: [[340, -565], [1310, -565], [1310, -475], [340, -475]]
     }
   ];
 
@@ -862,13 +865,9 @@
   addGround('N5_3', 'G3', 1480, -411, 'taxi');
   addGround('N5_3B', 'G3B', 1310, -415, 'taxi');
   addGround('N5_4', 'G4', 1242, -444, 'apron');
-  [
-    ['289', 940, -520],
-    ['285', 1033, -520],
-    ['P5', 1127, -520],
-    ['P3', 1220, -520]
-  ].forEach(([num, x, y]) => {
-    addStandAndPushback(num, x, y, x, -490, 'APRON_5');
+  ['238', '239', '240', '242', '243', '286', '287', '288', '289', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6'].forEach((num, i) => {
+    const x = 380 + i * 60;
+    addStandAndPushback(num, x, -520, x, -490, 'APRON_5');
   });
 
   // --- AIR WAYPOINTS (3.0° Glideslope Calibrated so ANY ground landing succeeds physically & smoothly!) ---
@@ -1181,6 +1180,7 @@
     ICAO_SECTORS,
     EAST_DEP_LEVELS,
     WEST_DEP_LEVELS,
+    VFR_DEP_LEVELS,
     isAirportEastOfLTAC,
     pickDepartureLevelForDest,
     pickAutoRouteForWaypoint,
@@ -2629,9 +2629,12 @@
       const autoDepLevel = AIRPORT.pickDepartureLevelForDest
         ? AIRPORT.pickDepartureLevelForDest(dest, (nextAcSeq * 0.371) % 1)
         : (rules === 'VFR' ? '6500 FT' : '8500 FT');
-      const assignedLevel = isVeh
+      let assignedLevel = isVeh
         ? 'GND'
         : (cfg.assignedLevel || (isAirSpawn ? `${defaultAltFt} FT` : autoDepLevel));
+      if (rules === 'VFR' && !isAirSpawn && !AIRPORT.VFR_DEP_LEVELS.includes(assignedLevel)) {
+        assignedLevel = AIRPORT.pickDepartureLevelForDest(dest, Math.random(), 'VFR');
+      }
       const z = isAirSpawn ? (typeof cfg.z === 'number' ? cfg.z : defaultAltFt * FT_TO_M) : 0;
       const headingRad = typeof cfg.headingRad === 'number' ? cfg.headingRad : getSmartHeadingForWaypoint(wp);
 
@@ -4937,6 +4940,14 @@
           if (typeof info.squawk === 'string' && info.squawk.trim()) ac.squawk = info.squawk.trim().slice(0, 4);
           if (typeof info.assignedLevel === 'string') ac.assignedLevel = info.assignedLevel.trim().toUpperCase().slice(0, 14);
           if (typeof info.star === 'string') ac.star = info.star.trim().toUpperCase().slice(0, 18);
+          if (ac.unitType === 'AIRCRAFT' && typeof info.isLocal === 'boolean' && info.isLocal !== !!ac.isLocal) {
+            ac.isLocal = info.isLocal;
+            if (ac.isLocal) { ac.prevType = ac.aircraftType; ac.aircraftType = 'C172'; }
+            else if (ac.prevType) ac.aircraftType = ac.prevType;
+          }
+          if (info.rules === 'VFR' && ac.z <= 2.5 && ac.dest !== 'LTAC' && !AIRPORT.VFR_DEP_LEVELS.includes(ac.assignedLevel)) {
+            ac.assignedLevel = AIRPORT.pickDepartureLevelForDest(ac.dest, Math.random(), 'VFR');
+          }
           return { ok: true };
         }
 
@@ -5437,6 +5448,7 @@
         unitType: ac.unitType || 'AIRCRAFT',
         callsign: ac.callsign,
         rules: ac.rules,
+        isLocal: !!ac.isLocal,
         aircraftType: ac.aircraftType,
         origin: ac.origin,
         dest: ac.dest,

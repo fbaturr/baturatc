@@ -86,6 +86,8 @@
   const tagModeState = new Map(); // acId -> 'pattern' | 'orbit' | 'escort' | null (etiketin uçağı takip biçimi)
   const tagHold = new Map(); // acId -> { releaseAt, sig } elle çekilen etiket: bırakıldıktan 10 sn sonra uçağın yanına döner
   const TAG_HOLD_MS = 4000; // orbit
+  var gndTagSnap = true; // ayar: yerdeki etiket geri yapışsın
+  const freeTagHold = new Map(); // elle çekilen kalkış / yer etiketleri
   var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
   var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
   var selBox = true; // ayar: seçili uçağın çağrı adı kutusu
@@ -109,6 +111,7 @@
   } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
+    gndTagSnap = localStorage.getItem('baturatc_gndTagSnap') !== '0';
     selColor = localStorage.getItem('baturatc_selColor') || selColor;
   } catch (_) { /* yoksay */ }
   const TAG_HOLD_PATTERN_MS = 4000; // downwind/base
@@ -450,8 +453,9 @@
           renderAcMap.forEach((o) => {
             if (o.id !== ac.id && levelPlanned.has(o.id) && acFlightDir(o) === 'DEP') usedLv.add(levelToFt(o.assignedLevel));
           });
-          const freeLv = DEP_LEVELS_FT.filter((v) => !usedLv.has(v));
-          const pool = freeLv.length ? freeLv : DEP_LEVELS_FT;
+          const base = ac.rules === 'VFR' ? [6500, 7500, 8500, 9500] : DEP_LEVELS_FT;
+          const freeLv = base.filter((v) => !usedLv.has(v));
+          const pool = freeLv.length ? freeLv : base;
           const n = pool[Math.floor(Math.random() * pool.length)];
           patch.assignedLevel = `${n} FT`;
           ac.assignedLevel = patch.assignedLevel;
@@ -1208,6 +1212,9 @@
     const dirNow = isVeh ? '' : acFlightDir(ac);
     acFieldsGrid.classList.toggle('dir-arr', dirNow === 'ARR');
     acFieldsGrid.classList.toggle('dir-dep', dirNow === 'DEP');
+    acFieldsGrid.classList.toggle('is-local', !!ac.isLocal && dirNow === 'DEP');
+    const btnLocal = document.getElementById('btnLocal');
+    if (btnLocal) btnLocal.textContent = ac.isLocal ? 'VFR' : 'LOCAL';
     updateCityLabels();
     if (depRwyFieldWrap) depRwyFieldWrap.classList.toggle('hidden', isVeh);
     if (selLivery) selLivery.disabled = isVeh;
@@ -1315,6 +1322,47 @@
       routeWaypointsChain.textContent = '';
     }
   }
+
+  document.getElementById('btnLocal').addEventListener('click', () => {
+    const ac = renderAcMap.get(selectedAircraftId);
+    if (ac) sendNet({ type: 'UPDATE_AIRCRAFT_INFO', id: ac.id, info: { isLocal: !ac.isLocal } });
+  });
+
+  // HIZ yazısına basınca elle hız girişi
+  let spdPop = null;
+  function closeSpdPop() { if (spdPop) spdPop.remove(); spdPop = null; }
+  function openSpdPop() {
+    const id = selectedAircraftId;
+    if (!id) return;
+    closeSpdPop();
+    const r = lblSpeedReadout.getBoundingClientRect();
+    spdPop = document.createElement('div');
+    spdPop.className = 'spd-pop';
+    spdPop.innerHTML = '<input type="number" inputmode="numeric" min="0" placeholder="KT"><button type="button">OK</button>';
+    spdPop.style.left = `${Math.max(4, r.left)}px`;
+    spdPop.style.top = `${Math.max(4, r.top - 46)}px`;
+    document.body.appendChild(spdPop);
+    const inp = spdPop.querySelector('input');
+    const apply = () => {
+      const v = Number(inp.value);
+      if (inp.value !== '' && v >= 0) {
+        const kt = Math.min(Number(inpSpeedSlider.max) || 260, Math.round(v));
+        btnAutoSpeed.classList.remove('active');
+        sendNet({ type: 'SET_UNIT_SPEED', id, speedKt: kt });
+      }
+      closeSpdPop();
+    };
+    spdPop.querySelector('button').addEventListener('click', apply);
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') apply();
+      else if (e.key === 'Escape') closeSpdPop();
+    });
+    inp.focus();
+  }
+  lblSpeedReadout.addEventListener('click', openSpdPop);
+  document.querySelector('.ac-speed-lbl').addEventListener('click', openSpdPop);
+  document.getElementById('btnDeselectAc').addEventListener('click', closeSpdPop);
 
   inpSpeedSlider.addEventListener('pointerdown', () => (draggingSpeedSlider = true));
   window.addEventListener('pointerup', () => (draggingSpeedSlider = false));
@@ -1892,8 +1940,11 @@
   });
 
   let touchState = null;
+  let longPressTimer = null;
+  let lastTagTap = { id: null, t: 0 };
   canvas.addEventListener('touchstart', (e) => {
     e.preventDefault();
+    clearTimeout(longPressTimer);
     const rect = canvas.getBoundingClientRect();
     if (e.touches.length === 1) {
       const mx = e.touches[0].clientX - rect.left;
@@ -1929,6 +1980,12 @@
         return;
       }
       touchState = { mode: 'single', startX: mx, startY: my, camX: camera.x, camY: camera.y, dragged: false };
+      const held = touchState;
+      longPressTimer = setTimeout(() => {
+        if (touchState !== held || held.dragged || !selectedAircraftId || placingPuddleMode || placingConstrMode || pickingSpawnPoint) return;
+        touchState = null;
+        handleRadarClick(mx, my, true, true);
+      }, 600);
     } else if (e.touches.length >= 2) {
       const x1 = e.touches[0].clientX - rect.left;
       const y1 = e.touches[0].clientY - rect.top;
@@ -2017,6 +2074,15 @@
       return;
     }
     if (touchState && touchState.mode === 'dragTag' && !touchState.dragged && e.touches.length === 0) {
+      const now = Date.now();
+      if (lastTagTap.id === touchState.id && now - lastTagTap.t < 350) {
+        labelOffsets.delete(touchState.id);
+        orbitLabelAnchor.delete(touchState.id);
+        labelAnchorReset.add(touchState.id);
+        followMeFree.delete(touchState.id);
+        showToast('Etiket konumu sıfırlandı.');
+      }
+      lastTagTap = { id: touchState.id, t: now };
       selectAircraft(touchState.id);
     } else if (touchState && touchState.mode === 'single' && !touchState.dragged && e.touches.length === 0) {
       handleRadarClick(touchState.startX, touchState.startY, true, false);
@@ -3379,6 +3445,7 @@
       return row;
     };
     const row = copyRow('chkTagSnap', 'Etiket uçağa geri yapışsın', tagSnap, 'baturatc_tagSnap', (v) => { tagSnap = v; });
+    const gndRow = copyRow('chkGndTagSnap', 'Yerdeki etiket uçağa geri yapışsın', gndTagSnap, 'baturatc_gndTagSnap', (v) => { gndTagSnap = v; });
     const boxRow = copyRow('chkSelBox', 'Seçili çağrı adı kutusu', selBox, 'baturatc_selBox', (v) => { selBox = v; });
     const make = (text, fn) => {
       const b = document.createElement('button');
@@ -3393,6 +3460,7 @@
     const stab = document.getElementById('chkStabilMode');
     ((stab && stab.closest('label')) || refRow).after(row);
     refRow.after(
+      gndRow,
       boxRow,
       make('🔠 Kişiselleştirme ▾', () => {
         drawer.classList.add('hidden');
@@ -3702,7 +3770,7 @@
     const isAir = wp && wp.type === 'air';
     // Departure Level Rule: East of Esenboğa (LTAC) -> Odd+500 (5500, 7500, 9500 FT); West -> Even+500 (6500, 8500, 10500 FT)
     const depLevel = AIRPORT.pickDepartureLevelForDest
-      ? AIRPORT.pickDepartureLevelForDest(route.dest, Math.random())
+      ? AIRPORT.pickDepartureLevelForDest(route.dest, Math.random(), selectedSpawnMode === 'VFR' ? 'VFR' : 'IFR')
       : route.depLevel || '6500 FT';
 
     if (selectedSpawnMode === 'HELI') {
@@ -3739,7 +3807,7 @@
     if (!isVeh && (!wp || wp.type === 'ground') && AIRPORT.pickDepartureLevelForDest) {
       const destCode = document.getElementById('spDest').value.trim().toUpperCase();
       if (destCode && destCode !== 'LTAC') {
-        document.getElementById('spLevel').value = AIRPORT.pickDepartureLevelForDest(destCode, Math.random());
+        document.getElementById('spLevel').value = AIRPORT.pickDepartureLevelForDest(destCode, Math.random(), selectedSpawnMode === 'VFR' ? 'VFR' : 'IFR');
       }
     }
   });
@@ -4582,6 +4650,7 @@
         // Elle çekilen etiket (10 NM'den gelen / orbitteki uçak): bırakıldıktan 10 sn sonra uçağın yanına döner
         if (u._tagMode) tagHold.set(u.id, { releaseAt: null, sig: tagCmdSig(u) });
         orbitLabelAnchor.delete(u.id);
+        if (!u._tagMode && !SIM.isGroundVehicleUnit(u.unitType)) freeTagHold.set(u.id, null);
         if (isFm) { followMeFree.add(u.id); followMeReleaseAt.delete(u.id); }
         continue;
       }
@@ -4601,6 +4670,17 @@
         labelOffsets.set(u.id, { dx: -fmInfo.w * 0.5, dy: -fmInfo.h - 7, pinned: true });
         orbitLabelAnchor.delete(u.id);
         continue;
+      }
+      if (freeTagHold.has(u.id)) {
+        const nowT = Date.now();
+        if (freeTagHold.get(u.id) === null) freeTagHold.set(u.id, nowT);
+        const snapOn = (u.z || 0) > 2.5 ? (tagSnap && acFlightDir(u) === 'DEP') : gndTagSnap;
+        if (snapOn && nowT - freeTagHold.get(u.id) >= TAG_HOLD_MS) {
+          freeTagHold.delete(u.id);
+          labelOffsets.delete(u.id);
+          orbitLabelAnchor.delete(u.id);
+          labelAnchorReset.add(u.id);
+        }
       }
       if (u._tagMode) {
         const hold = tagHold.get(u.id);
@@ -5487,7 +5567,9 @@
       PERSON: '#2dd4bf',
       TRUCK: '#a3e635'
     };
-    const color = isSelected
+    const color = ac.isLocal
+      ? '#fb923c'
+      : isSelected
       ? selColor
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
@@ -5701,7 +5783,7 @@
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
     const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
-    ctx.fillStyle = isSelected ? selColor : isVeh ? VEH_RED : (pink || color);
+    ctx.fillStyle = ac.isLocal ? color : isSelected ? selColor : isVeh ? VEH_RED : (pink || color);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const tX = isVeh ? 4 * vs : 7 * ls;

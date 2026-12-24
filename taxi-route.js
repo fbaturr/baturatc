@@ -29,7 +29,7 @@
   EXTRA_CHAINS.push(['A_D1', 'AP4_D2_1', 'D2_ENT', 'AP4_D2_2', 'AP4_D2_3', ...ids('PB', [201, 202, 203, 204, 205, 206, 207])]);
   EXTRA_CHAINS.push(['AP4_D2_2', 'PB113']);
   // Apron 5 (kuzey): G hattı sonundan stand şeridine
-  EXTRA_CHAINS.push(['N5_4', 'PBP3', 'PBP5', 'PB285', 'PB289']);
+  EXTRA_CHAINS.push(['N5_4', ...ids('PB', ['P6', 'P5', 'P4', 'P3', 'P2', 'P1', 289, 288, 287, 286, 243, 242, 240, 239, 238])]);
 
   // Taksiden kaçınılması gereken yerler: pist düğümleri ağır maliyetli (geçiş mümkün, tercih edilmez)
   const RUNWAY_PENALTY = 6;
