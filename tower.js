@@ -998,6 +998,8 @@
       vUV = aUV;
       gl_Position = uViewProj * wp;
       if (wp.y > 0.0 && wp.y < 0.2) gl_Position.z -= wp.y * 0.08;
+      // Çim, asfaltın her zaman arkasında kalsın
+      if (wp.y < 0.001 && aColor.g > aColor.r * 1.5 && aColor.g > aColor.b * 2.5) gl_Position.z += 0.0002 * gl_Position.w;
     }
   `;
 
