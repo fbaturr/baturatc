@@ -285,7 +285,7 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   // Fare bakış hassasiyeti (%), sol üstteki Ayarlar'dan değiştirilir
-  let lookSens = 50;
+  let lookSens = 25;
   try { lookSens = Number(localStorage.getItem('baturatc_towerSens')) || lookSens; } catch (_) { /* yoksay */ }
   (function initTowerSettings() {
     const btn = document.getElementById('btnTowerSettings');
@@ -322,7 +322,7 @@
   })();
 
   // Çim görünümü (%), sol üstteki Ayarlar'dan değiştirilir
-  const grassLook = { fade: 10, bright: 100, contrast: 100 };
+  const grassLook = { fade: 20, bright: 95, contrast: 230 };
   [['fade', 'Fade'], ['bright', 'Bright'], ['contrast', 'Contrast']].forEach(([key, id]) => {
     const store = 'baturatc_towerGrass' + id;
     try {
@@ -360,7 +360,7 @@
     const lbl = document.getElementById('lblClockSize');
     const clock = document.getElementById('awosZ');
     if (!inp || !lbl || !clock) return;
-    let pct = 100;
+    let pct = 140;
     try { pct = Number(localStorage.getItem('baturatc_towerClockSize')) || pct; } catch (_) { /* yoksay */ }
     const apply = () => {
       clock.style.transformOrigin = 'right bottom';
@@ -377,7 +377,7 @@
   })();
 
   // ATIS ekranı boyutu (%), sol üstteki Ayarlar'dan değiştirilir
-  let atisScale = 100;
+  let atisScale = 90;
   try { atisScale = Number(localStorage.getItem('baturatc_towerAtisSize')) || atisScale; } catch (_) { /* yoksay */ }
   (function initAtisSize() {
     const inp = document.getElementById('inpAtisSize');
@@ -1384,7 +1384,8 @@
       }
     }
     // 3D Vertical Stabilizer / Winglet Fin with aerodynamic thickness
-    addFin3D(bxFront, bxRear, by, txFront, txRear, ty, bz, tz, halfThick, col) {
+    addFin3D(bxFront, bxRear, by, txFront, txRear, ty, bz, tz, halfThick, col, uv) {
+      const q = uv ? [uv, uv, uv, uv] : undefined;
       const bLE = [bxFront, by, bz];
       const tLE = [txFront, ty, tz];
       const bMidR = [bxFront * 0.6 + bxRear * 0.4, by, bz + halfThick];
@@ -1394,10 +1395,10 @@
       const bTE = [bxRear, by, bz];
       const tTE = [txRear, ty, tz];
 
-      this.addQuad(bLE, bMidR, tMidR, tLE, [0.35, 0.1, 0.92], col);
-      this.addQuad(bMidR, bTE, tTE, tMidR, [-0.15, 0.1, 0.98], col);
-      this.addQuad(tLE, tMidL, bMidL, bLE, [0.35, 0.1, -0.92], col);
-      this.addQuad(tMidL, tTE, bTE, bMidL, [-0.15, 0.1, -0.98], col);
+      this.addQuad(bLE, bMidR, tMidR, tLE, [0.35, 0.1, 0.92], col, q);
+      this.addQuad(bMidR, bTE, tTE, tMidR, [-0.15, 0.1, 0.98], col, q);
+      this.addQuad(tLE, tMidL, bMidL, bLE, [0.35, 0.1, -0.92], col, q);
+      this.addQuad(tMidL, tTE, bTE, bMidL, [-0.15, 0.1, -0.98], col, q);
       this.addTri(tLE, tMidR, tTE, [0, 1, 0], col);
       this.addTri(tLE, tTE, tMidL, [0, 1, 0], col);
     }
@@ -2092,16 +2093,16 @@
     const xFront = cx + len * 0.5;
     const xRear = cx - len * 0.5;
     // Contoured metallic inlet lip
-    mb.addFrustumX(xFront - len * 0.12, cy, cz, radius, radius, xFront, cy, cz, radius * 0.86, radius * 0.86, silver, 16);
-    mb.addFrustumX(xFront - len * 0.18, cy, cz, radius * 0.78, radius * 0.78, xFront, cy, cz, radius * 0.86, radius * 0.86, [0.45, 0.50, 0.56, 1], 16);
+    mb.addFrustumX(xFront - len * 0.12, cy, cz, radius, radius, xFront, cy, cz, radius * 0.86, radius * 0.86, silver, 28);
+    mb.addFrustumX(xFront - len * 0.18, cy, cz, radius * 0.78, radius * 0.78, xFront, cy, cz, radius * 0.86, radius * 0.86, [0.45, 0.50, 0.56, 1], 28);
     // Dark recessed fan blades + polished titanium spinner cone
-    mb.addFrustumX(xFront - len * 0.19, cy, cz, 0.01, 0.01, xFront - len * 0.16, cy, cz, radius * 0.79, radius * 0.79, fanDark, 16, false, true);
+    mb.addFrustumX(xFront - len * 0.19, cy, cz, 0.01, 0.01, xFront - len * 0.16, cy, cz, radius * 0.79, radius * 0.79, fanDark, 28, false, true);
     mb.addFrustumX(xFront - len * 0.16, cy, cz, radius * 0.22, radius * 0.22, xFront - len * 0.04, cy, cz, 0.02, 0.02, silver, 10, false, true);
     // Sculpted outer bypass barrel (2 smooth stages)
-    mb.addFrustumX(cx - len * 0.08, cy, cz, radius * 1.02, radius * 0.99, xFront - len * 0.12, cy, cz, radius, radius, cowlingCol, 16);
-    mb.addFrustumX(xRear + len * 0.18, cy, cz, radius * 0.84, radius * 0.84, cx - len * 0.08, cy, cz, radius * 1.02, radius * 0.99, cowlingCol, 16);
+    mb.addFrustumX(cx - len * 0.08, cy, cz, radius * 1.02, radius * 0.99, xFront - len * 0.12, cy, cz, radius, radius, cowlingCol, 28);
+    mb.addFrustumX(xRear + len * 0.18, cy, cz, radius * 0.84, radius * 0.84, cx - len * 0.08, cy, cz, radius * 1.02, radius * 0.99, cowlingCol, 28);
     // Primary metallic core exhaust cone
-    mb.addFrustumX(xRear - len * 0.10, cy, cz, radius * 0.44, radius * 0.44, xRear + len * 0.18, cy, cz, radius * 0.78, radius * 0.78, exhaustCol, 14, true, false);
+    mb.addFrustumX(xRear - len * 0.10, cy, cz, radius * 0.44, radius * 0.44, xRear + len * 0.18, cy, cz, radius * 0.78, radius * 0.78, exhaustCol, 22, true, false);
   }
 
   // Real 3D Multi-Blade Propeller + Spinner Cone + Subtle Motion Disc
@@ -2424,48 +2425,67 @@
     const tg = tc.getContext('2d');
 
     let wingletCol = [0.12, 0.48, 0.86, 1];
+    let sideCanvasR = null;
     let bellyAccentCol = null;
 
     if (code === 'THY') {
-      // TURKISH AIRLINES (1000248846.jpg): Bold dark navy "TURKISH AIRLINES" + subtle grey tulip + red bird tail
-      g.fillStyle = '#0f2747';
-      g.font = '900 58px "Segoe UI", Arial, sans-serif';
-      g.textAlign = 'left';
-      g.textBaseline = 'middle';
-      g.fillText('TURKISH AIRLINES', 125, 92);
-      // Red/white miniature globe badge ahead of title
-      g.fillStyle = '#dc2626';
-      g.beginPath();
-      g.arc(92, 92, 22, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = '#ffffff';
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(92, 92, 16, 0, Math.PI * 2);
-      g.stroke();
-      // Subtle grey curved belly-tulip swoosh along lower rear fuselage
-      g.fillStyle = 'rgba(148, 163, 184, 0.42)';
-      g.beginPath();
-      g.moveTo(460, 256);
-      g.quadraticCurveTo(720, 170, 990, 215);
-      g.lineTo(1024, 256);
-      g.closePath();
-      g.fill();
+      // TURKISH AIRLINES: pencere üstünde lacivert-mavi yazı, küçük bayrak, tescil, arka gövdede gri lale
+      const paintSide = (g, right) => {
+        const mx = (x, w) => (right ? 2048 - x - w : x); // sağ yüzde konumlar aynalanır, yazı aynalanmaz
+        g.fillStyle = '#132f86';
+        g.font = 'bold 80px "Montserrat", "Century Gothic", "Segoe UI", Arial, sans-serif';
+        g.textAlign = 'left';
+        g.textBaseline = 'alphabetic';
+        g.fillText('TURKISH AIRLINES', mx(190, 850), 84, 850);
+        // Türk bayrağı
+        g.fillStyle = '#d91620';
+        g.fillRect(mx(1085, 54), 78, 54, 34);
+        g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(mx(1085, 54) + 18, 95, 10, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#d91620';
+        g.beginPath(); g.arc(mx(1085, 54) + 22, 95, 8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(mx(1085, 54) + 34, 95, 3.5, 0, Math.PI * 2); g.fill();
+        // Arka gövdede silik gri lale kıvrımları
+        g.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+        g.lineCap = 'round';
+        g.save();
+        if (right) { g.translate(2048, 0); g.scale(-1, 1); }
+        [[34, 0], [22, 38], [14, 68]].forEach(([w, d]) => {
+          g.lineWidth = w;
+          g.beginPath();
+          g.moveTo(1280, 250);
+          g.bezierCurveTo(1400, 90 + d, 1560, 60 + d, 1660, 120 + d);
+          g.stroke();
+        });
+        g.restore();
+        g.fillStyle = '#1e293b';
+        g.font = 'bold 28px Arial, sans-serif';
+        g.fillText('TC-LGJ', mx(1800, 110), 160);
+      };
+      sc.width = 2048; // gövde panelinin en/boy oranı: harfler yatayda uzamasın
+      paintSide(g, false);
+      const rc = document.createElement('canvas');
+      rc.width = 2048;
+      rc.height = 256;
+      paintSide(rc.getContext('2d'), true);
+      sideCanvasR = rc;
 
-      // Tail: iconic crimson red with white circular THY goose emblem!
-      tg.fillStyle = '#d91620';
+      // Kuyruk: kırmızı zemin, beyaz halka içinde turna
+      tg.fillStyle = '#d20f1f';
       tg.fillRect(0, 0, 512, 512);
-      tg.strokeStyle = '#ffffff';
-      tg.lineWidth = 22;
-      tg.beginPath();
-      tg.arc(265, 255, 132, 0, Math.PI * 2);
-      tg.stroke();
+      tg.fillStyle = '#ffffff';
+      tg.beginPath(); tg.arc(285, 265, 150, 0, Math.PI * 2); tg.fill();
+      tg.fillStyle = '#d20f1f';
+      tg.beginPath(); tg.arc(285, 265, 126, 0, Math.PI * 2); tg.fill();
       tg.fillStyle = '#ffffff';
       tg.beginPath();
-      tg.moveTo(185, 325);
-      tg.quadraticCurveTo(235, 235, 335, 175);
-      tg.quadraticCurveTo(288, 252, 345, 290);
-      tg.quadraticCurveTo(255, 292, 185, 325);
+      tg.moveTo(160, 270);
+      tg.quadraticCurveTo(245, 262, 285, 238);
+      tg.bezierCurveTo(285, 175, 325, 140, 385, 150);
+      tg.bezierCurveTo(335, 175, 325, 215, 350, 250);
+      tg.quadraticCurveTo(385, 300, 370, 370);
+      tg.quadraticCurveTo(320, 290, 160, 270);
       tg.fill();
       wingletCol = [0.86, 0.10, 0.14, 1];
     } else if (code === 'PEGASUS') {
@@ -2634,6 +2654,7 @@
 
     return {
       code,
+      sideTexR: sideCanvasR ? uploadCanvasTexture(sideCanvasR) : null,
       sideTex: uploadCanvasTexture(sc),
       tailTex: uploadCanvasTexture(tc),
       wingletCol,
@@ -2660,6 +2681,7 @@
     const gb = new MeshBuilder();
     const tailMb = new MeshBuilder();
     const sideMb = new MeshBuilder();
+    const sideRMb = new MeshBuilder();
     const white = [0.96, 0.98, 1.0, 1];
     const belly = [0.80, 0.84, 0.89, 1];
     const glass = [0.08, 0.15, 0.24, 1];
@@ -2671,10 +2693,10 @@
     const cy = 2.55 * lengthScale;
     const span = 17.8 * lengthScale;
 
-    mb.addFrustumX(-cylHalf, cy, 0, rY, rZ, cylHalf, cy, 0, rY, rZ, white, 20);
+    mb.addFrustumX(-cylHalf, cy, 0, rY, rZ, cylHalf, cy, 0, rY, rZ, white, 36);
     mb.addFrustumX(-5.2 * lengthScale, cy - rY * 0.64, 0, rY * 0.46, rZ * 1.07, 5.4 * lengthScale, cy - rY * 0.64, 0, rY * 0.43, rZ * 1.04, belly, 14, true, true);
 
-    addOgiveRadome(mb, cylHalf, cy, rY, rZ, 5.5 * lengthScale, 0.52 * lengthScale, white, [0.88, 0.91, 0.95, 1], 20);
+    addOgiveRadome(mb, cylHalf, cy, rY, rZ, 5.5 * lengthScale, 0.52 * lengthScale, white, [0.88, 0.91, 0.95, 1], 36);
     addContouredWindshield(mb, cylHalf + 0.55 * lengthScale, cylHalf + 2.75 * lengthScale, cy, rY, rZ, glass);
     addCabinWindowsAndDoors(
       mb,
@@ -2682,18 +2704,18 @@
       cy,
       rY,
       rZ,
-      isWidebody ? 28 : 20,
+      isWidebody ? 40 : 34,
+      0.21 * lengthScale,
       0.34 * lengthScale,
-      0.38 * lengthScale,
       glass,
       [0.72, 0.78, 0.85, 1]
     );
-    addSmoothTailCone(mb, -cylHalf, cy, rY, rZ, 6.8 * lengthScale, rY * 0.40, white, 20);
+    addSmoothTailCone(mb, -cylHalf, cy, rY, rZ, 6.8 * lengthScale, rY * 0.40, white, 36);
 
     // Curved Left & Right Fuselage Livery Billboard Panels (properly UV-mapped left-to-right on BOTH sides!)
     const xF = cylHalf * 0.96;
     const xR = -cylHalf * 0.98;
-    const bbSegs = 4;
+    const bbSegs = 8;
     for (let s = -1; s <= 1; s += 2) {
       for (let k = 0; k < bbSegs; k++) {
         // Angle from upper cabin (+52 deg) down to lower fuselage (-42 deg)
@@ -2707,10 +2729,10 @@
         const v2 = (k + 1) / bbSegs;
         const n = [0, Math.sin((a1 + a2) * 0.5), s * Math.cos((a1 + a2) * 0.5)];
         if (s > 0) {
-          // Starboard (+Z): nose is to the right when viewed from outside -> u=0 at nose (xF), u=1 at rear (xR)
-          sideMb.addQuad([xF, y1, z1], [xR, y1, z1], [xR, y2, z2], [xF, y2, z2], n, [1, 1, 1, 1], [[0, v1], [1, v1], [1, v2], [0, v2]]);
+          // +Z yüzü: yazı dışarıdan düz okunacak şekilde
+          sideRMb.addQuad([xF, y1, z1], [xR, y1, z1], [xR, y2, z2], [xF, y2, z2], n, [1, 1, 1, 1], [[1, v1], [0, v1], [0, v2], [1, v2]]);
         } else {
-          // Port (-Z): nose is to the left when viewed from outside -> u=0 at nose (xF), u=1 at rear (xR)
+          // -Z yüzü: yazı dışarıdan düz okunacak şekilde
           sideMb.addQuad([xR, y1, z1], [xF, y1, z1], [xF, y2, z2], [xR, y2, z2], n, [1, 1, 1, 1], [[1, v1], [0, v1], [0, v2], [1, v2]]);
         }
       }
@@ -2729,8 +2751,8 @@
         s * span,
         0.74 * lengthScale,
         0.21 * lengthScale,
-        [0.92, 0.95, 0.98, 1],
-        belly
+        [0.66, 0.69, 0.73, 1],
+        [0.55, 0.58, 0.63, 1]
       );
       // Winglets carry tail texture color cleanly!
       tailMb.addFin3D(
@@ -2743,7 +2765,8 @@
         s * span,
         s * (span + 0.58 * lengthScale),
         0.13 * lengthScale,
-        [1, 1, 1, 1]
+        [1, 1, 1, 1],
+        [0.02, 0.02] // düz kuyruk rengi: winglet'te logo tekrarlanmasın
       );
       [0.34, 0.54, 0.74].forEach((f) => {
         const fx = (-2.2 - f * 3.5) * lengthScale;
@@ -2799,6 +2822,7 @@
       mesh: mb.upload(),
       tailMesh: tailMb.upload(),
       sideMesh: sideMb.upload(),
+      sideMeshR: sideRMb.upload(),
       gear: gb.upload(),
       isLiveryAirliner: true,
       fixedGear: false,
@@ -3821,6 +3845,7 @@
               gl.enable(gl.BLEND);
               gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
               bindAndDrawMesh(entry.sideMesh, wrapM(modelMat), { tex: liv.sideTex, reflectPass: isReflect });
+              if (entry.sideMeshR) bindAndDrawMesh(entry.sideMeshR, wrapM(modelMat), { tex: liv.sideTexR || liv.sideTex, reflectPass: isReflect });
               gl.disable(gl.BLEND);
             }
           }
