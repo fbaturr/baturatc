@@ -4944,6 +4944,9 @@
             ac.isLocal = info.isLocal;
             if (ac.isLocal) { ac.prevType = ac.aircraftType; ac.aircraftType = 'C172'; }
             else if (ac.prevType) ac.aircraftType = ac.prevType;
+            // Yerde LOCAL: irtifa 1500 FT; VFR'ye dönünce eski irtifa geri gelir
+            if (ac.isLocal && ac.z <= 2.5) { ac.prevLevel = ac.assignedLevel; ac.assignedLevel = '1500 FT'; }
+            else if (!ac.isLocal && ac.z <= 2.5 && ac.prevLevel) ac.assignedLevel = ac.prevLevel;
           }
           if (info.rules === 'VFR' && ac.z <= 2.5 && ac.dest !== 'LTAC' && !AIRPORT.VFR_DEP_LEVELS.includes(ac.assignedLevel)) {
             ac.assignedLevel = AIRPORT.pickDepartureLevelForDest(ac.dest, Math.random(), 'VFR');

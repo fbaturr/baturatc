@@ -117,6 +117,9 @@
   const TAG_HOLD_PATTERN_MS = 4000; // downwind/base
   const TAG_HOLD_INBOUND_MS = 5000; // 10 NM -> 5 NM -> downwind/final
   let draggingTag = null;
+  const tagWasOnGround = new Set(); // yerde görülen uçaklar
+  const tagAirFollow = new Set();   // kalkan uçaklar: etiket uçakla gider
+  const gndTagSig = new Map();      // yeni komutta 5 sn sayacı baştan başlar
   let scrubbingReplay = false;
 
   const UNIT_LABELS = {
@@ -4646,6 +4649,14 @@
       const isFm = u.unitType === 'FOLLOW_ME';
       updateTagZone(u);
       u._tagAdj = false;
+      const isPlane = !SIM.isGroundVehicleUnit(u.unitType);
+      const onGnd = (u.z || 0) <= 2.5;
+      if (isPlane && onGnd) { tagWasOnGround.add(u.id); tagAirFollow.delete(u.id); }
+      else if (isPlane && tagWasOnGround.delete(u.id)) {
+        // Teker keser kesmez: bekleme/sabit konum silinir, etiket uçağa yapışır
+        tagAirFollow.add(u.id);
+        freeTagHold.delete(u.id);
+      }
       if ((draggingTag && draggingTag.id === u.id) || (touchState && touchState.id === u.id)) {
         // Elle çekilen etiket (10 NM'den gelen / orbitteki uçak): bırakıldıktan 10 sn sonra uçağın yanına döner
         if (u._tagMode) tagHold.set(u.id, { releaseAt: null, sig: tagCmdSig(u) });
@@ -4674,8 +4685,12 @@
       if (freeTagHold.has(u.id)) {
         const nowT = Date.now();
         if (freeTagHold.get(u.id) === null) freeTagHold.set(u.id, nowT);
-        const snapOn = (u.z || 0) > 2.5 ? (tagSnap && acFlightDir(u) === 'DEP') : gndTagSnap;
-        if (snapOn && nowT - freeTagHold.get(u.id) >= TAG_HOLD_MS) {
+        const snapOn = !onGnd ? (tagSnap && (tagAirFollow.has(u.id) || acFlightDir(u) === 'DEP')) : gndTagSnap;
+        const sigNow = tagCmdSig(u);
+        if (gndTagSig.has(u.id) && gndTagSig.get(u.id) !== sigNow) freeTagHold.set(u.id, nowT);
+        gndTagSig.set(u.id, sigNow);
+        if (snapOn && nowT - freeTagHold.get(u.id) >= TAG_HOLD_INBOUND_MS) {
+          gndTagSig.delete(u.id);
           freeTagHold.delete(u.id);
           labelOffsets.delete(u.id);
           orbitLabelAnchor.delete(u.id);
@@ -4712,6 +4727,14 @@
         else if (u._patEdge === 'W') { dx = -inf.w - g; dy = -inf.h * 0.5; }
         else if (u._patEdge === 'E') { dx = g; dy = -inf.h * 0.5; }
         labelOffsets.set(u.id, { dx, dy, pinned: true });
+        orbitLabelAnchor.delete(u.id);
+        continue;
+      }
+      // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
+      if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? gndTagSnap : (tagSnap && tagAirFollow.has(u.id)))) {
+        u._tagAdj = true;
+        const inf = getUnitTagLines(u);
+        labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy: 13, pinned: true });
         orbitLabelAnchor.delete(u.id);
         continue;
       }

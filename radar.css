@@ -1441,3 +1441,5 @@ html.panel-clear .help-panel { backdrop-filter: none; -webkit-backdrop-filter: n
 .ac-speed-lbl, #lblSpeedReadout { cursor: pointer; }
 .spd-pop { position: fixed; z-index: 9500; display: flex; gap: 4px; padding: 6px; background: #0b1620; border: 1px solid #38bdf8; border-radius: 6px; }
 .spd-pop input { width: 70px; font-size: 16px; }
+
+.ac-fields-grid.is-local label[for="inpSquawk"] { color: #ff9f43; }
