@@ -321,6 +321,26 @@
     });
   })();
 
+  // Çim görünümü (%), sol üstteki Ayarlar'dan değiştirilir
+  const grassLook = { fade: 10, bright: 100, contrast: 100 };
+  [['fade', 'Fade'], ['bright', 'Bright'], ['contrast', 'Contrast']].forEach(([key, id]) => {
+    const store = 'baturatc_towerGrass' + id;
+    try {
+      const saved = localStorage.getItem(store);
+      if (saved !== null) grassLook[key] = Number(saved);
+    } catch (_) { /* yoksay */ }
+    const inp = document.getElementById('inpGrass' + id);
+    const lbl = document.getElementById('lblGrass' + id);
+    if (!inp || !lbl) return;
+    inp.value = grassLook[key];
+    lbl.textContent = grassLook[key] + '%';
+    inp.addEventListener('input', () => {
+      grassLook[key] = Number(inp.value);
+      lbl.textContent = grassLook[key] + '%';
+      try { localStorage.setItem(store, inp.value); } catch (_) { /* yoksay */ }
+    });
+  });
+
   // Saat (Correct Time) boyutu (%), sol üstteki Ayarlar'dan değiştirilir
   (function initClockSize() {
     const inp = document.getElementById('inpClockSize');
@@ -1022,6 +1042,7 @@
     uniform float uFresnelR0;
     uniform sampler2D uTex;
 
+    uniform float uGrassFade, uGrassBright, uGrassContrast;
     float hash21(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float vnoise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -1055,8 +1076,13 @@
         float soft = vnoise(vWorldPos.xz * 0.004) * 0.65 + vnoise(vWorldPos.xz * 0.019) * 0.35;
         float grain = (vnoise(vWorldPos.xz * 0.9) - 0.5) * near;
         grass = 1.0;
-        grassCol = mix(vec3(0.20, 0.45, 0.19), vec3(0.32, 0.58, 0.24), smoothstep(0.2, 0.8, soft))
-          * (0.95 + 0.10 * n + 0.08 * grain);
+        float blade = (vnoise(vWorldPos.xz * 3.1) - 0.5) * clamp(1.0 - dist / 600.0, 0.0, 1.0);
+        float k = uGrassContrast;
+        float tone = (smoothstep(0.2, 0.8, soft) - 0.5) * k + 0.5;
+        grassCol = mix(vec3(0.33, 0.44, 0.08), vec3(0.43, 0.56, 0.12), clamp(tone, 0.0, 1.0))
+          * (1.0 + (0.10 * (n - 0.5) + 0.14 * grain + 0.18 * blade) * k);
+        float gl = dot(grassCol, vec3(0.299, 0.587, 0.114));
+        grassCol = mix(grassCol, vec3(gl), uGrassFade) * uGrassBright;
       }
       if (uUseTex > 0.5) {
         vec4 texCol = texture2D(uTex, vUV);
@@ -1132,10 +1158,28 @@
         litColor = mix(litColor, vec3(0.58, 0.63, 0.69), uOvercast);
         fogFactor *= uOvercast * 0.5;
       }
+      // Dağlar: opak kaya + kar dokusu (uv.x = yükseklik oranı, uv.y > 1.5 = karlı sıra)
+      if (uUseTex < 0.5 && uUnlit < 0.5 && vWorldPos.y > 0.5 && length(vWorldPos.xz) > 19000.0) {
+        float s = atan(vWorldPos.z, vWorldPos.x) * 22000.0;
+        float y = vWorldPos.y;
+        float side = vnoise(vec2(s / 900.0, y / 1600.0));
+        float slant = side > 0.5 ? y * 0.9 : -y * 0.9;
+        float ridge = vnoise(vec2((s + slant) / 330.0, y / 900.0)) * 0.65 + vnoise(vec2((s + slant * 1.4) / 110.0, y / 260.0)) * 0.35;
+        float shade = smoothstep(0.42, 0.58, ridge);
+        litColor = base.rgb * (0.82 + 0.36 * shade);
+        if (vUV.y > 1.5) {
+          float snow = smoothstep(0.30, 0.52, vUV.x + (ridge - 0.5) * 0.9);
+          vec3 snowCol = mix(vec3(0.58, 0.67, 0.80), vec3(0.97, 0.97, 0.95), shade);
+          litColor = mix(litColor, snowCol, snow);
+        }
+        // Açık havada pus azaltılır; kötü görüşte dağlar yine kaybolur
+        fogFactor *= mix(0.25, 1.0, max(uOvercast, clamp(1.0 - uVisMeters / 9000.0, 0.0, 1.0)));
+        grass = 2.0;
+      }
       vec3 clearFog = vec3(0.68, 0.80, 0.91);
       vec3 wxFog = vec3(0.60, 0.66, 0.72);
       vec3 fogColor = mix(clearFog, wxFog, max(uOvercast, clamp(1.0 - uVisMeters / 6000.0, 0.0, 1.0)));
-      if (grass > 0.5) litColor = grassCol;
+      if (grass > 0.5 && grass < 1.5) litColor = grassCol;
       vec3 col = mix(litColor, fogColor, fogFactor);
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
       if (grass < 0.5) col = (mix(vec3(lum), col, 1.22) - 0.5) * 1.08 + 0.5;
@@ -1172,6 +1216,9 @@
     uWetGround: gl.getUniformLocation(prog, 'uWetGround'),
     uReflectPass: gl.getUniformLocation(prog, 'uReflectPass'),
     uFresnelR0: gl.getUniformLocation(prog, 'uFresnelR0'),
+    uGrassFade: gl.getUniformLocation(prog, 'uGrassFade'),
+    uGrassBright: gl.getUniformLocation(prog, 'uGrassBright'),
+    uGrassContrast: gl.getUniformLocation(prog, 'uGrassContrast'),
     uTex: gl.getUniformLocation(prog, 'uTex')
   };
 
@@ -1587,36 +1634,31 @@
   terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
   terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
-  // Dağlar: üç puslu katman, yumuşak sırtlar, renk geçişli yamaçlar, akıcı kar örtüsü
-  function mountainRange(radius, base, amp, seed, foot, body, peak, snowLine) {
+  // Dağlar: üç opak katman, sivri sırtlar (kaya/kar dokusu shader'da)
+  function mountainRange(radius, base, amp, seed, foot, body, snowy) {
     const N = 720;
     const height = (i) => {
       const a = (i / N) * Math.PI * 2;
       const big = 1 - Math.abs(Math.sin(a * 7 + seed + 0.8 * Math.sin(a * 3 + seed)));
       const mid = 1 - Math.abs(Math.sin(a * 17 + seed * 2.3));
-      const tiny = Math.sin(a * 53 + seed) * 0.6 + Math.sin(a * 97 + seed * 5) * 0.4;
-      return base + amp * (0.62 * Math.pow(big, 1.6) * (0.7 + 0.3 * Math.sin(a * 2 + seed)) + 0.28 * mid + 0.035 * tiny);
+      const jag = 1 - Math.abs(Math.sin(a * 43 + seed * 3.1));
+      const tiny = Math.sin(a * 89 + seed) * 0.6 + Math.sin(a * 151 + seed * 5) * 0.4;
+      return base + amp * (0.62 * Math.pow(big, 1.6) * (0.7 + 0.3 * Math.sin(a * 2 + seed)) + 0.24 * mid + 0.11 * jag + 0.03 * tiny);
     };
     const column = (i) => {
       const a = (i / N) * Math.PI * 2, h = height(i);
-      const slope = Math.max(-1, Math.min(1, (height(i + 3) - height(i - 3)) / (amp * 0.16)));
-      const light = 1 + 0.13 * slope;
-      const snowY = snowLine ? Math.min(h, snowLine + 110 * Math.sin(a * 61) + 70 * Math.sin(a * 139)) : h;
-      const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-      const top = snowLine && h > snowLine ? tint([0.93, 0.95, 1.0], 0.94 + 0.09 * slope) : tint(peak, light);
-      const lv = [[0, foot], [snowY * 0.55, tint(body, light)], [snowY * 0.93, tint(peak, light)], [h, top]];
-      return lv.map(([y, c]) => [Math.cos(a) * radius, y, Math.sin(a) * radius, c]);
+      return [[0, 0, foot], [h * 0.3, 0.3, body], [h, 1, body]]
+        .map(([y, t, c]) => [Math.cos(a) * radius, y, Math.sin(a) * radius, c, t]);
     };
-    const v = (p) => terrainBuilder.pushVert(p[0], p[1], p[2], 0, 0.85, 0.5, p[3][0], p[3][1], p[3][2], 1, 0, 0);
+    const v = (p) => terrainBuilder.pushVert(p[0], p[1], p[2], 0, 1, 0, p[3][0], p[3][1], p[3][2], 1, p[4], snowy ? 2 : 1);
     for (let i = 0; i < N; i++) {
       const A = column(i), B = column(i + 1);
-      for (let k = 0; k < 3; k++) [A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]].forEach(v);
+      for (let k = 0; k < 2; k++) [A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]].forEach(v);
     }
   }
-  const haze = [0.60, 0.72, 0.83];
-  mountainRange(25500, 650, 2500, 1.3, haze, [0.50, 0.60, 0.76], [0.42, 0.50, 0.68], 1700);
-  mountainRange(23000, 320, 1300, 4.1, haze, [0.40, 0.50, 0.63], [0.33, 0.40, 0.54], 0);
-  mountainRange(20500, 160, 620, 2.6, [0.44, 0.56, 0.58], [0.27, 0.40, 0.40], [0.22, 0.32, 0.36], 0);
+  mountainRange(25500, 750, 3300, 1.3, [0.55, 0.66, 0.78], [0.34, 0.43, 0.58], true);
+  mountainRange(23000, 380, 2000, 4.1, [0.45, 0.54, 0.66], [0.25, 0.33, 0.47], true);
+  mountainRange(20500, 160, 620, 2.6, [0.34, 0.44, 0.40], [0.20, 0.30, 0.28], false);
 
   const worldMarkingsBuilder = new MeshBuilder();
 
@@ -3524,6 +3566,9 @@
     gl.uniform3f(loc.uCamPos, cam.x, cam.y, cam.z);
     gl.uniform1f(loc.uVisMeters, Math.max(150, atis.visibility));
     gl.uniform1f(loc.uOvercast, isOvercast);
+    gl.uniform1f(loc.uGrassFade, grassLook.fade / 100);
+    gl.uniform1f(loc.uGrassBright, grassLook.bright / 100);
+    gl.uniform1f(loc.uGrassContrast, grassLook.contrast / 100);
 
     const isWet = !!(weather && weather.wetGround);
     const useReflections = isWet && (weather && typeof weather.reflectionsOn === 'boolean' ? weather.reflectionsOn : true);
