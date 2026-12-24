@@ -15,9 +15,6 @@
   <script src="pwa.js?v=20261231" defer></script>
   <link rel="stylesheet" href="tower.css?v=20261415" />
   <style>
-    .lift-dock{position:fixed;left:10px;bottom:14px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;background:rgba(11,22,32,.72);border:1px solid rgba(255,255,255,.18);border-radius:10px;color:#e8f1f8;font:600 11px system-ui,sans-serif;user-select:none;touch-action:none}
-    .lift-dock.hidden{display:none}
-    .lift-dock input[type=range]{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;appearance:slider-vertical;width:26px;height:140px;margin:0}
     .tower-top-hud{left:0 !important;right:0 !important;transform:none !important;display:flex !important;justify-content:center !important;pointer-events:none}
     .compass-tape-wrap{display:flex !important;align-items:center !important;justify-content:center !important;gap:16px}
     #towerHdgReadout{color:#9b3b3b !important}
@@ -66,6 +63,10 @@
     <input type="range" id="inpClockSize" min="50" max="300" step="5" value="100" style="width:100%;margin-top:6px" />
     <div style="margin-top:12px">Görüntü kalitesi: <b id="lblQuality">100%</b></div>
     <input type="range" id="inpQuality" min="40" max="100" step="5" value="100" style="width:100%;margin-top:6px" />
+    <div id="liftDock">
+      <div style="margin-top:12px">Yüksel: <b id="lblLiftVal">+0m</b></div>
+      <input type="range" id="inpLift" min="0" max="100" step="1" value="0" style="width:100%;margin-top:6px" />
+    </div>
   </aside>
 
   <div class="tower-corner-controls">
@@ -95,12 +96,7 @@
     <span class="pov-elev-val" id="lblPovElevVal">88m</span>
   </aside>
 
-  <!-- YÜKSELME İBRESİ -->
-  <aside class="lift-dock" id="liftDock" aria-label="Yükselme">
-    <span>YÜKSEL</span>
-    <input type="range" id="inpLift" min="0" max="100" step="1" value="0" />
-    <span id="lblLiftVal">+0m</span>
-  </aside>
+
 
   <!-- FRONT LOWER-DESK ATIS DISPLAY (Positioned neatly so Taxiway Alpha & Airfield are 100% visible!) -->
   <section class="atis-desk-unit" aria-label="Kule ATIS Ekranı">
@@ -148,6 +144,6 @@
   <div id="awosZ" class="awos-clock"></div>
 
   <script src="engine.js?v=20261414"></script>
-  <script src="tower.js?v=20261418"></script>
+  <script src="tower.js?v=20261419"></script>
 </body>
 </html>

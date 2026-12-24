@@ -1043,13 +1043,16 @@
       }
 
       vec4 base = vColor;
+      float grass = 0.0;
+      vec3 grassCol = vec3(0.0);
       bool flatGnd = vNorm.y > 0.92 && vWorldPos.y < 0.2;
       if (uUseTex < 0.5 && flatGnd && base.g > base.r * 1.5 && base.g > base.b * 2.5) {
         float near = clamp(1.0 - dist / 1800.0, 0.0, 1.0);
         float n = vnoise(vWorldPos.xz * 0.012) * 0.6 + vnoise(vWorldPos.xz * 0.09) * 0.4;
         float blade = (vnoise(vWorldPos.xz * 1.3) - 0.5) * near;
         float stripe = step(0.5, fract(vWorldPos.z / 36.0)) * clamp(1.0 - dist / 3500.0, 0.0, 1.0);
-        base.rgb *= 0.80 + 0.36 * n + 0.28 * blade + 0.07 * stripe;
+        grass = 1.0;
+        grassCol = vec3(0.150, 0.321, 0.036) * (0.91 + 0.16 * n + 0.22 * blade + 0.025 * stripe);
       }
       if (uUseTex > 0.5) {
         vec4 texCol = texture2D(uTex, vUV);
@@ -1128,10 +1131,10 @@
       vec3 clearFog = vec3(0.68, 0.80, 0.91);
       vec3 wxFog = vec3(0.60, 0.66, 0.72);
       vec3 fogColor = mix(clearFog, wxFog, max(uOvercast, clamp(1.0 - uVisMeters / 6000.0, 0.0, 1.0)));
+      if (grass > 0.5) litColor = grassCol;
       vec3 col = mix(litColor, fogColor, fogFactor);
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(lum), col, 1.22);
-      col = (col - 0.5) * 1.08 + 0.5;
+      if (grass < 0.5) col = (mix(vec3(lum), col, 1.22) - 0.5) * 1.08 + 0.5;
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), outAlpha);
     }
   `;
@@ -1861,27 +1864,7 @@
     });
   }
 
-  if (AIRPORT.FLOODLIGHTS) {
-    AIRPORT.FLOODLIGHTS.forEach(([fx, fz]) => {
-      buildingsBuilder.addFrustumX(fx, 0, fz, 0.45, 0.45, fx, 24, fz, 0.22, 0.22, [0.68, 0.72, 0.78, 1], 6);
-      buildingsBuilder.addBox(fx, 12, fz, 0.55, 24, 0.55, [0.66, 0.70, 0.76, 1]);
-      buildingsBuilder.addBox(fx, 24.2, fz, 4.6, 0.7, 1.4, [0.35, 0.40, 0.46, 1]);
-      worldLightsBuilder.addBox(fx, 24.0, fz, 4.2, 0.9, 1.8, [1.0, 0.96, 0.84, 1]);
-      worldLightsBuilder.addBox(fx, 25.0, fz, 0.6, 0.6, 0.6, [1.0, 0.14, 0.14, 1]);
-    });
-  }
-
   buildingsBuilder.addBox(AIRPORT.TOWER.x, 24, AIRPORT.TOWER.y, 3.6, 48, 3.6, [0.68, 0.72, 0.76, 1]);
-
-  AIRPORT.NAVAIDS.forEach((nav) => {
-    if (nav.type === 'LOC') {
-      buildingsBuilder.addBox(nav.x, 1.6, nav.y, 1.2, 3.2, 32, [0.85, 0.18, 0.18, 1]);
-    } else if (nav.type === 'GP') {
-      buildingsBuilder.addBox(nav.x, 2.2, nav.y, 5, 4.4, 5, [0.86, 0.22, 0.20, 1]);
-      buildingsBuilder.addBox(nav.x, 7.5, nav.y, 0.6, 15, 0.6, [0.92, 0.94, 0.96, 1]);
-      worldLightsBuilder.addBox(nav.x, 15.3, nav.y, 0.9, 0.9, 0.9, [1.0, 0.15, 0.15, 1]);
-    }
-  });
 
   const WINDSOCK_POS = { x: -340, z: 105 };
   buildingsBuilder.addBox(WINDSOCK_POS.x, 4.5, WINDSOCK_POS.z, 0.35, 9, 0.35, [0.88, 0.90, 0.92, 1]);
