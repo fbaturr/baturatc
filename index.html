@@ -303,6 +303,7 @@
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
+          <button type="button" class="act-btn act-strips" id="btnJoinShared">Radara Ortak Ol</button>
           <!-- BATURATC-GIZLI: Kule Kur butonu -->
           <button type="button" class="act-btn act-tower" id="btnHostTower" hidden>Kule Kur</button>
           <!-- BATURATC-GIZLI: Strip Kur butonu -->
@@ -321,7 +322,6 @@
         <div class="pov-stack">
           <button type="button" class="act-btn act-tower" id="btnJoinTower">Kule Bakış Açısı</button>
           <button type="button" class="act-btn act-radar" id="btnJoinRadar">Radar Bakış Açısı</button>
-          <button type="button" class="act-btn act-strips" id="btnJoinShared">Radara Ortak Ol</button>
           <!-- BATURATC-GIZLI: Strip Olarak Katıl butonu -->
           <button type="button" class="act-btn act-strips" id="btnJoinStrips" hidden>Strip Olarak Katıl</button>
         </div>
@@ -481,6 +481,7 @@
       }
       saveHost(code);
       try { sessionStorage.setItem('baturatc_freshRoom', code); } catch (_) { /* yoksay */ }
+      allowControl(code);
       location.href = `./radar.html?room=${encodeURIComponent(code)}&host=1`;
     });
 
@@ -518,9 +519,35 @@
       location.href = `./radar.html?room=${encodeURIComponent(code)}&view=1`;
     });
 
-    document.getElementById('btnJoinShared').addEventListener('click', () => {
-      const code = cleanCode(inpJoin.value);
-      if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
+    // Radara ortak ol: yalnızca kurulu odaya, şifreyle
+    const PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2 = '22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2';
+    function allowControl(code) {
+      try { sessionStorage.setItem('baturatc_auth', code.toLowerCase()); } catch (_) { /* yoksay */ }
+    }
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('');
+    }
+    function warnHost(text) {
+      hostWarn.textContent = text;
+      hostWarn.hidden = false;
+    }
+
+    const btnShared = document.getElementById('btnJoinShared');
+    btnShared.addEventListener('click', async () => {
+      const code = cleanCode(inpHost.value);
+      hostWarn.hidden = true;
+      if (!code) { warnHost('Oda kodunu gir.'); inpHost.focus(); return; }
+      btnShared.disabled = true;
+      btnShared.textContent = 'Kontrol…';
+      const exists = await roomExists(code);
+      btnShared.disabled = false;
+      btnShared.textContent = 'Radara Ortak Ol';
+      if (!exists) { warnHost(`${code} diye bir oda yok.`); return; }
+      const pass = prompt('Şifre:');
+      if (pass === null) return;
+      if (await sha256(pass.trim()) !== PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2) { warnHost('Şifre yanlış.'); return; }
+      allowControl(code);
       location.href = `./radar.html?room=${encodeURIComponent(code)}`;
     });
 
