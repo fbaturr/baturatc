@@ -283,13 +283,33 @@
       .zulu-clock-pill { grid-row: 2; }
       .cards-grid { grid-template-columns: 1fr; }
     }
+
+    .code-pass-row { display: flex; gap: 8px; }
+    .code-pass-row input { flex: 1 1 0; min-width: 0; width: 100%; padding-left: 6px; padding-right: 6px; }
+    .code-pass-row input::placeholder { font-size: 11px; letter-spacing: 0; }
+    .user-row { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 16px 0; }
+    .user-row input { width: min(280px, 100%); padding: 12px; text-align: center; font: inherit; font-weight: 700; color: #2f4043; background: #fffdf9; border: 1px solid #d8ccbb; border-radius: 10px; }
+    #nameWarn { font-size: 12.5px; font-weight: 600; color: #b91c1c; }
+
+    #srvBox { position: fixed; top: 10px; left: 10px; z-index: 50; width: 220px; max-height: 60vh; overflow: auto; padding: 12px; border: 1px solid rgba(216,204,187,.8); border-radius: 14px; background: rgba(255,253,249,.92); backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(47,64,67,.14); color: #2f4043; font-size: 12.5px; }
+    #srvBox:not([open]) { width: auto; }
+    #srvBox summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; list-style: none; }
+    #srvBox summary::-webkit-details-marker { display: none; }
+    #srvBox summary::after { content: "▾"; margin-left: auto; opacity: .5; }
+    #srvBox:not([open]) summary::after { content: "▸"; }
+    .srv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+    #srvList { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .srv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: #f4eee4; font-weight: 700; }
+    .srv-row span:last-child { font-size: 11px; font-weight: 600; opacity: .65; }
+    #btnShowPass { width: 100%; margin-top: 10px; padding: 7px; font: inherit; font-size: 12px; font-weight: 600; color: #2f4043; background: transparent; border: 1px solid #d8ccbb; border-radius: 9px; cursor: pointer; }
+    #btnShowPass:hover { background: #f4eee4; }
   </style>
 </head>
 <body>
-  <details id="srvBox" open style="position:fixed;top:8px;left:8px;z-index:50;max-width:220px;max-height:60vh;overflow:auto;padding:8px 10px;border:1px solid #d8ccbb;border-radius:10px;background:#fbf8f2;color:#2f4043;font-size:12.5px">
-    <summary style="cursor:pointer;font-weight:700">Aktif Serverlar</summary>
+  <details id="srvBox" open>
+    <summary><span class="srv-dot"></span>Aktif Serverlar</summary>
     <div id="srvList">Aranıyor…</div>
-    <button type="button" id="btnShowPass" style="margin-top:6px;font-size:12px;cursor:pointer">Şifreleri göster</button>
+    <button type="button" id="btnShowPass">Şifreleri göster</button>
   </details>
   <div class="hub-shell">
     <div class="hub-top">
@@ -303,11 +323,9 @@
     <section class="online-boxes">
       <div class="room-box">
         <h3>KURUCU</h3>
-        <div class="room-input-row">
+        <div class="room-input-row code-pass-row">
           <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
-        </div>
-        <div class="room-input-row">
-          <input type="password" id="inpHostPass" maxlength="20" placeholder="ŞİFRE (isteğe bağlı)" autocomplete="new-password" />
+          <input type="password" id="inpHostPass" maxlength="20" placeholder="ŞİFRE (istersen)" autocomplete="new-password" />
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
@@ -324,8 +342,9 @@
 
       <div class="room-box">
         <h3>MİSAFİR</h3>
-        <div class="room-input-row">
+        <div class="room-input-row code-pass-row">
           <input type="text" id="inpJoinRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
+          <input type="password" id="inpJoinPass" maxlength="20" placeholder="ŞİFRE (varsa)" autocomplete="new-password" />
         </div>
         <div class="pov-stack">
           <button type="button" class="act-btn act-tower" id="btnJoinTower">Kule Bakış Açısı</button>
@@ -335,6 +354,11 @@
         </div>
       </div>
     </section>
+
+    <div class="user-row">
+      <input type="text" id="inpUserName" maxlength="20" placeholder="KULLANICI ADI" autocomplete="nickname" />
+      <p id="nameWarn" role="alert" hidden>Kullanıcı adını yaz.</p>
+    </div>
 
     <!-- BATURATC-GIZLI: Tek cihaz / yerel mod kartları (Kule POV, Radar, Strip Holder, Çift Ekran). Açmak için alttaki div'den `hidden` özelliğini kaldır. -->
     <div class="cards-grid" hidden>
@@ -523,14 +547,16 @@
     document.getElementById('btnJoinTower').addEventListener('click', async () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
-      if (!askName() || !(await askRoomPass(code))) return;
+      if (!askName()) return;
+      saveRoomPass();
       location.href = `./tower.html?room=${encodeURIComponent(code)}`;
     });
 
     document.getElementById('btnJoinRadar').addEventListener('click', async () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
-      if (!askName() || !(await askRoomPass(code))) return;
+      if (!askName()) return;
+      saveRoomPass();
       location.href = `./radar.html?room=${encodeURIComponent(code)}&view=1`;
     });
 
@@ -539,13 +565,15 @@
     function allowControl(code) {
       try { sessionStorage.setItem('baturatc_auth', code.toLowerCase()); } catch (_) { /* yoksay */ }
     }
-    // Listede görünecek isim (vazgeçilirse null)
+    // Listede görünecek isim (boşsa false)
+    const inpName = document.getElementById('inpUserName');
+    const nameWarn = document.getElementById('nameWarn');
+    try { inpName.value = sessionStorage.getItem('baturatc_name') || ''; } catch (_) { /* yoksay */ }
+    inpName.addEventListener('input', () => { nameWarn.hidden = true; });
     function askName() {
-      let old = '';
-      try { old = sessionStorage.getItem('baturatc_name') || ''; } catch (_) { /* yoksay */ }
-      const name = prompt('Adın:', old);
-      if (name === null || !name.trim()) return false;
-      try { sessionStorage.setItem('baturatc_name', name.trim().slice(0, 20)); } catch (_) { /* yoksay */ }
+      const name = inpName.value.trim();
+      if (!name) { nameWarn.hidden = false; inpName.focus(); return false; }
+      try { sessionStorage.setItem('baturatc_name', name.slice(0, 20)); } catch (_) { /* yoksay */ }
       return true;
     }
     async function sha256(text) {
@@ -602,16 +630,8 @@
         peer.on('error', (e) => { if (e.type !== 'peer-unavailable') done(); });
       });
     }
-    async function askRoomPass(code) {
-      const rooms = await queryRooms('').catch(() => []);
-      const room = rooms.find((r) => r.code.toLowerCase() === code.toLowerCase());
-      let pass = '';
-      if (!room || room.hasPass) {
-        pass = prompt(room ? 'Oda şifresi:' : 'Oda şifresi (yoksa boş bırak):');
-        if (pass === null) return false;
-      }
-      try { sessionStorage.setItem('baturatc_pass', pass.trim()); } catch (_) { /* yoksay */ }
-      return true;
+    function saveRoomPass() {
+      try { sessionStorage.setItem('baturatc_pass', document.getElementById('inpJoinPass').value.trim()); } catch (_) { /* yoksay */ }
     }
     async function refreshRooms() {
       const list = document.getElementById('srvList');
@@ -619,7 +639,12 @@
       list.textContent = rooms.length ? '' : 'Aktif oda yok';
       rooms.forEach((r) => {
         const row = document.createElement('div');
-        row.textContent = `${r.code} — ${!r.hasPass ? 'şifresiz' : r.admin ? r.pass : '••••••'}`;
+        row.className = 'srv-row';
+        [r.code, !r.hasPass ? 'şifresiz' : r.admin ? r.pass : '••••••'].forEach((t) => {
+          const part = document.createElement('span');
+          part.textContent = t;
+          row.appendChild(part);
+        });
         list.appendChild(row);
       });
       if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; alert('Kod yanlış.'); }
