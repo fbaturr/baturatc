@@ -5670,6 +5670,16 @@
       window.addEventListener('beforeunload', persistSave);
     }
 
+    // Ağ devri için durumu dışa / içe aktarma
+    function exportState() {
+      persistSave();
+      try { return JSON.parse(localStorage.getItem(PERSIST_KEY)); } catch (_e) { return null; }
+    }
+    function importState(st) {
+      try { localStorage.setItem(PERSIST_KEY, JSON.stringify(Object.assign({}, st, { savedAt: Date.now() }))); } catch (_e) {}
+      persistRestore();
+    }
+
     loadDefaultScenario();
     resetHistoryTimeline();
     persistRestore();
@@ -5687,7 +5697,9 @@
       tick,
       loadDefaultScenario,
       serializeSnapshot,
-      computeZTime
+      computeZTime,
+      exportState,
+      importState
     };
   }
 
@@ -5836,198 +5848,237 @@
 
       loadPeerJsScript()
         .then(() => {
-          if (wantsHost) {
-            startWebRtcHost(roomCode);
-          } else {
-            startWebRtcGuest(roomCode);
-          }
+          // host=1: önce odada yaşayan kurucu var mı bakılır, yoksa hemen kurulur
+          startWebRtcGuest(roomCode, null, 0, 0, wantsHost);
         })
         .catch((err) => {
           onStatus({ connected: false, mode: 'error', roomCode, label: err.message });
           onMessage({ type: 'COMMAND_ERROR', message: err.message });
         });
 
-      function startWebRtcHost(code) {
-        const world = root.SIM_ENGINE.createSimulationWorld();
-        const remoteConns = new Map(); // conn -> { role }
-        const peerId = roomToPeerId(code);
+      // Bağlantı dayanıklılığı: kurucunun interneti giderse kalanlardan biri simülasyonu devralır.
+      const SLOTS = 3; // oda için yedek kimlikler (ölü kurucunun kimliği sunucuda bir süre dolu kalır)
+      const slotId = (code, i) => roomToPeerId(code) + (i ? `-y${i}` : '');
+      const opts = () => ({ config: { iceServers: ICE_SERVERS } });
 
-        const peer = new root.Peer(peerId, {
-          config: { iceServers: ICE_SERVERS }
-        });
+      // state: devralınan simülasyon (yoksa yeni/yenilenen oturum)
+      function startWebRtcHost(code, state, slot, onTaken) {
+        const peer = new root.Peer(slotId(code, slot), opts());
+        const remoteConns = new Map(); // conn -> { role, seen }
+        let world = null;
+        let stopTicker = () => {};
+        let lostNet = false;
+        let done = false;
+        let timer = null;
 
         function getCounts() {
-          let tower = role === 'tower' ? 1 : 0;
-          let radar = role === 'radar' ? 1 : 0;
-          let strips = role === 'strips' ? 1 : 0;
-          for (const info of remoteConns.values()) {
-            if (info.role === 'tower') tower++;
-            else if (info.role === 'radar') radar++;
-            else if (info.role === 'strips') strips++;
-          }
-          return { total: 1 + remoteConns.size, tower, radar, strips };
+          const c = { total: 1 + remoteConns.size, tower: 0, radar: 0, strips: 0 };
+          if (c[role] !== undefined) c[role]++;
+          for (const info of remoteConns.values()) if (c[info.role] !== undefined) c[info.role]++;
+          return c;
         }
-
+        const safeSend = (conn, data) => { if (conn.open) { try { conn.send(data); } catch (_e) {} } };
+        function broadcast(data) { for (const conn of remoteConns.keys()) safeSend(conn, data); }
         function broadcastSnapshot() {
           const snap = world.serializeSnapshot(getCounts());
           onMessage(snap);
-          for (const conn of remoteConns.keys()) {
-            if (conn.open) {
-              try { conn.send(snap); } catch (_e) {}
-            }
-          }
+          broadcast(snap);
         }
-
-        function handleActionFromAnyClient(msg, replyCallback) {
-          if (msg.type === 'REGISTER_ROLE') return;
+        // Yedek durum + devralma sırası (0, 1, 2 ...)
+        function sendBackup() {
+          const st = world.exportState();
+          if (!st) return;
+          let rank = 0;
+          for (const conn of remoteConns.keys()) safeSend(conn, { type: 'STATE_BACKUP', state: st, rank: rank++, slot });
+        }
+        function handleAction(msg, reply) {
           const res = world.applyAction(msg);
-          if (res && res.reply && replyCallback) {
-            replyCallback(res.reply);
-          }
+          if (res && res.reply && reply) reply(res.reply);
           broadcastSnapshot();
         }
-
-        // Local host actions go straight to in-browser SIM_ENGINE
-        sendFn = (msg) => {
-          handleActionFromAnyClient(msg, (reply) => onMessage(reply));
-        };
-
-        let lastTick = performance.now();
-        const stopTicker = createSteadyTicker(40, () => {
-          const now = performance.now();
-          const dt = Math.min(0.1, (now - lastTick) / 1000);
-          lastTick = now;
-          world.tick(dt);
-          broadcastSnapshot();
-        });
+        function stop() {
+          done = true;
+          stopTicker();
+          clearInterval(timer);
+          root.removeEventListener('offline', onOffline);
+          root.removeEventListener('online', onOnline);
+          try { peer.destroy(); } catch (_e) {}
+        }
+        // İnternet geri geldi: başkası devraldıysa ona katıl, kimse yoksa kendi durumunla devam et
+        function rejoin() {
+          if (done) return;
+          const st = world.exportState();
+          stop();
+          startWebRtcGuest(code, st, 0, slot);
+        }
+        function onOffline() { lostNet = true; onStatus({ connected: false, mode: 'webrtc-host', roomCode: code, label: `İNTERNET YOK (${code})` }); }
+        function onOnline() { if (lostNet) setTimeout(rejoin, 1500); }
 
         peer.on('open', () => {
-          onStatus({
-            connected: true,
-            mode: 'webrtc-host',
-            roomCode: code,
-            label: `ONLINE ODA (KURUCU): ${code}`
+          if (done) return;
+          if (world) { // sinyal sunucusuna yeniden bağlandı
+            if (lostNet) rejoin();
+            else onStatus({ connected: true, mode: 'webrtc-host', roomCode: code, label: `ONLINE ODA (KURUCU): ${code}` });
+            return;
+          }
+          world = root.SIM_ENGINE.createSimulationWorld();
+          if (state) world.importState(state);
+          sendFn = (msg) => handleAction(msg, (r) => onMessage(r));
+          let lastTick = performance.now();
+          let ticks = 0;
+          stopTicker = createSteadyTicker(40, () => {
+            const now = performance.now();
+            const dt = Math.min(0.1, (now - lastTick) / 1000);
+            lastTick = now;
+            world.tick(dt);
+            broadcastSnapshot();
+            if (++ticks % 25 === 0) sendBackup();
           });
+          timer = setInterval(() => {
+            for (const [conn, info] of remoteConns) {
+              if (Date.now() - info.seen > 10000) { // sessiz kopma
+                remoteConns.delete(conn);
+                try { conn.close(); } catch (_e) {}
+                if (!remoteConns.size) lostNet = true;
+              }
+            }
+            if (peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (_e) {} }
+          }, 3000);
+          root.addEventListener('offline', onOffline);
+          root.addEventListener('online', onOnline);
+          onStatus({ connected: true, mode: 'webrtc-host', roomCode: code, label: `ONLINE ODA (KURUCU): ${code}` });
           broadcastSnapshot();
         });
 
         peer.on('connection', (conn) => {
-          remoteConns.set(conn, { role: 'unknown' });
-
-          conn.on('open', () => {
-            try { conn.send(world.serializeSnapshot(getCounts())); } catch (_e) {}
-          });
-
+          if (!world) return;
+          remoteConns.set(conn, { role: 'unknown', seen: Date.now() });
+          lostNet = false;
+          conn.on('open', () => { safeSend(conn, world.serializeSnapshot(getCounts())); sendBackup(); });
           conn.on('data', (data) => {
-            if (!data || typeof data !== 'object') return;
+            const info = remoteConns.get(conn);
+            if (done || !info || !data || typeof data !== 'object') return;
+            info.seen = Date.now();
+            if (data.type === 'PING') return;
             if (data.type === 'REGISTER_ROLE') {
-              remoteConns.set(conn, { role: data.role || 'unknown' });
+              info.role = data.role || 'unknown';
               broadcastSnapshot();
               return;
             }
-            handleActionFromAnyClient(data, (reply) => {
-              if (conn.open) conn.send(reply);
-            });
+            handleAction(data, (r) => safeSend(conn, r));
           });
-
-          const cleanup = () => {
-            remoteConns.delete(conn);
-            broadcastSnapshot();
-          };
+          const cleanup = () => { if (!done && remoteConns.delete(conn)) broadcastSnapshot(); };
           conn.on('close', cleanup);
           conn.on('error', cleanup);
         });
 
         peer.on('error', (err) => {
-          // If Host opened a second tab on same device (e.g. Dual view or new tab), seamlessly join existing Host!
-          if (err && err.type === 'unavailable-id') {
-            stopTicker();
-            try { peer.destroy(); } catch (_e) {}
-            startWebRtcGuest(code);
-          } else {
-            onStatus({
-              connected: true,
-              mode: 'webrtc-host',
-              roomCode: code,
-              label: `ODA AKTİF (${code})`
-            });
-          }
+          if (done || !err || err.type !== 'unavailable-id') return; // diğer hatalarda simülasyon sürer
+          const st = world ? world.exportState() : state;
+          stop();
+          if (onTaken) onTaken(st);
+          else startWebRtcGuest(code, st, 0, slot);
         });
       }
 
-      function startWebRtcGuest(code) {
-        const peer = new root.Peer({
-          config: { iceServers: ICE_SERVERS }
-        });
-        let activeConn = null;
-        let retryTimer = null;
+      // Kurucuyu yedek kimliklerde arar; bulunamazsa sırası gelince devralır
+      function startWebRtcGuest(code, state, rank, claimSlot, fresh) {
+        let backup = state || null;
+        let myRank = rank || 0;
+        let claim = claimSlot || 0;
+        let peer = null;
+        let conn = null;
+        let slot = 0;
+        let misses = 0;
+        let done = false;
+        let attemptAt = 0;
+        let lostAt = Date.now();
+        let live = false;
 
-        function connectToHost() {
-          if (peer.destroyed) { startWebRtcGuest(code); return; }
-          if (peer.disconnected) { try { peer.reconnect(); } catch (_e) {} }
-          try { if (activeConn && activeConn !== null) activeConn.close(); } catch (_e) {}
-          const conn = peer.connect(roomToPeerId(code), { reliable: true });
-          activeConn = conn;
+        sendFn = (msg) => { if (conn && conn.open) conn.send(msg); };
+        const searching = () => onStatus({ connected: false, mode: 'webrtc-guest', roomCode: code, label: `YENİDEN BAĞLANILIYOR (${code})...` });
 
-          conn.on('open', () => {
-            onStatus({
-              connected: true,
-              mode: 'webrtc-guest',
-              roomCode: code,
-              label: `ONLINE ODA: ${code}`
-            });
-            conn.send({ type: 'REGISTER_ROLE', role });
+        function finish() {
+          done = true;
+          clearInterval(watchdog);
+          try { peer.destroy(); } catch (_e) {}
+        }
+        function takeOver() {
+          finish();
+          const rk = myRank;
+          startWebRtcHost(code, backup, claim % SLOTS, (st) => startWebRtcGuest(code, st, rk, claim + 1, fresh));
+        }
+        function miss() {
+          if (done) return;
+          conn = null;
+          attemptAt = 0;
+          slot = (slot + 1) % SLOTS;
+          misses++;
+          if (misses < SLOTS) { connect(); return; }
+          misses = 0;
+          // İlk açılışta oda boşsa kurucu hemen başlar; kopmada sıra bekleyerek devralınır
+          if (fresh && !backup) takeOver();
+          else if (backup && Date.now() - lostAt > 2000 + myRank * 5000) takeOver();
+        }
+        function lost() {
+          live = false;
+          lostAt = Date.now();
+          slot = claim % SLOTS;
+          misses = 0;
+          conn = null;
+          attemptAt = 0;
+          searching();
+        }
+        function connect() {
+          if (done || !peer.open) return;
+          attemptAt = Date.now();
+          const c = peer.connect(slotId(code, slot), { reliable: true });
+          conn = c;
+          c.on('open', () => {
+            if (done || conn !== c) return;
+            live = true;
+            misses = 0;
+            lastMsgAt = Date.now();
+            onStatus({ connected: true, mode: 'webrtc-guest', roomCode: code, label: `ONLINE ODA: ${code}` });
+            c.send({ type: 'REGISTER_ROLE', role });
           });
-
-          conn.on('data', (msg) => {
-            if (msg && typeof msg === 'object') {
-              onMessage(msg);
+          c.on('data', (msg) => {
+            if (done || conn !== c || !msg || typeof msg !== 'object') return;
+            if (msg.type === 'STATE_BACKUP') {
+              backup = msg.state;
+              myRank = msg.rank;
+              claim = msg.slot + 1;
+              lastMsgAt = Date.now();
+              return;
             }
+            onMessage(msg);
           });
-
-          const scheduleRetry = () => {
-            if (activeConn !== conn) return; // eski bağlantının kapanışı yeni denemeyi bozmasın
-            onStatus({
-              connected: false,
-              mode: 'webrtc-guest',
-              roomCode: code,
-              label: `YENİDEN BAĞLANILIYOR (${code})...`
-            });
-            clearTimeout(retryTimer);
-            retryTimer = setTimeout(connectToHost, 2000);
-          };
-          conn.__retry = scheduleRetry;
-
-          conn.on('close', scheduleRetry);
-          conn.on('error', scheduleRetry);
+          const drop = () => { if (!done && conn === c) { if (live) lost(); else miss(); } };
+          c.on('close', drop);
+          c.on('error', drop);
+        }
+        function createPeer() {
+          peer = new root.Peer(opts());
+          peer.on('open', () => { if (!conn) connect(); });
+          peer.on('disconnected', () => { if (!done && !peer.destroyed) { try { peer.reconnect(); } catch (_e) {} } });
+          peer.on('error', (err) => { if (!done && !live && err && err.type === 'peer-unavailable') miss(); });
         }
 
-        sendFn = (msg) => {
-          if (activeConn && activeConn.open) {
-            activeConn.send(msg);
-          }
-        };
-
-        peer.on('open', connectToHost);
-        peer.on('disconnected', () => {
-          onStatus({ connected: false, mode: 'webrtc-guest', roomCode: code, label: `YENİDEN BAĞLANILIYOR (${code})...` });
-          try { peer.reconnect(); } catch (_e) {}
-        });
-        peer.on('error', () => {
-          onStatus({ connected: false, mode: 'webrtc-guest', roomCode: code, label: `YENİDEN BAĞLANILIYOR (${code})...` });
-          clearTimeout(retryTimer);
-          retryTimer = setTimeout(connectToHost, 2200);
-        });
-
-        // Sessiz kopma: host'tan 6 sn veri gelmezse bağlantıyı düşür ve yeniden dene
+        let ticks = 0;
         const watchdog = setInterval(() => {
-          if (peer.destroyed) { clearInterval(watchdog); return; }
-          if (activeConn && activeConn.open && Date.now() - lastMsgAt > 6000) {
-            lastMsgAt = Date.now();
-            try { activeConn.close(); } catch (_e) {}
-            if (activeConn.__retry) activeConn.__retry();
+          if (done) return;
+          const now = Date.now();
+          if (live) {
+            if (now - lastMsgAt > 4000) { const c = conn; lost(); try { c.close(); } catch (_e) {} }
+            else if (++ticks % 2 === 0 && conn.open) conn.send({ type: 'PING' });
+            return;
           }
-        }, 2000);
+          if (peer.destroyed) { createPeer(); return; }
+          if (peer.disconnected) { try { peer.reconnect(); } catch (_e) {} return; }
+          if (attemptAt) { if (now - attemptAt > 4000) { const c = conn; miss(); try { c.close(); } catch (_e) {} } }
+          else connect();
+        }, 1000);
+        createPeer();
       }
 
       return {
