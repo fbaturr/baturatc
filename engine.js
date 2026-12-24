@@ -662,8 +662,8 @@
     { id: 'AX_03R_10NM', dashed: true, longRange: true, points: [[-D_10NM - 1875, 0], [-PAT_X, 0]] },
     { id: 'AX_21R_10NM', dashed: true, longRange: true, points: [[PAT_X, -210], [D_10NM + 1875, -210]] },
     { id: 'AX_21L_10NM', dashed: true, longRange: true, points: [[PAT_X, 0], [D_10NM + 1875, 0]] },
-    { id: 'AX_TOP_10NM', dashed: true, longRange: true, points: [[0, -D_10NM], [0, -PAT_Y]] },
-    { id: 'AX_BOT_10NM', dashed: true, longRange: true, points: [[0, PAT_Y], [0, D_10NM]] }
+    { id: 'AX_TOP_10NM', dashed: true, longRange: true, points: [[0, -105 - (D_10NM + 1875)], [0, -PAT_Y]] },
+    { id: 'AX_BOT_10NM', dashed: true, longRange: true, points: [[0, PAT_Y], [0, -105 + (D_10NM + 1875)]] }
   ];
 
   const WAYPOINTS = [];
@@ -921,6 +921,9 @@
   addAir('E_21R_5NM', '21R 5 NM (KUZEY)', RING5_X(-210), -210, 1350, 'outer_nm');
   addAir('E_21R_10NM', '21R 10 NM (KUZEY)', 1875 + D_10NM, -210, 2600, 'outer_nm');
 
+  // 10 NM çemberinin dışındaki batı/doğu noktaları (kuzey/güney 10 NM noktaları gibi)
+  addAir('N_11NM', 'BATI 11 NM', 0, -105 - (D_10NM + 1875), 2600, 'outer_nm');
+  addAir('S_11NM', 'DOĞU 11 NM', 0, -105 + (D_10NM + 1875), 2600, 'outer_nm');
   addAir('N_5NM', 'BATI 5 NM', 0, -D_5NM, 1350, 'outer_nm');
   addAir('N_10NM', 'BATI 10 NM', 0, -D_10NM, 2600, 'outer_nm');
 
@@ -2339,9 +2342,12 @@
         // 10 NM'in içinden dışına çıkan havadaki uçak: kontrol dışı
         const d = Math.hypot(ac.x, ac.y + 105);
         const orbiting = ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT' || ac.activeCommand === 'HOLD';
+        const outward = ac._prevD10 !== undefined && d > ac._prevD10;
+        ac._prevD10 = d;
         if (ac.z > 20) {
-          if (d < 18520 - 150) { ac.wasIn10Nm = true; ac.oocAlerted = false; }
-          else if (!orbiting && d > 18520 && ac.wasIn10Nm && !ac.oocAlerted) {
+          if (orbiting && d > 18520 - 150) ac.wasIn10Nm = false; // çember kenarındaki orbit "içeride" sayılmaz
+          else if (d < 18520 - 150) { ac.wasIn10Nm = true; ac.oocAlerted = false; }
+          else if (!orbiting && outward && d > 18520 && ac.wasIn10Nm && !ac.oocAlerted) {
             ac.oocAlerted = true;
             ac.wasIn10Nm = false;
             pushAlert('ooc', ac.callsign, `${ac.callsign} OUT OF CONTROL!`);
@@ -4763,8 +4769,8 @@
       const ALL_ICAO = Object.keys(AIRPORT_TABLE);
       const arrivalOrigin = {};
       // Kuzey ve güney: uzun yaklaşma uçakları (uzak meydanlar), yine de aynı yarım düzlemden gelir
-      arrivalOrigin.N_10NM = pickFor(303, LONG_APPROACH, 90);
-      arrivalOrigin.S_10NM = pickFor(123, LONG_APPROACH, 90);
+      arrivalOrigin.N_11NM = pickFor(303, LONG_APPROACH, 90);
+      arrivalOrigin.S_11NM = pickFor(123, LONG_APPROACH, 90);
       // Batı (03R) ve doğu (21L) düz yaklaşmalar: tüm meydanlardan, yönü uyanlar
       arrivalOrigin.W_03R_10NM = pickFor(213, ALL_ICAO, 55);
       arrivalOrigin.E_21L_10NM = pickFor(33, ALL_ICAO, 55);
@@ -4780,8 +4786,8 @@
         const wp = pick(AIRPORT.WAYPOINTS.filter((w) => w.category === 'stand' && w.apronId === `APRON_${n}`));
         spawn({ rules: 'VFR', origin: 'LTAC', dest: departureDests[n - 1], gate: wp.standNum, waypointId: wp.id });
       }
-      // Havada 4 uçak: 10 NM kuzey, güney, batı, doğu
-      [['N_10NM', Math.PI / 2], ['S_10NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
+      // Havada 4 uçak: 10 NM dışındaki kuzey, güney, batı, doğu noktalarında orbit
+      [['N_11NM', Math.PI / 2], ['S_11NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
         const dac = spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
         assignCommand(dac, 'ORBIT_R', []);
         if (dac.orbitCenter) dac.orbitCenter.noAlert = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme

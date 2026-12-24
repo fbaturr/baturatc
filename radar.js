@@ -1557,11 +1557,8 @@
 
   document.getElementById('btnKillAc').addEventListener('click', () => {
     if (!selectedAircraftId) return;
-    const ac = renderAcMap.get(selectedAircraftId);
-    const cs = ac ? ac.callsign : '';
     sendNet({ type: 'KILL_AIRCRAFT', id: selectedAircraftId });
     deselectAircraft();
-    showToast(`${cs} simülasyondan kaldırıldı (KILL).`);
   });
 
   // ============================================================================
@@ -1589,7 +1586,7 @@
     if (preset === 'area10') {
       camera.x = 0;
       camera.y = -105;
-      camera.scale = Math.max(camera.minScale, Math.min(w / 43500, h / 39500));
+      camera.scale = Math.max(camera.minScale, Math.min(w / 43500, h / 43500));
     } else if (preset === 'area5') {
       camera.x = 0;
       camera.y = -105;
@@ -2319,7 +2316,7 @@
     const w = cssW || window.innerWidth;
     const h = cssH || window.innerHeight - 46;
     const pts = [
-      { s: Math.max(camera.minScale, Math.min(w / 43500, h / 39500)), k: 2.0 },      // 10 NM
+      { s: Math.max(camera.minScale, Math.min(w / 43500, h / 43500)), k: 2.0 },      // 10 NM
       { s: Math.max(camera.minScale, Math.min(w / 22000, h / 20000)), k: 10 / 7 },   // 5 NM
       { s: Math.max(camera.minScale, Math.min(w / 8900, h / 3300)), k: 8 / 7 },      // patern
       { s: Math.min(w / 4250, h / 1450), k: 1.0 }                                    // meydan
