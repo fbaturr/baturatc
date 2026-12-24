@@ -1463,6 +1463,16 @@
     g.fillText(leftName, 0, 0);
     g.restore();
 
+    // Teker koyma bölgesinde lastik izleri
+    for (let i = 0; i < 260; i++) {
+      const right = i % 2 === 1;
+      const at = tc.width * (0.09 + Math.random() * 0.12);
+      const len = tc.width * (0.008 + Math.random() * 0.03);
+      const lane = (i % 4 < 2 ? -1 : 1) * tc.height * (0.07 + Math.random() * 0.07);
+      g.fillStyle = `rgba(8, 9, 11, ${0.08 + Math.random() * 0.16})`;
+      g.fillRect(right ? tc.width - at - len : at, tc.height / 2 + lane, len, Math.max(1, tc.height * 0.012));
+    }
+
     g.save();
     g.translate(tc.width - 128, tc.height / 2);
     g.rotate(-Math.PI / 2);
@@ -1504,9 +1514,9 @@
     const rings = 14;
     const sectors = 28;
     function skyCol(elevSin) {
-      if (elevSin < 0) return [0.58, 0.70, 0.80, 1];
+      if (elevSin < 0) return [0.72, 0.77, 0.80, 1];
       const t = Math.pow(elevSin, 0.55);
-      return [0.64 * (1 - t) + 0.14 * t, 0.78 * (1 - t) + 0.38 * t, 0.91 * (1 - t) + 0.72 * t, 1];
+      return [0.80 * (1 - t) + 0.12 * t, 0.85 * (1 - t) + 0.34 * t, 0.90 * (1 - t) + 0.70 * t, 1];
     }
     for (let r = 0; r < rings; r++) {
       const phi1 = -0.15 + (r / rings) * (Math.PI * 0.65);
@@ -1537,8 +1547,18 @@
     }
   })();
 
-  terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.21, 0.34, 0.20, 1]);
-  terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.21, 0.34, 0.20, 1]);
+  terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.34, 0.37, 0.22, 1]);
+  terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.34, 0.37, 0.22, 1]);
+
+  // Meydan çevresinde tarla parçaları (sabit, meydanın dışında)
+  [[0.38, 0.40, 0.23], [0.45, 0.40, 0.25], [0.27, 0.34, 0.20], [0.40, 0.33, 0.22]].forEach((c, k) => {
+    for (let i = 0; i < 40; i++) {
+      const x = -9000 + ((i * 4 + k) * 1377) % 18000;
+      const z = (i % 2 ? 1 : -1) * (1300 + ((i * 7 + k * 3) * 613) % 7000);
+      const w = 180 + ((i * 97 + k * 41) % 320);
+      terrainBuilder.addQuad([x - w, 0.02, z - w * 0.6], [x - w, 0.02, z + w * 0.6], [x + w, 0.02, z + w * 0.6], [x + w, 0.02, z - w * 0.6], [0, 1, 0], [c[0], c[1], c[2], 1]);
+    }
+  });
 
   for (let i = 0; i < 36; i++) {
     const a1 = (i / 36) * Math.PI * 2;
@@ -1551,7 +1571,7 @@
       [Math.cos(a2) * rIn, 0, Math.sin(a2) * rIn],
       [Math.cos((a1 + a2) * 0.5) * rPeak, hPeak, Math.sin((a1 + a2) * 0.5) * rPeak],
       [0, 0.85, 0.5],
-      [0.36, 0.41, 0.37, 1]
+      [0.42, 0.44, 0.47, 1]
     );
   }
 
@@ -1559,7 +1579,24 @@
 
   // --- REALISTIC CONCRETE APRONS, TAXILANES & FULL ERA SAFETY CLEARANCE ENVELOPES (1000248835.jpg!) ---
   AIRPORT.APRONS.forEach((ap) => {
-    pavementBuilder.addExtrudedPolygon(ap.polygon, 0, 0.05, [0.32, 0.35, 0.39, 1], [0.40, 0.43, 0.47, 1]);
+    pavementBuilder.addExtrudedPolygon(ap.polygon, 0, 0.05, [0.38, 0.39, 0.40, 1], [0.49, 0.50, 0.50, 1]);
+    // Beton plak derzleri (apron sınırına kırpılır)
+    [0, 1].forEach((axis) => {
+      const other = 1 - axis;
+      const vals = ap.polygon.map((p) => p[axis]);
+      for (let c = Math.min(...vals) + 7.5; c < Math.max(...vals); c += 15) {
+        const hits = [];
+        ap.polygon.forEach((a, i) => {
+          const b = ap.polygon[(i + 1) % ap.polygon.length];
+          if ((a[axis] > c) !== (b[axis] > c)) hits.push(a[other] + ((c - a[axis]) / (b[axis] - a[axis])) * (b[other] - a[other]));
+        });
+        hits.sort((p, q) => p - q);
+        for (let i = 0; i + 1 < hits.length; i += 2) {
+          const line = [hits[i], hits[i + 1]].map((v) => (axis === 0 ? [c, v] : [v, c]));
+          worldMarkingsBuilder.addPolylineRibbon(line, 0.22, 0.056, [0.29, 0.31, 0.34, 1]);
+        }
+      }
+    });
     if (ap.taxilanePts && ap.taxilanePts.length > 1) {
       worldMarkingsBuilder.addPolylineRibbon(ap.taxilanePts, 1.05, 0.068, [0.12, 0.14, 0.17, 1]);
       worldMarkingsBuilder.addPolylineRibbon(ap.taxilanePts, 0.58, 0.072, [0.96, 0.78, 0.12, 1]);
@@ -1769,7 +1806,8 @@
 
   // --- TERMINAL BUILDINGS, ELEVATED 3D PASSENGER JETBRIDGES (Clearance for buses underneath!) & FLOODLIGHTS ---
   AIRPORT.BUILDINGS.forEach((b) => {
-    buildingsBuilder.addExtrudedPolygon(b.polygon, 0, b.height, [0.22, 0.35, 0.48, 1], [0.30, 0.36, 0.42, 1]);
+    buildingsBuilder.addExtrudedPolygon(b.polygon, 0, b.height, [0.66, 0.68, 0.70, 1], [0.36, 0.40, 0.45, 1]);
+    buildingsBuilder.addExtrudedPolygon(b.polygon, b.height, b.height + 0.7, [0.86, 0.88, 0.90, 1], [0.30, 0.33, 0.37, 1]);
     if (b.height >= 14) {
       buildingsBuilder.addExtrudedPolygon(b.polygon, b.height * 0.38, b.height * 0.78, [0.14, 0.26, 0.38, 1], [0.30, 0.36, 0.42, 1]);
     }

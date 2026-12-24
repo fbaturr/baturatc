@@ -4158,7 +4158,7 @@
       }
     }
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = '#050b12';
     ctx.fillRect(0, 0, W, H);
 
     // Kareli defter zemini (haritayla birlikte kayar; kapatılabilir)
@@ -4296,7 +4296,7 @@
     // --- FLARED TAXIWAY INTERSECTION FILLETS & TAXIWAYS ---
     if (AIRPORT.TAXIWAY_FILLETS) {
       AIRPORT.TAXIWAY_FILLETS.forEach((poly) => {
-        drawPolygonWorld(poly, '#1f2b36', '#314556', Math.max(1.2, 3.0 * camera.scale));
+        drawPolygonWorld(poly, '#22313f', '#46657f', Math.max(1.2, 3.0 * camera.scale));
       });
     }
 
@@ -4417,11 +4417,11 @@
       const halfH = Math.max(2.5, (rwy.width * 0.5) * camera.scale);
       const rwyLenPx = p2.sx - p1.sx;
 
-      ctx.fillStyle = '#253442';
+      ctx.fillStyle = '#2b4155';
       ctx.fillRect(p1.sx, p1.sy - halfH - 1.5, rwyLenPx, halfH * 2 + 3);
-      ctx.fillStyle = '#2c3b48';
+      ctx.fillStyle = '#1b242e';
       ctx.fillRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
-      ctx.strokeStyle = '#647d94';
+      ctx.strokeStyle = '#8aa6bf';
       ctx.lineWidth = 1.1;
       ctx.strokeRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
 
