@@ -1338,36 +1338,45 @@
 
   // HIZ yazısına basınca elle hız girişi
   let spdPop = null;
-  function closeSpdPop() { if (spdPop) spdPop.remove(); spdPop = null; }
+  function closeSpdPop() { const el = spdPop; spdPop = null; if (el) el.remove(); }
   function openSpdPop() {
     const id = selectedAircraftId;
     if (!id) return;
     closeSpdPop();
     const r = lblSpeedReadout.getBoundingClientRect();
-    spdPop = document.createElement('div');
-    spdPop.className = 'spd-pop';
-    spdPop.innerHTML = '<input type="number" inputmode="numeric" min="0" placeholder="KT"><button type="button">OK</button>';
-    spdPop.style.left = `${Math.max(4, r.left)}px`;
-    spdPop.style.top = `${Math.max(4, r.top - 46)}px`;
-    document.body.appendChild(spdPop);
-    const inp = spdPop.querySelector('input');
-    const apply = () => {
+    const inp = document.createElement('input');
+    spdPop = inp;
+    inp.type = 'number';
+    inp.inputMode = 'numeric';
+    inp.min = 0;
+    inp.max = Number(inpSpeedSlider.max) || 260;
+    inp.value = parseInt(lblSpeedReadout.textContent, 10) || Number(inpSpeedSlider.value) || 0;
+    inp.style.cssText = 'position:fixed;z-index:1000;width:64px;height:30px;box-sizing:border-box;padding:2px 6px;'
+      + 'font:700 14px Consolas,monospace;background:#fff;color:#0f172a;border:2px solid #22c55e;border-radius:4px;';
+    inp.style.left = `${Math.max(4, r.left)}px`;
+    inp.style.top = `${Math.max(4, r.top - 34)}px`;
+    document.body.appendChild(inp);
+    // Enter veya ok tuşları/okçuklar: hızı hemen uygula
+    inp.addEventListener('change', () => {
       const v = Number(inp.value);
-      if (inp.value !== '' && v >= 0) {
-        const kt = Math.min(Number(inpSpeedSlider.max) || 260, Math.round(v));
-        btnAutoSpeed.classList.remove('active');
-        sendNet({ type: 'SET_UNIT_SPEED', id, speedKt: kt });
-      }
-      closeSpdPop();
-    };
-    spdPop.querySelector('button').addEventListener('click', apply);
+      if (inp.value === '' || !(v >= 0)) return;
+      btnAutoSpeed.classList.remove('active');
+      sendNet({ type: 'SET_UNIT_SPEED', id, speedKt: Math.min(Number(inp.max), Math.round(v)) });
+    });
     inp.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.key === 'Enter') apply();
+      if (e.key === 'Enter') { inp.blur(); closeSpdPop(); }
       else if (e.key === 'Escape') closeSpdPop();
     });
     inp.focus();
+    inp.select();
   }
+  // Kutu dışına tıklanınca kapat (blur, yazılan değeri uygular)
+  document.addEventListener('pointerdown', (e) => {
+    if (!spdPop || e.target === spdPop) return;
+    spdPop.blur();
+    closeSpdPop();
+  }, true);
   lblSpeedReadout.addEventListener('click', openSpdPop);
   document.querySelector('.ac-speed-lbl').addEventListener('click', openSpdPop);
   document.getElementById('btnDeselectAc').addEventListener('click', closeSpdPop);
