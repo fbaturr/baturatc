@@ -1052,10 +1052,11 @@
       if (uUseTex < 0.5 && flatGnd && base.g > base.r * 1.5 && base.g > base.b * 2.5) {
         float near = clamp(1.0 - dist / 1800.0, 0.0, 1.0);
         float n = vnoise(vWorldPos.xz * 0.012) * 0.6 + vnoise(vWorldPos.xz * 0.09) * 0.4;
-        float blade = (vnoise(vWorldPos.xz * 1.3) - 0.5) * near;
-        float stripe = step(0.5, fract(vWorldPos.z / 36.0)) * clamp(1.0 - dist / 3500.0, 0.0, 1.0);
+        float soft = vnoise(vWorldPos.xz * 0.004) * 0.65 + vnoise(vWorldPos.xz * 0.019) * 0.35;
+        float grain = (vnoise(vWorldPos.xz * 0.9) - 0.5) * near;
         grass = 1.0;
-        grassCol = vec3(0.150, 0.321, 0.036) * (0.91 + 0.16 * n + 0.22 * blade + 0.025 * stripe);
+        grassCol = mix(vec3(0.20, 0.45, 0.19), vec3(0.32, 0.58, 0.24), smoothstep(0.2, 0.8, soft))
+          * (0.95 + 0.10 * n + 0.08 * grain);
       }
       if (uUseTex > 0.5) {
         vec4 texCol = texture2D(uTex, vUV);
@@ -1586,33 +1587,36 @@
   terrainBuilder.addQuad([-30000, -0.2, -30000], [-30000, -0.2, 30000], [30000, -0.2, 30000], [30000, -0.2, -30000], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
   terrainBuilder.addQuad([-2500, 0.0, -750], [-2500, 0.0, 920], [2500, 0.0, 920], [2500, 0.0, -750], [0, 1, 0], [0.23, 0.43, 0.13, 1]);
 
-  // Dağ sıraları: kırıklı sırt, güneş/gölge yamacı, kar tepeleri (arkada açık, önde koyu)
-  const mtnRnd = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  function mountainRange(radius, count, minH, maxH, lit, shade, snow, seed) {
-    const P = (t, h, r = radius) => [Math.cos((t / count) * Math.PI * 2) * r, h, Math.sin((t / count) * Math.PI * 2) * r];
-    const tri = (a, b, c, col) => terrainBuilder.addTri(a, b, c, [0, 0.85, 0.5], col);
-    const fan = (pts, col) => { for (let k = 1; k < pts.length - 1; k++) tri(pts[0], pts[k], pts[k + 1], col); };
-    const valley = (i) => minH * (0.35 + 0.35 * mtnRnd(seed + (i % count) * 7));
-    for (let i = 0; i < count; i++) {
-      const r = (k) => mtnRnd(seed + i * 13 + k);
-      const v0 = valley(i), v1 = valley(i + 1);
-      const tp = 0.35 + 0.3 * r(1), h = minH + (maxH - minH) * r(2) * r(2) * 1.15;
-      const s1 = [tp * 0.55, v0 + (h - v0) * (0.45 + 0.25 * r(3))];
-      const s2 = [tp + (1 - tp) * 0.45, v1 + (h - v1) * (0.40 + 0.30 * r(4))];
-      const top = P(i + tp, h), foot = P(i + tp + 0.12, 0);
-      const mid = P(i + tp - 0.05, h * 0.55);
-      fan([foot, P(i + 0.22, 0), P(i, v0), P(i + s1[0], s1[1]), top, mid], lit);
-      fan([foot, mid, top, P(i + s2[0], s2[1]), P(i + 1, v1), P(i + 1.22, 0)], shade);
-      if (snow && h > minH + (maxH - minH) * 0.35) {
-        const f = 0.55, down = (p) => P(i + tp + (p[0] - tp) * f, h + (p[1] - h) * f, radius - 80);
-        const t = P(i + tp, h, radius - 80), c = P(i + tp - 0.01, h * 0.80, radius - 80);
-        fan([t, down(s1), P(i + tp - 0.11, h * 0.66, radius - 80), P(i + tp - 0.05, h * 0.78, radius - 80), P(i + tp - 0.02, h * 0.62, radius - 80), c], snow);
-        fan([t, c, P(i + tp + 0.04, h * 0.64, radius - 80), P(i + tp + 0.07, h * 0.78, radius - 80), P(i + tp + 0.13, h * 0.65, radius - 80), down(s2)], [snow[0] * 0.74, snow[1] * 0.78, snow[2] * 0.86, 1]);
-      }
+  // Dağlar: üç puslu katman, yumuşak sırtlar, renk geçişli yamaçlar, akıcı kar örtüsü
+  function mountainRange(radius, base, amp, seed, foot, body, peak, snowLine) {
+    const N = 720;
+    const height = (i) => {
+      const a = (i / N) * Math.PI * 2;
+      const big = 1 - Math.abs(Math.sin(a * 7 + seed + 0.8 * Math.sin(a * 3 + seed)));
+      const mid = 1 - Math.abs(Math.sin(a * 17 + seed * 2.3));
+      const tiny = Math.sin(a * 53 + seed) * 0.6 + Math.sin(a * 97 + seed * 5) * 0.4;
+      return base + amp * (0.62 * Math.pow(big, 1.6) * (0.7 + 0.3 * Math.sin(a * 2 + seed)) + 0.28 * mid + 0.035 * tiny);
+    };
+    const column = (i) => {
+      const a = (i / N) * Math.PI * 2, h = height(i);
+      const slope = Math.max(-1, Math.min(1, (height(i + 3) - height(i - 3)) / (amp * 0.16)));
+      const light = 1 + 0.13 * slope;
+      const snowY = snowLine ? Math.min(h, snowLine + 110 * Math.sin(a * 61) + 70 * Math.sin(a * 139)) : h;
+      const tint = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+      const top = snowLine && h > snowLine ? tint([0.93, 0.95, 1.0], 0.94 + 0.09 * slope) : tint(peak, light);
+      const lv = [[0, foot], [snowY * 0.55, tint(body, light)], [snowY * 0.93, tint(peak, light)], [h, top]];
+      return lv.map(([y, c]) => [Math.cos(a) * radius, y, Math.sin(a) * radius, c]);
+    };
+    const v = (p) => terrainBuilder.pushVert(p[0], p[1], p[2], 0, 0.85, 0.5, p[3][0], p[3][1], p[3][2], 1, 0, 0);
+    for (let i = 0; i < N; i++) {
+      const A = column(i), B = column(i + 1);
+      for (let k = 0; k < 3; k++) [A[k], B[k], B[k + 1], A[k], B[k + 1], A[k + 1]].forEach(v);
     }
   }
-  mountainRange(24500, 34, 900, 2100, [0.55, 0.58, 0.68, 1], [0.40, 0.44, 0.56, 1], [0.97, 0.98, 1.0, 1], 11);
-  mountainRange(21000, 46, 420, 1150, [0.40, 0.39, 0.40, 1], [0.23, 0.25, 0.31, 1], null, 503);
+  const haze = [0.60, 0.72, 0.83];
+  mountainRange(25500, 650, 2500, 1.3, haze, [0.50, 0.60, 0.76], [0.42, 0.50, 0.68], 1700);
+  mountainRange(23000, 320, 1300, 4.1, haze, [0.40, 0.50, 0.63], [0.33, 0.40, 0.54], 0);
+  mountainRange(20500, 160, 620, 2.6, [0.44, 0.56, 0.58], [0.27, 0.40, 0.40], [0.22, 0.32, 0.36], 0);
 
   const worldMarkingsBuilder = new MeshBuilder();
 
