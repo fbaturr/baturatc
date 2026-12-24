@@ -5898,9 +5898,23 @@
         return id;
       } catch (_e) { return Math.random().toString(36).slice(2, 10); }
     }
-    function myName() {
-      try { return sessionStorage.getItem('baturatc_name') || ''; } catch (_e) { return ''; }
+    function read(key) {
+      try { return sessionStorage.getItem(key) || ''; } catch (_e) { return ''; }
     }
+    const myName = () => read('baturatc_name');
+    // Sekmeye özel kimlik: onay ve izin bu sekme için geçerli
+    function myTab() {
+      let id = read('atc_tab');
+      if (!id) { id = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('atc_tab', id); } catch (_e) {} }
+      return id;
+    }
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, '0')).join('');
+    }
+    const PARTNER_HASH = '22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2';
+    const ADMIN_HASH = '021bf5f80949d1dab752e91d662be9f262aa1fbd21a9befc657977b16f4050b9';
+    const DIR_SLOTS = 10;
 
     // ========================================================================
     // MODE 1: ONLINE MULTIPLAYER ROOM (WebRTC P2P — GitHub Pages & Mobile Ready)
@@ -5940,42 +5954,113 @@
         let done = false;
         let timer = null;
 
-        // Ortaklıktan düşürülenler: sayfa yenilense veya kurucu değişse de korunur
-        const BAN_KEY = `baturatc_bans:${code.toLowerCase()}`;
-        let bans = (state && state.bans) || null;
-        if (!bans) { try { bans = JSON.parse(sessionStorage.getItem(BAN_KEY)); } catch (_e) {} }
-        bans = bans || [];
-        const saveBans = () => { try { sessionStorage.setItem(BAN_KEY, JSON.stringify(bans)); } catch (_e) {} };
+        // Oda giriş bilgisi: şifre, onaylananlar, yasaklılar (yenilemede ve devirde korunur)
+        const AUTH_KEY = `baturatc_room:${code.toLowerCase()}`;
+        let auth = (state && state.auth) || null;
+        if (!auth) { try { auth = JSON.parse(sessionStorage.getItem(AUTH_KEY)); } catch (_e) {} }
+        auth = Object.assign({ pass: '', founder: '', approved: [], viewers: [], bans: [] }, auth);
+        const saveAuth = () => { try { sessionStorage.setItem(AUTH_KEY, JSON.stringify(auth)); } catch (_e) {} };
+        saveAuth();
         const sameAs = (b, i) => (b.uid && b.uid === i.uid) || (b.name && i.name && b.name.toLowerCase() === i.name.toLowerCase());
-        const isBanned = (i) => bans.some((b) => sameAs(b, i));
+        const isBanned = (i) => auth.bans.some((b) => sameAs(b, i));
+        const allow = (list, tab) => { if (!list.includes(tab)) list.push(tab); };
+        const members = () => Array.from(remoteConns).filter(([, i]) => i.ok);
 
         function getCounts() {
-          const c = { total: 1 + remoteConns.size, tower: 0, radar: 0, strips: 0 };
+          const c = { total: 1, tower: 0, radar: 0, strips: 0 };
           if (c[role] !== undefined) c[role]++;
-          for (const info of remoteConns.values()) if (c[info.role] !== undefined) c[info.role]++;
-          const radars = Array.from(remoteConns.values()).filter((i) => i.role === 'radar');
-          c.viewer = radars.filter((i) => i.view).length;
+          for (const [, info] of members()) { c.total++; if (c[info.role] !== undefined) c[info.role]++; }
+          const radars = members().filter(([, i]) => i.role === 'radar');
+          c.viewer = radars.filter(([, i]) => i.view).length;
           c.partner = radars.length - c.viewer;
-          c.list = Array.from(remoteConns.values()).filter((i) => i.role !== 'unknown').map((i) => ({
-            uid: i.uid, name: i.name || 'İsimsiz', kind: i.role !== 'radar' ? 'kule' : i.view ? 'izleyici' : 'ortak'
+          c.list = Array.from(remoteConns.values()).filter((i) => i.ok || i.pending).map((i) => ({
+            tab: i.tab, name: i.name || 'İsimsiz',
+            kind: i.pending ? 'bekliyor' : i.role !== 'radar' ? 'kule' : i.view ? 'izleyici' : 'ortak',
+            banned: i.view && isBanned(i)
           }));
-          c.bans = bans;
           return c;
         }
         const safeSend = (conn, data) => { if (conn.open) { try { conn.send(data); } catch (_e) {} } };
-        function broadcast(data) { for (const conn of remoteConns.keys()) safeSend(conn, data); }
+        function broadcast(data) { for (const [conn] of members()) safeSend(conn, data); }
         function broadcastSnapshot() {
           const snap = world.serializeSnapshot(getCounts());
           onMessage(Object.assign({}, snap, { iAmHost: true }));
           broadcast(snap);
         }
+        function admit(conn, info) {
+          info.ok = true;
+          info.pending = false;
+          safeSend(conn, world.serializeSnapshot(getCounts()));
+          sendBackup();
+          broadcastSnapshot();
+        }
+        function register(conn, info, data) {
+          info.role = data.role || 'unknown';
+          info.view = !!data.view;
+          info.uid = String(data.uid || '');
+          info.tab = String(data.tab || '');
+          info.name = String(data.name || '').slice(0, 20);
+          const founder = !!auth.founder && data.founder === auth.founder;
+          if (info.role === 'radar' && !info.view && !founder) {
+            if (data.pass !== PARTNER_HASH) { safeSend(conn, { type: 'DENIED' }); return; }
+            if (isBanned(info)) { allow(auth.viewers, info.tab); saveAuth(); safeSend(conn, { type: 'DEMOTE' }); return; }
+            if (auth.approved.includes(info.tab)) { admit(conn, info); return; }
+            info.pending = true;
+            safeSend(conn, { type: 'PENDING' });
+            broadcastSnapshot();
+            return;
+          }
+          if (founder || !auth.pass || data.pass === auth.pass || auth.viewers.includes(info.tab) || auth.approved.includes(info.tab)) admit(conn, info);
+          else safeSend(conn, { type: 'DENIED' });
+        }
+        // Kurucunun kişiler listesindeki düğmeleri
+        function manage(msg) {
+          for (const [conn, info] of remoteConns) {
+            if (info.tab !== msg.tab) continue;
+            if (msg.type === 'ACCEPT' && info.pending) {
+              allow(auth.approved, info.tab);
+              admit(conn, info);
+            } else if (msg.type === 'REJECT' && info.pending) {
+              info.pending = false;
+              safeSend(conn, { type: 'REJECTED' });
+            } else if (msg.type === 'KICK' && info.ok && !info.view) {
+              if (!isBanned(info)) auth.bans.push({ uid: info.uid, name: info.name });
+              auth.approved = auth.approved.filter((t) => t !== info.tab);
+              allow(auth.viewers, info.tab);
+              info.ok = false;
+              safeSend(conn, { type: 'DEMOTE' });
+            } else if (msg.type === 'UNBAN') {
+              auth.bans = auth.bans.filter((b) => !sameAs(b, info));
+            }
+          }
+          saveAuth();
+          broadcastSnapshot();
+        }
+        // Anasayfadaki "aktif sunucular" listesi için rehber kimliği
+        let dirPeer = null;
+        function openDirectory(i) {
+          if (done || i >= DIR_SLOTS) return;
+          const d = new root.Peer(`ltac-kopya-v1-dir-${i}`, opts());
+          dirPeer = d;
+          d.on('connection', (c) => {
+            c.on('data', async (q) => {
+              if (done || !q) return;
+              const admin = !!q.admin && (await sha256(String(q.admin))) === ADMIN_HASH;
+              safeSend(c, { code, hasPass: !!auth.pass, admin, pass: admin ? auth.pass : undefined });
+            });
+          });
+          d.on('disconnected', () => { if (!done && !d.destroyed) { try { d.reconnect(); } catch (_e) {} } });
+          d.on('error', (err) => {
+            if (err && err.type === 'unavailable-id') { try { d.destroy(); } catch (_e) {} openDirectory(i + 1); }
+          });
+        }
         // Yedek durum + devralma sırası (0, 1, 2 ...)
         function sendBackup() {
           const st = world.exportState();
           if (!st) return;
-          st.bans = bans;
+          st.auth = auth;
           let rank = 0;
-          for (const conn of remoteConns.keys()) safeSend(conn, { type: 'STATE_BACKUP', state: st, rank: rank++, slot });
+          for (const [conn] of members()) safeSend(conn, { type: 'STATE_BACKUP', state: st, rank: rank++, slot });
         }
         function handleAction(msg, reply) {
           const res = world.applyAction(msg);
@@ -5989,6 +6074,7 @@
           root.removeEventListener('offline', onOffline);
           root.removeEventListener('online', onOnline);
           try { peer.destroy(); } catch (_e) {}
+          try { if (dirPeer) dirPeer.destroy(); } catch (_e) {}
         }
         // İnternet geri geldi: başkası devraldıysa ona katıl, kimse yoksa kendi durumunla devam et
         function rejoin() {
@@ -6010,20 +6096,10 @@
           world = root.SIM_ENGINE.createSimulationWorld();
           if (state) world.importState(state);
           sendFn = (msg) => {
-            if (msg.type === 'KICK') {
-              for (const [conn, info] of remoteConns) {
-                if (info.uid !== msg.uid) continue;
-                if (!isBanned(info)) bans.push({ uid: info.uid, name: info.name });
-                safeSend(conn, { type: 'DEMOTE' });
-              }
-              saveBans();
-              broadcastSnapshot();
-            } else if (msg.type === 'UNBAN') {
-              bans = bans.filter((b) => b.uid !== msg.uid);
-              saveBans();
-              broadcastSnapshot();
-            } else handleAction(msg, (r) => onMessage(r));
+            if (['ACCEPT', 'REJECT', 'KICK', 'UNBAN'].includes(msg.type)) manage(msg);
+            else handleAction(msg, (r) => onMessage(r));
           };
+          openDirectory(0);
           let lastTick = performance.now();
           let ticks = 0;
           stopTicker = createSteadyTicker(40, () => {
@@ -6032,7 +6108,10 @@
             lastTick = now;
             world.tick(dt);
             broadcastSnapshot();
-            if (++ticks % 25 === 0) sendBackup();
+            if (++ticks % 25 === 0) {
+              sendBackup();
+              for (const [conn, info] of remoteConns) if (info.pending) safeSend(conn, { type: 'PENDING' });
+            }
           });
           timer = setInterval(() => {
             for (const [conn, info] of remoteConns) {
@@ -6054,22 +6133,14 @@
           if (!world) return;
           remoteConns.set(conn, { role: 'unknown', seen: Date.now() });
           lostNet = false;
-          conn.on('open', () => { safeSend(conn, world.serializeSnapshot(getCounts())); sendBackup(); });
           conn.on('data', (data) => {
             const info = remoteConns.get(conn);
             if (done || !info || !data || typeof data !== 'object') return;
             info.seen = Date.now();
             if (data.type === 'PING') return;
-            if (data.type === 'REGISTER_ROLE') {
-              info.role = data.role || 'unknown';
-              info.view = !!data.view;
-              info.uid = String(data.uid || '');
-              info.name = String(data.name || '').slice(0, 20);
-              if (!info.view && isBanned(info)) safeSend(conn, { type: 'DEMOTE' });
-              broadcastSnapshot();
-              return;
-            }
-            if (info.view || isBanned(info)) return; // izleyici ve düşürülen müdahale edemez
+            if (data.type === 'REGISTER_ROLE') { register(conn, info, data); return; }
+            if (data.type === 'BYE') { remoteConns.delete(conn); broadcastSnapshot(); return; }
+            if (!info.ok || info.view || isBanned(info)) return; // onaysız, izleyici ve düşürülen müdahale edemez
             handleAction(data, (r) => safeSend(conn, r));
           });
           const cleanup = () => { if (!done && remoteConns.delete(conn)) broadcastSnapshot(); };
@@ -6101,6 +6172,13 @@
         let live = false;
 
         sendFn = (msg) => { if (conn && conn.open) conn.send(msg); };
+        root.addEventListener && root.addEventListener('pagehide', () => { if (!done && conn && conn.open) conn.send({ type: 'BYE' }); });
+        let waiting = false;
+        const leave = (text) => {
+          finish();
+          if (root.alert) root.alert(text);
+          if (location.replace) location.replace('./index.html');
+        };
         const searching = () => onStatus({ connected: false, mode: 'webrtc-guest', roomCode: code, label: `YENİDEN BAĞLANILIYOR (${code})...` });
 
         function finish() {
@@ -6145,7 +6223,12 @@
             misses = 0;
             lastMsgAt = Date.now();
             onStatus({ connected: true, mode: 'webrtc-guest', roomCode: code, label: `ONLINE ODA: ${code}` });
-            c.send({ type: 'REGISTER_ROLE', role, view: params.get('view') === '1', uid: myUid(), name: myName() });
+            const view = params.get('view') === '1';
+            c.send({
+              type: 'REGISTER_ROLE', role, view, uid: myUid(), tab: myTab(), name: myName(),
+              founder: read('baturatc_founder'),
+              pass: role === 'radar' && !view ? read('baturatc_partner') : read('baturatc_pass')
+            });
           });
           c.on('data', (msg) => {
             if (done || conn !== c || !msg || typeof msg !== 'object') return;
@@ -6156,6 +6239,10 @@
               lastMsgAt = Date.now();
               return;
             }
+            if (msg.type === 'PENDING') { waiting = true; lastMsgAt = Date.now(); showConnBanner('Kurucunun onayı bekleniyor...', false); return; }
+            if (msg.type === 'DENIED') { leave('Şifre gerekli veya yanlış.'); return; }
+            if (msg.type === 'REJECTED') { leave('Kurucu katılma isteğini kabul etmedi.'); return; }
+            if (waiting && msg.type === 'STATE_UPDATE') { waiting = false; showConnBanner(null); }
             onMessage(msg);
           });
           const drop = () => { if (!done && conn === c) { if (live) lost(); else miss(); } };

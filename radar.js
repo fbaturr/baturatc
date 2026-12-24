@@ -363,49 +363,57 @@
     }
   }
 
-  // Bağlı kişi listesi: "Bağlı" yazısına tıklayınca açılır; düğmeler yalnızca kurucuda
-  let peopleOpen = false;
+  // Bağlı kişi listesi: VARSAYILAN'ın yanındaki KİŞİLER düğmesi; yönetim yalnızca kurucuda
   let peopleSig = '';
-  let peopleMsg = null;
+  let waitingCount = 0;
+  const btnPeople = document.createElement('button');
+  btnPeople.type = 'button';
+  btnPeople.className = 'drawer-toggle-btn';
+  btnPeople.textContent = 'KİŞİLER';
+  document.getElementById('btnQuickDefault').after(btnPeople);
   const peoplePanel = document.createElement('div');
   peoplePanel.className = 'hud-chip hidden';
-  peoplePanel.style.cssText = 'pointer-events:auto;min-width:180px;max-height:40vh;overflow:auto';
-  connClientsBadge.after(peoplePanel);
-  connClientsBadge.style.pointerEvents = 'auto';
-  connClientsBadge.style.cursor = 'pointer';
-  connClientsBadge.title = 'Bağlı kişiler';
-  connClientsBadge.addEventListener('click', () => {
-    peopleOpen = !peopleOpen;
-    peoplePanel.classList.toggle('hidden', !peopleOpen);
+  peoplePanel.style.cssText = 'position:fixed;z-index:1200;min-width:220px;max-height:50vh;overflow:auto';
+  document.body.appendChild(peoplePanel);
+  btnPeople.addEventListener('click', () => {
+    const r = btnPeople.getBoundingClientRect();
+    peoplePanel.style.top = `${r.bottom + 6}px`;
+    peoplePanel.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 260))}px`;
+    peoplePanel.classList.toggle('hidden');
   });
 
   function renderPeople(msg) {
-    const cc = msg.connectedClients;
-    const canManage = !!msg.iAmHost && MY_LABEL === 'KURUCU';
-    const sig = JSON.stringify([cc.list, cc.bans, canManage]);
+    const list = msg.connectedClients.list || [];
+    const canManage = !!msg.iAmHost && !VIEW_ONLY;
+    const sig = JSON.stringify([list, canManage]);
     if (sig === peopleSig) return;
     peopleSig = sig;
+    const waiting = list.filter((p) => p.kind === 'bekliyor').length;
+    btnPeople.textContent = waiting && canManage ? `KİŞİLER (${waiting} bekliyor)` : 'KİŞİLER';
+    if (canManage && waiting > waitingCount) showToast('Ortak olma isteği var: KİŞİLER');
+    waitingCount = waiting;
     peoplePanel.textContent = '';
-    const addRow = (text, btnText, action) => {
+    list.forEach((p) => {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:3px 0';
       const label = document.createElement('span');
-      label.textContent = text;
+      label.textContent = `${p.name} (${p.banned ? 'yasaklı' : p.kind})`;
       row.appendChild(label);
-      if (canManage && btnText) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = btnText;
-        b.addEventListener('click', () => net.send(action));
-        row.appendChild(b);
+      const actions = p.kind === 'bekliyor' ? [['Kabul et', 'ACCEPT'], ['Reddet', 'REJECT']]
+        : p.kind === 'ortak' ? [['İzleyiciye düşür', 'KICK']]
+        : p.banned ? [['Banı kaldır', 'UNBAN']] : [];
+      if (canManage) {
+        actions.forEach(([text, type]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = text;
+          b.addEventListener('click', () => net.send({ type, tab: p.tab }));
+          row.appendChild(b);
+        });
       }
       peoplePanel.appendChild(row);
-    };
-    const list = cc.list || [];
-    const bans = cc.bans || [];
-    list.forEach((p) => addRow(`${p.name} (${p.kind})`, p.kind === 'ortak' ? 'İzleyiciye düşür' : '', { type: 'KICK', uid: p.uid }));
-    bans.forEach((b) => addRow(`${b.name || 'İsimsiz'} (yasaklı)`, 'Banı kaldır', { type: 'UNBAN', uid: b.uid }));
-    if (!list.length && !bans.length) addRow('Kimse bağlı değil');
+    });
+    if (!list.length) peoplePanel.textContent = 'Kimse bağlı değil';
   }
 
   // İzleyici: yalnızca uçak seçilip bilgisi görülür

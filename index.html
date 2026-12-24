@@ -286,6 +286,11 @@
   </style>
 </head>
 <body>
+  <details id="srvBox" open style="position:fixed;top:8px;left:8px;z-index:50;max-width:220px;max-height:60vh;overflow:auto;padding:8px 10px;border:1px solid #d8ccbb;border-radius:10px;background:#fbf8f2;color:#2f4043;font-size:12.5px">
+    <summary style="cursor:pointer;font-weight:700">Aktif Serverlar</summary>
+    <div id="srvList">Aranıyor…</div>
+    <button type="button" id="btnShowPass" style="margin-top:6px;font-size:12px;cursor:pointer">Şifreleri göster</button>
+  </details>
   <div class="hub-shell">
     <div class="hub-top">
       <div class="hub-title">
@@ -300,6 +305,9 @@
         <h3>KURUCU</h3>
         <div class="room-input-row">
           <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
+        </div>
+        <div class="room-input-row">
+          <input type="password" id="inpHostPass" maxlength="20" placeholder="ŞİFRE (isteğe bağlı)" autocomplete="new-password" />
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
@@ -480,7 +488,12 @@
         return;
       }
       saveHost(code);
-      try { sessionStorage.setItem('baturatc_freshRoom', code); } catch (_) { /* yoksay */ }
+      try {
+        const founder = Math.random().toString(36).slice(2);
+        sessionStorage.setItem('baturatc_freshRoom', code);
+        sessionStorage.setItem('baturatc_founder', founder);
+        sessionStorage.setItem(`baturatc_room:${code.toLowerCase()}`, JSON.stringify({ pass: document.getElementById('inpHostPass').value.trim(), founder }));
+      } catch (_) { /* yoksay */ }
       allowControl(code);
       location.href = `./radar.html?room=${encodeURIComponent(code)}&host=1`;
     });
@@ -507,22 +520,22 @@
       });
     });
 
-    document.getElementById('btnJoinTower').addEventListener('click', () => {
+    document.getElementById('btnJoinTower').addEventListener('click', async () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
-      if (!askName()) return;
+      if (!askName() || !(await askRoomPass(code))) return;
       location.href = `./tower.html?room=${encodeURIComponent(code)}`;
     });
 
-    document.getElementById('btnJoinRadar').addEventListener('click', () => {
+    document.getElementById('btnJoinRadar').addEventListener('click', async () => {
       const code = cleanCode(inpJoin.value);
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
-      if (!askName()) return;
+      if (!askName() || !(await askRoomPass(code))) return;
       location.href = `./radar.html?room=${encodeURIComponent(code)}&view=1`;
     });
 
     // Radara ortak ol: yalnızca kurulu odaya, şifreyle
-    const PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2 = '22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2';
+    const PARTNER_HASH = '22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2';
     function allowControl(code) {
       try { sessionStorage.setItem('baturatc_auth', code.toLowerCase()); } catch (_) { /* yoksay */ }
     }
@@ -557,9 +570,10 @@
       if (!exists) { warnHost(`${code} diye bir oda yok.`); return; }
       const pass = prompt('Şifre:');
       if (pass === null) return;
-      if (await sha256(pass.trim()) !== PARTNER_22c91bd3a50a47cc4c1404c77cf3b188f0537a52608d8b1c4343bfcf059f89d2) { warnHost('Şifre yanlış.'); return; }
+      if (await sha256(pass.trim()) !== PARTNER_HASH) { warnHost('Şifre yanlış.'); return; }
       if (!askName()) return;
       allowControl(code);
+      try { sessionStorage.setItem('baturatc_partner', PARTNER_HASH); } catch (_) { /* yoksay */ }
       location.href = `./radar.html?room=${encodeURIComponent(code)}`;
     });
 
@@ -568,6 +582,56 @@
       if (!code) { alert('Lütfen arkadaşının paylaştığı Oda Kodunu gir!'); inpJoin.focus(); return; }
       location.href = `./strips.html?room=${encodeURIComponent(code)}`;
     });
+
+    // Aktif odalar: kurucular 10 rehber kimliğinden birini tutar
+    let adminCode = '';
+    async function queryRooms(admin) {
+      await loadPeer();
+      return new Promise((resolve) => {
+        const found = new Map();
+        const peer = new window.Peer();
+        const done = () => { clearTimeout(timer); peer.destroy(); resolve(Array.from(found.values())); };
+        const timer = setTimeout(done, 5000);
+        peer.on('open', () => {
+          for (let i = 0; i < 10; i++) {
+            const c = peer.connect(`ltac-kopya-v1-dir-${i}`, { reliable: true });
+            c.on('open', () => c.send({ admin }));
+            c.on('data', (r) => { if (r && r.code) found.set(r.code, r); });
+          }
+        });
+        peer.on('error', (e) => { if (e.type !== 'peer-unavailable') done(); });
+      });
+    }
+    async function askRoomPass(code) {
+      const rooms = await queryRooms('').catch(() => []);
+      const room = rooms.find((r) => r.code.toLowerCase() === code.toLowerCase());
+      let pass = '';
+      if (!room || room.hasPass) {
+        pass = prompt(room ? 'Oda şifresi:' : 'Oda şifresi (yoksa boş bırak):');
+        if (pass === null) return false;
+      }
+      try { sessionStorage.setItem('baturatc_pass', pass.trim()); } catch (_) { /* yoksay */ }
+      return true;
+    }
+    async function refreshRooms() {
+      const list = document.getElementById('srvList');
+      const rooms = await queryRooms(adminCode).catch(() => []);
+      list.textContent = rooms.length ? '' : 'Aktif oda yok';
+      rooms.forEach((r) => {
+        const row = document.createElement('div');
+        row.textContent = `${r.code} — ${!r.hasPass ? 'şifresiz' : r.admin ? r.pass : '••••••'}`;
+        list.appendChild(row);
+      });
+      if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; alert('Kod yanlış.'); }
+    }
+    document.getElementById('btnShowPass').addEventListener('click', () => {
+      const code = prompt('Kod:');
+      if (code === null) return;
+      adminCode = code.trim();
+      refreshRooms();
+    });
+    refreshRooms();
+    setInterval(() => { if (!document.hidden) refreshRooms(); }, 15000);
 
     function tickZulu() {
       const now = new Date();
