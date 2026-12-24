@@ -293,7 +293,12 @@
   var autoStopSynced = false;
   var chkAutoTaxiStop = document.getElementById('chkAutoTaxiStop');
 
+  // İzleme modu (?view=1): odaya hiçbir komut gönderilmez
+  const VIEW_ONLY = new URLSearchParams(location.search).get('view') === '1';
+  // Kule ekranından hava ayarı değiştirilebildiği için izleyicide KULE düğmesi de gizlenir
+  if (VIEW_ONLY) { const lk = document.getElementById('linkOpenTower'); if (lk) lk.style.display = 'none'; }
   function sendNet(obj) {
+    if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     net.send(obj);
   }
 
