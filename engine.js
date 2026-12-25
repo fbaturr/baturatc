@@ -459,8 +459,8 @@
       taxilanePts: [
         [-1820, 325], [-1748, 325], [-1676, 325], [-1604, 325], [-1532, 325],
         [-1460, 325], [-1388, 325], [-1316, 325], [-1244, 325], [-1172, 325],
-        [-1086, 338], [-1018, 362], [-952, 392], [-888, 426], [-828, 464],
-        [-772, 504], [-718, 544], [-668, 584], [-622, 624], [-578, 660]
+        [-1086, 338], [-1018, 362], [-952, 392], [-850, 400], [-794, 437],
+        [-741, 481], [-688, 525], [-636, 567], [-583, 608], [-530, 648]
       ],
       polygon: [
         [-1870, 285], [-870, 285], [-800, 268], [-742, 248], [-375, 578], [-658, 759],
@@ -781,25 +781,32 @@
     [119, -674,  688, -622,  624],
     [120, -634,  724, -578,  660]
   ];
-  ap4CurveStands.forEach(([num, sx, sy, pbx, pby]) => addStandAndPushback(num, sx, sy, pbx, pby, 'APRON_4'));
+  // 113–120 ve 201–207 ortak orta taksi yolunu kullanır: hareket noktası = standın yola izdüşümü
+  const ap4Lane = APRONS[0].taxilanePts.slice(-10);
+  const toAp4Lane = (sx, sy) => {
+    let best = null;
+    for (let i = 0; i < ap4Lane.length - 1; i++) {
+      const [ax, ay] = ap4Lane[i], dx = ap4Lane[i + 1][0] - ax, dy = ap4Lane[i + 1][1] - ay;
+      const t = Math.max(0, Math.min(1, ((sx - ax) * dx + (sy - ay) * dy) / (dx * dx + dy * dy)));
+      const x = ax + dx * t, y = ay + dy * t, d = Math.hypot(sx - x, sy - y);
+      if (!best || d < best.d) best = { x, y, d };
+    }
+    return best;
+  };
+  ap4CurveStands.forEach(([num, sx, sy, pbx, pby]) => {
+    const p = num < 113 ? { x: pbx, y: pby } : toAp4Lane(sx, sy);
+    addStandAndPushback(num, sx, sy, p.x, p.y, 'APRON_4');
+  });
 
   // --- APRON 4 NE WING: STANDS 201–207 + SECOND PARALLEL TAXILANE FROM D2-2 -> D2-3 (matching image_d283d2.png!) ---
-  const ap4NeTaxilanePts = [[-890, 330], [-890, 355], [-855, 376]];
   for (let i = 0; i < 7; i++) {
-    const num = 201 + i;
     const t = i / 6;
     // Stands 201..207 spaced ~70m apart along NE edge
     const sx = -755 + t * 310;
     const sy = 295 + t * 280;
-    // Pushback points sit directly on the new 2nd parallel taxilane (84m SW perpendicular)
-    const pbx = Math.round(sx - 84 * 0.670);
-    const pby = Math.round(sy + 84 * 0.742);
-    ap4NeTaxilanePts.push([pbx, pby]);
-    addStandAndPushback(num, sx, sy, pbx, pby, 'APRON_4');
+    const p = toAp4Lane(sx, sy);
+    addStandAndPushback(201 + i, sx, sy, p.x, p.y, 'APRON_4');
   }
-  // Draw the yellow 2nd parallel taxilane for 201–207 AND the D2-2 -> PB113 branch!
-  YELLOW_TAXI_ARCS.push(ap4NeTaxilanePts);
-  YELLOW_TAXI_ARCS.push([[-890, 355], [-922, 376], [-952, 392]]);
 
   // Apron 4 D2/E2 intermediate connector nodes
   addGround('AP4_D2_1', 'D2-1', -890, 270, 'apron');
