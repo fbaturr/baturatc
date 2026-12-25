@@ -2412,7 +2412,18 @@
     'TWY_V2__TWY_V1_1',
     'TWY_V2__TWY_V1_2'
   ]);
+  // "03L/21R noktalarını gizle" açıkken bunlar da gizlenir (pist ve iki pist arası bağlantılar)
+  const HIDE_03L21R_GROUND_IDS = new Set([
+    'R03L_THR__R03L_TDZ_1', 'R03L_TDZ__R03L_E_2', 'R03L_E', 'R03L_E__R03L_D_2', 'R03L_D', 'R03L_D__R03L_C_2', 'R03L_C', 'R03L_C__R03L_B_2', 'R03L_B', 'R03L_B__R03L_F_2', 'R03L_F', 'R21R_TDZ__R21R_THR_1', 'R21R_TDZ__R21R_THR_2', 'N5_1__R21R_THR_1',
+    'TWY_A2_N__R03L_THR_1', 'TWY_A2_N', 'R03R_THR__TWY_A2_N_2',
+    'TWY_E_MID__R03L_E_1', 'TWY_E_MID', 'R03R_E__TWY_E_MID_2',
+    'TWY_D_MID__R03L_D_1', 'TWY_D_MID', 'R03R_D__TWY_D_MID_2',
+    'TWY_C_MID__R03L_C_1', 'TWY_C_MID', 'R03R_C__TWY_C_MID_2',
+    'TWY_B_MID__R03L_B_1', 'TWY_B_MID', 'R03R_B__TWY_B_MID_2',
+    'TWY_F_MID__R03L_F_1', 'TWY_F_MID', 'R03R_F__TWY_F_MID_2'
+  ]);
   function isHiddenGroundDot(wp) {
+    if (hide03L21R && wp.type === 'ground' && HIDE_03L21R_GROUND_IDS.has(wp.id)) return true;
     return wp.type === 'ground' && HIDDEN_GROUND_IDS.has(wp.id) && !(!hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id));
   }
 

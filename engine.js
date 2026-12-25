@@ -737,7 +737,7 @@
   addGround('TWY_B1', 'B1', 1011, 118, 'taxi');
   addGround('TWY_B1_S', 'B1-S', 965, 176, 'taxi');
   addGround('TWY_A1_S2', 'A1-M', 1800, 52, 'taxi');
-  addGround('TWY_A1_S', 'A1-S', 1800, 98, 'taxi');
+  addGround('TWY_A1_S', 'A1-S', 1800, 124, 'taxi');
 
   addGround('A_A2', 'A-A2', -1800, 210, 'taxi');
   addGround('A_W1', 'A-W1', -1490, 210, 'taxi');
@@ -1000,7 +1000,7 @@
   setEntryHeading('TWY_B1_S', Math.atan2(118 - 176, 1011 - 965), '03R');
   setEntryHeading('TWY_B1', Math.atan2(62 - 118, 1002 - 1011), '03R');
   setEntryHeading('TWY_B1_N', Math.atan2(0 - 62, 940 - 1002), '03R');
-  setEntryHeading('A_CRV', Math.atan2(98 - 160, 1800 - 1776), '21L');
+  setEntryHeading('A_CRV', Math.atan2(124 - 160, 1800 - 1776), '21L');
   setEntryHeading('TWY_A1_S', -Math.PI / 2, '21L');
   setEntryHeading('TWY_A1_S2', -Math.PI / 2, '21L');
 
