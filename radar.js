@@ -4852,7 +4852,7 @@
       if (freeTagHold.has(u.id)) {
         const nowT = Date.now();
         if (freeTagHold.get(u.id) === null) freeTagHold.set(u.id, nowT);
-        const snapOn = !onGnd ? (tagSnap && (tagAirFollow.has(u.id) || acFlightDir(u) === 'DEP')) : gndTagSnap;
+        const snapOn = !onGnd ? (tagSnap && (tagAirFollow.has(u.id) || acFlightDir(u) === 'DEP')) : (gndTagSnap && u.speedKt > 0); // yerde yalnızca hareket ederken yapışır
         const sigNow = tagCmdSig(u);
         if (gndTagSig.has(u.id) && gndTagSig.get(u.id) !== sigNow) freeTagHold.set(u.id, nowT);
         gndTagSig.set(u.id, sigNow);
