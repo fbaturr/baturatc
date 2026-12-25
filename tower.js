@@ -1048,6 +1048,7 @@
     uniform float uGrassFade, uGrassBright, uGrassContrast, uSnow;
     uniform sampler2D uCloudTex;
     uniform float uCloudOn;
+    uniform sampler2D uApronMap;
     float hash21(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     float vnoise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -1124,6 +1125,27 @@
           surfColor *= 0.68;
         }
 
+        // Apron betonu: ince agrega dokusu, hafif ton geçişleri, ince derzler (uzakta yumuşar, titremez)
+        if (uUseTex < 0.5 && vWorldPos.y < 0.2 && vNorm.y > 0.92 && abs(base.r - 0.49) < 0.004 && abs(base.b - 0.50) < 0.004) {
+          vec2 w = vWorldPos.xz;
+          float px = dist * 0.0012 / max(V.y, 0.08); // bir pikselin yerde kapladığı metre
+          float fine = (vnoise(w * 4.0) - 0.5) * clamp(1.0 - px * 6.0, 0.0, 1.0);
+          float mid = (vnoise(w * 0.8) - 0.5) * clamp(1.0 - px * 1.2, 0.0, 1.0);
+          float soft = vnoise(w * 0.045) * 0.6 + vnoise(w * 0.012) * 0.4 - 0.5;
+          float slab = hash21(floor(w / 12.0)) - 0.5;
+          vec2 e = min(fract(w / 12.0), 1.0 - fract(w / 12.0)) * 12.0;
+          float jw = max(0.05, px * 0.7);
+          float joint = (1.0 - smoothstep(0.0, jw, min(e.x, e.y))) * min(1.0, 0.09 / jw);
+          surfColor = vec3(0.535, 0.528, 0.508) * (1.0 + 0.09 * fine + 0.07 * mid + 0.09 * soft + 0.035 * slab);
+          surfColor *= 1.0 - 0.22 * joint;
+          surfColor += 0.05 * pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0); // alçak bakışta güneş parlaması
+          // Işık haritası: r = gölge ve lastik izi, g = terminal camlarından vuran sıcak ışık
+          vec2 fx = texture2D(uApronMap, (w - vec2(-1900.0, -650.0)) / vec2(3300.0, 1750.0)).rg;
+          surfColor *= 1.0 - fx.r * (0.85 + 0.3 * vnoise(w * 0.6));
+          surfColor += vec3(0.36, 0.25, 0.07) * fx.g;
+          if (uWetGround > 0.5 && uReflectPass < 0.5) surfColor *= 0.68;
+        }
+
         float sunVis = 1.0 - 0.40 * uOvercast;
         float ndl = max(dot(shadeN, sunDir), 0.0) * sunVis;
         vec3 hemiBounce = mix(vec3(0.62, 0.65, 0.68), vec3(0.86, 0.92, 0.99), shadeN.y * 0.5 + 0.5);
@@ -1196,6 +1218,81 @@
       if (uUseTex > 0.5 && length(vWorldPos.xz) > 19000.0) {
         fogFactor *= mix(0.25, 1.0, max(uOvercast, clamp(1.0 - uVisMeters / 9000.0, 0.0, 1.0)));
       }
+      // Terminal malzemeleri: yansımalı cam cephe ve kenetli metal çatı
+      if (uUseTex < 0.5 && vUV.y > 4.5 && vUV.y < 9.0 && length(vWorldPos.xz) < 19000.0) {
+        vec3 E = normalize(uCamPos - vWorldPos);
+        float px = dist * 0.0012; // bir pikselin kapladığı metre
+        vec2 nh = length(N.xz) > 0.05 ? normalize(N.xz) : vec2(0.0, 1.0);
+        float u = vUV.y > 6.0 && N.y > 0.999 ? vWorldPos.x : vUV.x;
+        float hf = (vUV.y - 5.0) / 0.9;
+        vec3 R = reflect(-E, N);
+        vec3 sky = mix(vec3(0.72, 0.82, 0.93), vec3(0.24, 0.47, 0.80), clamp(abs(R.y) * 1.6, 0.0, 1.0));
+        sky = mix(sky, vec3(0.60, 0.65, 0.70), uOvercast);
+        float fres = pow(1.0 - clamp(abs(dot(N, E)), 0.0, 1.0), 3.0);
+        if (vUV.y < 6.0) {
+          float detail = clamp(1.5 - px * 0.8, 0.0, 1.0);
+          vec2 g = vec2(u / 3.4, vWorldPos.y / 4.2);
+          float yf = fract(g.y);
+          // Camın arkasında 6.8 x 4.2 x 9 m'lik odalar: bakış ışını duvara, tavana veya döşemeye çarpar
+          vec3 d = vec3(dot(-E.xz, vec2(-nh.y, nh.x)), -E.y, max(dot(E.xz, nh), 0.05));
+          vec2 size = vec2(6.8, 4.2);
+          vec2 p0 = fract(vec2(u, vWorldPos.y) / size) * size;
+          vec2 cell = floor(vec2(u, vWorldPos.y) / size);
+          float tx = (d.x > 0.0 ? size.x - p0.x : p0.x) / max(abs(d.x), 0.001);
+          float ty = (d.y > 0.0 ? size.y - p0.y : p0.y) / max(abs(d.y), 0.001);
+          float tz = 9.0 / d.z;
+          float t = min(tz, min(tx, ty));
+          vec3 hit = vec3(p0, 0.0) + d * t;
+          float room = hash21(cell);
+          vec3 wallCol = mix(vec3(1.02, 0.82, 0.54), vec3(1.14, 1.00, 0.72), room);
+          vec3 inside;
+          if (t == ty && d.y > 0.0) {
+            vec2 lamp = abs(fract(vec2(hit.x, hit.z) / vec2(2.3, 3.0)) - 0.5);
+            inside = mix(vec3(0.86, 0.73, 0.52), vec3(1.25, 1.10, 0.80), step(lamp.x, 0.16) * step(lamp.y, 0.10));
+          } else if (t == ty) {
+            inside = vec3(0.66, 0.56, 0.43) * (0.9 + 0.35 * smoothstep(0.0, 9.0, hit.z));
+            inside *= 1.0 - 0.10 * smoothstep(0.6, 0.8, vnoise(vec2(hit.x + cell.x * 6.8, hit.z) * 0.9));
+          } else if (t == tx) {
+            inside = wallCol * 0.80;
+          } else {
+            inside = wallCol * (0.85 + 0.2 * hit.y / size.y);
+            inside *= 1.0 - 0.22 * step(2.9, abs(hit.x - 3.4));
+            inside += vec3(0.16, 0.13, 0.08) * step(0.55, room) * step(abs(hit.y - 2.6), 0.35) * step(abs(hit.x - 3.4), 2.2);
+            inside *= 1.0 - 0.45 * step(hit.y, 1.1 + 0.8 * hash21(cell + floor(hit.x))) * step(0.55, hash21(cell * 3.0 + floor(hit.x * 1.6)));
+          }
+          inside *= mix(1.08, 0.85, clamp(t / 12.0, 0.0, 1.0));
+          inside = mix(vec3(0.94, 0.78, 0.53), inside, detail);
+          litColor = mix(inside, sky, clamp(0.14 + 0.6 * fres, 0.0, 0.85));
+          // saçağın camın üstüne ve zeminin dibine düşürdüğü gölge
+          litColor *= 1.0 - 0.45 * smoothstep(0.72, 1.0, hf) - 0.15 * (1.0 - smoothstep(0.0, 0.12, hf));
+          float mw = 0.09 + px * 0.5;
+          float mull = max(1.0 - step(mw, min(fract(g.x), 1.0 - fract(g.x)) * 3.4), 1.0 - step(mw * 1.6, min(yf, 1.0 - yf) * 4.2));
+          litColor = mix(litColor, vec3(0.16, 0.18, 0.22), mull * clamp(0.18 / mw, 0.0, 0.75));
+        } else if (vUV.y > 6.8 && vUV.y < 7.95) {
+          // Tepe ışıklığı: gökyüzünü yansıtan cam, alüminyum kayıtlar, içeriden hafif sıcak ışık
+          float r = (vUV.y - 7.0) / 0.9;
+          float bar = 0.07 + px * 0.5;
+          float d = min(fract(vUV.x / 2.0), 1.0 - fract(vUV.x / 2.0)) * 2.0;
+          float frame = max(1.0 - step(bar, d), 1.0 - step(0.035 + px * 0.04, abs(r - 0.34)));
+          // içeriden sarı ışık: merkeze doğru parlar, lamba sıraları hafif seçilir
+          float lamps = 0.90 + 0.10 * sin(vUV.x * 2.4) * clamp(1.0 - px, 0.0, 1.0);
+          vec3 glowCol = mix(vec3(0.80, 0.65, 0.43), vec3(0.94, 0.78, 0.53), smoothstep(0.0, 0.9, r)) * lamps; // cephe camlarıyla aynı ton
+          float spec = pow(max(dot(R, normalize(vec3(0.22, 0.94, 0.24))), 0.0), 40.0) * (1.0 - uOvercast);
+          litColor = mix(glowCol, sky, clamp(0.14 + 0.6 * fres, 0.0, 0.85)) + vec3(1.0, 0.96, 0.86) * spec * 0.15;
+          litColor = mix(litColor, vec3(0.42, 0.36, 0.26), frame * clamp(0.2 / bar, 0.0, 0.85));
+        } else {
+          float w = 0.06 + px * 0.5;
+          float d = min(fract(u / 2.4), 1.0 - fract(u / 2.4)) * 2.4;
+          float seam = (1.0 - smoothstep(0.0, w, d)) * min(1.0, 0.12 / w);
+          float panel = hash21(vec2(floor(u / 2.4), 3.0)) - 0.5;
+          float spec = pow(max(dot(R, normalize(vec3(0.22, 0.94, 0.24))), 0.0), 8.0) * (1.0 - uOvercast);
+          litColor *= 1.0 + 0.09 * panel * clamp(1.5 - px, 0.0, 1.0) - 0.30 * seam;
+          litColor *= 0.93 + 0.14 * vnoise(vWorldPos.xz * 0.06) * vnoise(vWorldPos.xz * 0.23 + 5.0) * 2.0;
+          litColor = mix(litColor, sky, 0.10 + 0.45 * fres) + vec3(0.22, 0.21, 0.19) * spec;
+          if (vUV.y > 7.95) litColor += vec3(0.20, 0.15, 0.07) * pow(1.0 - clamp((vUV.y - 8.0) / 0.9, 0.0, 1.0), 1.6);
+        }
+      }
+
       vec3 clearFog = vec3(0.68, 0.80, 0.91);
       vec3 wxFog = vec3(0.60, 0.66, 0.72);
       vec3 fogColor = mix(clearFog, wxFog, max(uOvercast, clamp(1.0 - uVisMeters / 6000.0, 0.0, 1.0)));
@@ -1242,6 +1339,7 @@
     uSnow: gl.getUniformLocation(prog, 'uSnow'),
     uCloudTex: gl.getUniformLocation(prog, 'uCloudTex'),
     uCloudOn: gl.getUniformLocation(prog, 'uCloudOn'),
+    uApronMap: gl.getUniformLocation(prog, 'uApronMap'),
     uTex: gl.getUniformLocation(prog, 'uTex')
   };
 
@@ -1778,7 +1876,7 @@
     const pt = (f, r) => [st.x + fx * f + rx * r, st.y + fz * f + rz * r];
 
     const padPoly = [pt(-18, -15), pt(18, -15), pt(18, 15), pt(-18, 15)];
-    pavementBuilder.addExtrudedPolygon(padPoly, 0.05, 0.058, [0.33, 0.36, 0.40, 1], [0.35, 0.38, 0.42, 1]);
+    pavementBuilder.addExtrudedPolygon(padPoly, 0.05, 0.058, [0.49, 0.50, 0.50, 1], [0.49, 0.50, 0.50, 1]);
 
     const whiteLine = [0.95, 0.96, 0.98, 1];
     const redLine = [0.88, 0.20, 0.20, 1];
@@ -1958,15 +2056,29 @@
       const k = d / Math.max(0.5, 1 + a[0] * c[0] + a[1] * c[1]);
       return [x + (a[0] + c[0]) * k, typeof y === 'function' ? y(i) : y, z + (a[1] + c[1]) * k];
     });
-    const band = (lo, hi, col, target = mb) => {
-      for (let i = 0; i < n; i++) {
+    const along = [0];
+    edgeN.forEach((e) => along.push(along[along.length - 1] + e[2]));
+    const band = (lo, hi, col, target = mb, mat = 0, tLo = 0, tHi = 0) => {
+      const faces = lo.map((_, i) => {
         const j = (i + 1) % n;
         const u = [lo[j][0] - lo[i][0], lo[j][1] - lo[i][1], lo[j][2] - lo[i][2]];
         const v = [hi[i][0] - lo[i][0], hi[i][1] - lo[i][1], hi[i][2] - lo[i][2]];
         let m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
         const l = Math.max(0.001, Math.hypot(m[0], m[1], m[2])) * (m[1] < -0.001 ? -1 : 1);
-        m = Math.abs(m[1]) < 0.001 ? [edgeN[i][0], 0, edgeN[i][1]] : [m[0] / l, m[1] / l, m[2] / l];
-        target.addQuad(lo[i], lo[j], hi[j], hi[i], m, col);
+        return Math.abs(m[1]) < 0.001 ? [edgeN[i][0], 0, edgeN[i][1]] : [m[0] / l, m[1] / l, m[2] / l];
+      });
+      // Komşu yüzlerin normalini yumuşak geçişte birleştir (keskin köşeler korunur)
+      const smooth = (i, k) => {
+        const a = faces[i], c = faces[(k + n) % n];
+        if (a[0] * c[0] + a[1] * c[1] + a[2] * c[2] < 0.8) return a;
+        const m = [a[0] + c[0], a[1] + c[1], a[2] + c[2]], l = Math.hypot(m[0], m[1], m[2]);
+        return [m[0] / l, m[1] / l, m[2] / l];
+      };
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, n0 = smooth(i, i - 1), n1 = smooth(i, i + 1);
+        const v = (p, m, t, k) => target.pushVert(p[0], p[1], p[2], m[0], m[1], m[2], col[0], col[1], col[2], col[3], along[k], mat === 6 ? 6.5 : mat ? mat + t * 0.9 : 0);
+        v(lo[i], n0, tLo, i); v(lo[j], n1, tLo, i + 1); v(hi[j], n1, tHi, i + 1);
+        v(lo[i], n0, tLo, i); v(hi[j], n1, tHi, i + 1); v(hi[i], n0, tHi, i);
       }
     };
     const metal = [0.30, 0.33, 0.39, 1], metalHi = [0.38, 0.41, 0.47, 1], rib = [0.66, 0.69, 0.74, 1];
@@ -1975,27 +2087,26 @@
 
     // Cephe: koyu kaide, dalgaya uyan ışıklı cam, kat çizgileri
     band(ring(0, 0), ring(0, 1), frame);
-    band(ring(0, 1), ring(0, (i) => (h + wave[i]) * 0.45), warm, glow);
-    band(ring(0, (i) => (h + wave[i]) * 0.45), ring(0, at(1, 0)), warmHi, glow);
-    [0.3, 0.6].forEach((f) => band(ring(0.15, (i) => (h + wave[i]) * f), ring(0.15, (i) => (h + wave[i]) * f + 0.3), frame));
+    band(ring(0, 1), ring(0, (i) => (h + wave[i]) * 0.45), warm, glow, 5, 0, 0.45);
+    band(ring(0, (i) => (h + wave[i]) * 0.45), ring(0, at(1, 0)), warmHi, glow, 5, 0.45, 1);
     poly.forEach(([x1, z1], i) => {
       const [nx, nz] = edgeN[i], y = h + wave[i];
-      mb.addBox(x1 + nx * 0.2, y * 0.5, z1 + nz * 0.2, 0.3, y, 0.3, frame);
+      mb.addBox(x1 + nx * 0.2, y * 0.5, z1 + nz * 0.2, 0.22, y, 0.22, [0.55, 0.58, 0.63, 1]);
     });
     // Kalın dalgalı saçak ve yumuşak kavisli metal çatı
     const eave = ring(4.5, at(1, 0)), lip = ring(5, at(1, 2.2));
     band(ring(0, at(1, -0.1)), eave, frame);
-    band(eave, lip, metalHi);
+    band(eave, lip, metalHi, mb, 6);
     const r0 = ring(3.6, at(1, 2.6));
     band(lip, r0, rib);
     const r1 = ring(-width * 0.08, at(0.7, 5)), r1b = ring(-width * 0.095, at(0.66, 5.3));
     const r2 = ring(-width * 0.2, at(0.35, 6.4)), r2b = ring(-width * 0.215, at(0.3, 6.6));
     const r3 = ring(-width * 0.3, h + 7);
-    band(r0, r1, metal);
+    band(r0, r1, metal, mb, 6);
     band(r1, r1b, rib);
-    band(r1b, r2, metalHi);
+    band(r1b, r2, metalHi, mb, 6);
     band(r2, r2b, rib);
-    band(r2b, r3, metal);
+    band(r2b, r3, metal, mb, 6);
     // Çatı kapağı (içbükey plan için kulak kesme üçgenlemesi)
     const cross = (a, c, d) => (c[0] - a[0]) * (d[2] - a[2]) - (c[2] - a[2]) * (d[0] - a[0]);
     const idx = r3.map((_, i) => i);
@@ -2008,7 +2119,7 @@
         });
       });
       if (ear < 0) ear = 0;
-      mb.addTri(r3[idx[(ear + idx.length - 1) % idx.length]], r3[idx[ear]], r3[idx[(ear + 1) % idx.length]], [0, 1, 0], metalHi);
+      mb.addTri(r3[idx[(ear + idx.length - 1) % idx.length]], r3[idx[ear]], r3[idx[(ear + 1) % idx.length]], [0, 1, 0], metalHi, [0, 6.5], [0, 6.5], [0, 6.5]);
       idx.splice(ear, 1);
     }
     // Sırt boyunca oval sarı ışıklıklar
@@ -2029,9 +2140,91 @@
       placed.push([cx, cz]);
       const rw = Math.min(12, depth * 0.2), rl = 4;
       const pt = (a) => [cx - nz * Math.cos(a) * rw + nx * Math.sin(a) * rl, h + 7.15, cz + nx * Math.cos(a) * rw + nz * Math.sin(a) * rl];
-      for (let k = 0; k < 12; k++) glow.addTri([cx, h + 7.15, cz], pt(k * Math.PI / 6), pt((k + 1) * Math.PI / 6), [0, 1, 0], [0.96, 0.88, 0.50, 1]);
+      // Oval tamamen düz çatının üstünde değilse çizme (dar kol ve köşelerde taşmasın)
+      const onRoof = ([px, , pz]) => r3.reduce((inside, p1, k) => {
+        const p2 = r3[(k + 1) % r3.length];
+        return (p1[2] > pz) !== (p2[2] > pz) && px < p1[0] + (p2[0] - p1[0]) * (pz - p1[2]) / (p2[2] - p1[2]) ? !inside : inside;
+      }, false);
+      if (!Array.from({ length: 12 }, (_, k) => pt(k * Math.PI / 6)).every(onRoof)) { placed.pop(); return; }
+      // Halkalar: [ölçek, yükseklik]; beton/alüminyum kaide üzerine bombeli cam
+      const at2 = (k, sc, y) => {
+        const a = (k / 24) * Math.PI * 2;
+        const lx = Math.cos(a) * rw * sc, lz = Math.sin(a) * rl * sc;
+        return { p: [cx - nz * lx + nx * lz, h + y, cz + nx * lx + nz * lz], lx, a };
+      };
+      const vert = (q, m, col, uy) => mb.pushVert(q.p[0], q.p[1], q.p[2], m[0], m[1], m[2], col[0], col[1], col[2], 1, q.lx + 20, uy);
+      const radial = (a, tilt) => {
+        const ox = -nz * Math.cos(a) * rl + nx * Math.sin(a) * rw, oz = nx * Math.cos(a) * rl + nz * Math.sin(a) * rw;
+        const l = Math.hypot(ox, oz) || 1, k = Math.sin(tilt);
+        return [(ox / l) * k, Math.cos(tilt), (oz / l) * k];
+      };
+      const strip = (s0, y0, s1, y1, t0, t1, col, u0, u1) => {
+        for (let k = 0; k < 24; k++) {
+          const A = at2(k, s0, y0), B = at2(k + 1, s0, y0), C = at2(k + 1, s1, y1), D = at2(k, s1, y1);
+          vert(A, radial(A.a, t0), col, u0); vert(B, radial(B.a, t0), col, u0); vert(C, radial(C.a, t1), col, u1);
+          vert(A, radial(A.a, t0), col, u0); vert(C, radial(C.a, t1), col, u1); vert(D, radial(D.a, t1), col, u1);
+        }
+      };
+      const curb = [0.54, 0.54, 0.55], trim = [0.78, 0.74, 0.66], pane = [0.16, 0.24, 0.32];
+      strip(1.22, 7.04, 1.45, 7.03, 0, 0, [0.38, 0.41, 0.47], 8.0, 8.9);
+      strip(1.22, 7.02, 1.12, 7.75, 1.2, 1.2, curb, 0, 0);
+      strip(1.12, 7.75, 1.0, 7.8, 0, 0, trim, 0, 0);
+      strip(1.0, 7.8, 0.7, 8.55, 0.55, 0.32, pane, 7.0, 7.3);
+      strip(0.7, 8.55, 0.38, 8.95, 0.32, 0.15, pane, 7.3, 7.6);
+      strip(0.38, 8.95, 0, 9.1, 0.15, 0, pane, 7.6, 7.9);
     });
   }
+
+  // Apron ışık haritası (bir kez çizilir): bina dibi gölgesi, sıcak ışık yansıması, tekerlek izleri
+  const apronMap = (function buildApronMap() {
+    const cv = document.createElement('canvas');
+    cv.width = 2048;
+    cv.height = 1024;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.setTransform(cv.width / 3300, 0, 0, cv.height / 1750, 1900 * cv.width / 3300, 650 * cv.height / 1750);
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = g.lineJoin = 'round';
+    const stroke = (pts, width, color, close) => {
+      g.beginPath();
+      pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
+      if (close) g.closePath();
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.stroke();
+    };
+    AIRPORT.BUILDINGS.forEach((b) => {
+      // üst üste binen ince şeritler yumuşak geçiş verir
+      [70, 56, 44, 34, 26].forEach((w) => stroke(b.polygon, w, 'rgba(0,255,0,0.09)', true));
+      [16, 11, 7].forEach((w) => stroke(b.polygon, w, 'rgba(255,0,0,0.14)', true));
+    });
+    const rubber = (pts, gauge) => [-gauge, gauge].forEach((off) => {
+      const side = pts.map(([x, z], i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        const l = Math.max(0.1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+        return [x - ((b[1] - a[1]) / l) * off, z + ((b[0] - a[0]) / l) * off];
+      });
+      stroke(side, 3.4, 'rgba(255,0,0,0.07)');
+      stroke(side, 1.6, 'rgba(255,0,0,0.11)');
+    });
+    AIRPORT.APRONS.forEach((ap) => { if (ap.taxilanePts) rubber(ap.taxilanePts, 3.6); });
+    AIRPORT.WAYPOINTS.filter((w) => w.category === 'stand').forEach((st) => {
+      const a = typeof st.standNoseAngleRad === 'number' ? st.standNoseAngleRad : Math.PI * 0.5;
+      const fx = Math.cos(a), fz = Math.sin(a);
+      rubber([[st.x - fx * 30, st.y - fz * 30], [st.x + fx * 8, st.y + fz * 8]], 3.2);
+      // motor altı ve burun altında hafif yağ lekeleri
+      [[-1, -6, 3.2], [-1, 6, 3.2], [9, 0, 2.2]].forEach(([f, r, rad]) => {
+        const x = st.x + fx * f - fz * r, z = st.y + fz * f + fx * r;
+        const gr = g.createRadialGradient(x, z, 0, x, z, rad);
+        gr.addColorStop(0, 'rgba(255,0,0,0.22)');
+        gr.addColorStop(1, 'rgba(255,0,0,0)');
+        g.fillStyle = gr;
+        g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+      });
+    });
+    return uploadCanvasTexture(cv);
+  })();
 
   // --- TERMINAL BUILDINGS ---
   AIRPORT.BUILDINGS.forEach((b) => addModernBuilding(buildingsBuilder, worldLightsBuilder, b));
@@ -3746,6 +3939,10 @@
     gl.uniform1f(loc.uOvercast, isOvercast);
     gl.uniform1f(loc.uSnow, snowOn ? 1.0 : 0.0);
     gl.uniform1i(loc.uCloudTex, 1);
+    gl.uniform1i(loc.uApronMap, 2);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, apronMap);
+    gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(loc.uCloudOn, cloudTex ? 1.0 : 0.0);
     if (cloudTex) {
       gl.activeTexture(gl.TEXTURE1);
