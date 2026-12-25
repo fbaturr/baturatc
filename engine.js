@@ -3006,6 +3006,32 @@
 
       if (cmd !== 'TOUCHGO') ac.touchGo = null;
 
+      // --- EXTEND (EXTD): tüm komutları bırakır, burnun baktığı yönde düz uçar ---
+      if (cmd === 'EXTEND') {
+        if (ac.z <= 2.0) {
+          return { ok: false, error: `${ac.callsign} yerde; EXTD yalnızca havadaki uçak için.` };
+        }
+        ac.activeCommand = 'FLY';
+        ac.activeRoute = [];
+        ac.routeIndex = 0;
+        ac.spline = null;
+        ac.splineS = 0;
+        ac.aligningToSpline = false;
+        ac.isLandingPhase = false;
+        ac.landingSettleActive = false;
+        ac.orbitCenter = null;
+        ac.holdAnchor = null;
+        ac.linedUpRunway = null;
+        ac.lineupTargetRunway = null;
+        ac.lineupFinalHeading = null;
+        ac.axisArrival = null;
+        ac.axisFive = null;
+        ac.fiveTimer = null;
+        ac.waitHold = false;
+        ac.targetAirZ = ac.targetAirZ > ac.z ? ac.targetAirZ : Math.max(90, ac.z);
+        return { ok: true, targetLabel: 'EXTEND' };
+      }
+
       // --- TOUCH AND GO (TAG): iniş yapar, ~3 sn pistte teker koyar, tekrar kalkıp devam eder ---
       if (cmd === 'TOUCHGO') {
         if (env.isHeli) {
@@ -3384,7 +3410,20 @@
         {
           const lastEw = effectiveWaypoints[effectiveWaypoints.length - 1];
           const mSf = lastEw && /^F(03R|03L|21L|21R)_SHORT$/.exec(String(lastEw.id || ''));
+          // Kalkan uçak gidiş yönündeki SHORT FINAL'e basılırsa iniş yapmaz, tırmanışa devam eder
+          let outbound = false;
           if (mSf && lastEw.type === 'air') {
+            const s = Math.sign(lastEw.x);
+            const depRw = DEPARTURE_RUNWAYS[ac.linedUpRunway || ac.departureRunway];
+            const onAxis = !effectiveWaypoints.some((w) => Math.abs(w.y - lastEw.y) > 200);
+            outbound = onAxis && (isCurrentlyAirborne
+              ? Math.abs(ac.y - lastEw.y) <= 200 && Math.cos(ac.headingRad) * s > 0.7 && ac.x * s < lastEw.x * s
+              : !!depRw && depRw.dirX === s);
+          }
+          if (outbound) {
+            const climb = [`F${mSf[1]}_OUTER`, `IFR_${mSf[1]}_3NM`].map((id) => AIRPORT.WAYPOINT_MAP[id]).filter(Boolean);
+            effectiveWaypoints = effectiveWaypoints.slice(0, -1).concat(climb);
+          } else if (mSf && lastEw.type === 'air') {
             const is03 = mSf[1].startsWith('03');
             const rwyYsf = (mSf[1] === '03L' || mSf[1] === '21R') ? -210 : 0;
             const rollSf = 300 + Math.round(Math.random() * 800);
@@ -5145,6 +5184,8 @@
                 ? 'GOAROUND'
                 : rawCmd === 'TOUCHGO'
                 ? 'TOUCHGO'
+                : rawCmd === 'EXTEND'
+                ? 'EXTEND'
                 : ac.activeCommand,
               resumedCommand: res.resumedCommand || '',
               routeCount: ac.activeRoute.length,

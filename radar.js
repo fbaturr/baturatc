@@ -1676,7 +1676,7 @@
         return;
       }
 
-      if (cmd === 'LINEUP' || cmd === 'GOAROUND' || cmd === 'TOUCHGO') {
+      if (cmd === 'LINEUP' || cmd === 'GOAROUND' || cmd === 'TOUCHGO' || cmd === 'EXTEND') {
         sendNet({
           type: 'ASSIGN_COMMAND',
           id: selectedAircraftId,
