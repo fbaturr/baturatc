@@ -6137,6 +6137,8 @@
           info.tab = String(data.tab || '');
           info.name = String(data.name || '').slice(0, 20);
           const founder = !!auth.founder && data.founder === auth.founder;
+          // Kurucu geri döndü, simülasyonu başkası yönetiyor: yönetimi ona geri ver
+          if (founder && info.role === 'radar' && !info.view && read('baturatc_founder') !== auth.founder) { handOver(conn); return; }
           if (info.role === 'radar' && !info.view && !founder) {
             if (data.pass !== PARTNER_HASH) { safeSend(conn, { type: 'DENIED' }); return; }
             if (isBanned(info)) { allow(auth.viewers, info.tab); saveAuth(); safeSend(conn, { type: 'DEMOTE' }); return; }
@@ -6148,6 +6150,16 @@
           }
           if (founder || !auth.pass || data.pass === auth.pass || auth.viewers.includes(info.tab) || auth.approved.includes(info.tab)) admit(conn, info);
           else safeSend(conn, { type: 'DENIED' });
+        }
+        function handOver(conn) {
+          allow(role === 'radar' && params.get('view') !== '1' ? auth.approved : auth.viewers, myTab()); // eski yönetici onaysız geri girsin
+          const st = world.exportState();
+          if (!st) return;
+          st.auth = auth;
+          safeSend(conn, { type: 'HANDOVER', state: st, slot });
+          done = true; // bu arada gelen mesajlar işlenmesin
+          stopTicker();
+          setTimeout(() => { stop(); startWebRtcGuest(code, st, 1, slot + 1); }, 500);
         }
         // Kurucunun kişiler listesindeki düğmeleri
         function manage(msg) {
@@ -6209,6 +6221,7 @@
           clearInterval(timer);
           root.removeEventListener('offline', onOffline);
           root.removeEventListener('online', onOnline);
+          root.removeEventListener('pagehide', onPageHide);
           try { peer.destroy(); } catch (_e) {}
           try { if (dirPeer) dirPeer.destroy(); } catch (_e) {}
         }
@@ -6221,6 +6234,9 @@
         }
         function onOffline() { lostNet = true; onStatus({ connected: false, mode: 'webrtc-host', roomCode: code, label: `İNTERNET YOK (${code})` }); }
         function onOnline() { if (lostNet) setTimeout(rejoin, 1500); }
+        // Yenileme/kapatma: oda kimliği hemen boşalsın, açılışta ölü bağlantı beklenmesin
+        function onPageHide(e) { if (!e.persisted) stop(); }
+        root.addEventListener('pagehide', onPageHide);
 
         peer.on('open', () => {
           if (done) return;
@@ -6338,7 +6354,7 @@
           misses = 0;
           // İlk açılışta oda boşsa kurucu hemen başlar; kopmada sıra bekleyerek devralınır
           if (fresh && !backup) takeOver();
-          else if (backup && Date.now() - lostAt > 2000 + myRank * 5000) takeOver();
+          else if (backup && Date.now() - lostAt > 5000 + myRank * 5000) takeOver();
         }
         function lost() {
           live = false;
@@ -6374,6 +6390,11 @@
               myRank = msg.rank;
               claim = msg.slot + 1;
               lastMsgAt = Date.now();
+              return;
+            }
+            if (msg.type === 'HANDOVER') {
+              finish();
+              startWebRtcHost(code, msg.state, (msg.slot + 1) % SLOTS, (st) => startWebRtcGuest(code, st, 0, msg.slot + 2));
               return;
             }
             if (msg.type === 'PENDING') { waiting = true; lastMsgAt = Date.now(); showConnBanner('Kurucunun onayı bekleniyor...', false); return; }
