@@ -3261,7 +3261,21 @@
           return { ok: false, error: 'TAXI hareketi için haritadan en az bir yer noktası seçmelisiniz.' };
         }
 
-        const resolvedRoute = validWaypoints.map((w) => ({
+        // Düz yolda burnun hemen gerisinde kalan ilk noktalar atlanır (yoksa uçak geri dönüp halka çizer)
+        const fx = Math.cos(ac.headingRad);
+        const fy = Math.sin(ac.headingRad);
+        const along = (w) => (w.x - ac.x) * fx + (w.y - ac.y) * fy;
+        const side = (w) => Math.abs((w.y - ac.y) * fx - (w.x - ac.x) * fy);
+        let first = 0;
+        while (first < validWaypoints.length - 1) {
+          const w = validWaypoints[first];
+          if (along(w) >= 0 || along(w) < -80 || side(w) > 8) break;
+          const ahead = validWaypoints.slice(first + 1).find((n) => along(n) >= 0 || along(n) < -80 || side(n) > 8);
+          if (!ahead || along(ahead) <= 0 || side(ahead) > 8) break;
+          first++;
+        }
+
+        const resolvedRoute = validWaypoints.slice(first).map((w) => ({
           id: w.id,
           label: w.label,
           x: w.x,
