@@ -3901,7 +3901,7 @@
     const dWDir = ((targetWDir - displayWindDir + 540) % 360) - 180;
     displayWindDir = ((displayWindDir + dWDir * Math.min(1, dt * 4.2)) % 360 + 360) % 360;
     if (displayWindDir < 0.5) displayWindDir = 360;
-    displayWindKt += (targetWSpd - displayWindKt) * Math.min(1, dt * 4.2);
+    displayWindKt = targetWSpd; // hız kademesiz, anında değişir
     const liveDirInt = Math.round(displayWindDir) || 360;
     const gustTxt = atis.windGustOn ? ` G${atis.windGustSpeed || (atis.windSpeed + 10)}` : '';
     const windTxt = atis.windVariable
