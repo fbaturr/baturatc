@@ -261,8 +261,8 @@
     { id: 'C', label: 'C', width: 24, points: [[120, -210], [-30, -135], [-230, 0]], labelPositions: [[-65, -108]] },
     { id: 'C1', label: 'C1', width: 24, points: [[-230, 0], [-80, 210], [225, 565]], labelPositions: [[-155, 105]] },
     { id: 'AP1_2_LANE', label: '', width: 22, points: [[225, 565], [-330, 995]], labelPositions: [] },
-    { id: 'K2', label: 'AB', width: 22, points: [[320, 210], [320, 330]], labelPositions: [[320, 270]] },
-    { id: 'B2', label: 'AC', width: 20, points: [[320, 265], [65, 378]], labelPositions: [[195, 318]] },
+    { id: 'K2', label: 'AB', width: 22, points: [[320, 210], [275, 253], [231, 297], [190, 325], [149, 347], [57, 370]], labelPositions: [[172, 336]] },
+    { id: 'B2', label: 'AC', width: 20, points: [[228, 210], [229, 285], [236, 312], [252, 325], [275, 330], [320, 330]], labelPositions: [[229, 258]] },
     { id: 'K1', label: 'AA', width: 22, points: [[600, 210], [600, 330]], labelPositions: [[600, 270]] },
     { id: 'AP3_E', label: 'B2', width: 22, points: [[880, 210], [810, 330]], labelPositions: [[845, 270]] },
     { id: 'B', label: 'B', width: 24, points: [[520, -210], [670, -140], [940, 0]], labelPositions: [[730, -105]] },
@@ -439,7 +439,9 @@
   addJunctionFilletsAndArcs(-890, 210, -1, 12, 12, 24, false, true, true);
   addJunctionFilletsAndArcs(-890, 210, 1, 12, 12, 22, false, true, true);
   addJunctionFilletsAndArcs(-460, 210, -1, 12, 10, 20, false, true, true);
-  addJunctionFilletsAndArcs(320, 210, 1, 12, 11, 22, false, true, true);
+  addJunctionFilletsAndArcs(228, 210, 1, 12, 10, 20, false, true, true);
+  // AB (çapraz): A'ya doğu yönlü yumuşak bağlantı
+  YELLOW_TAXI_ARCS.push(makeQuadBezierPts(275, 253, 320, 210, 385, 210, 7));
   addJunctionFilletsAndArcs(600, 210, 1, 12, 11, 22, false, true, true);
 
   // Diagonal C1 & B1 fillets on Taxiway A
@@ -730,6 +732,7 @@
   addGround('FM_BASE', 'FOLLOW ME', 300, -320, 'taxi');
   addGround('A_C1', 'A-C1', -80, 210, 'taxi');
   addGround('A_K2', 'A-AR', 320, 210, 'taxi');
+  addGround('A_AC', 'A-AC', 228, 210, 'taxi');
   addGround('A_MID', 'A-MID', 460, 210, 'taxi');
   addGround('A_K1', 'A-AA', 600, 210, 'taxi');
   addGround('A_B1', 'A-B1', 880, 210, 'taxi');
@@ -845,8 +848,9 @@
   });
 
   // --- APRON 3: STANDS 22..15 + PUSHBACK POINTS (Shifted East x=320..810, Zero Overlap with Apron 1/2!) ---
-  addGround('K2_MID', 'AB', 320, 270, 'apron');
-  addGround('B2_MID', 'AC', 195, 318, 'apron');
+  addGround('K2_MID', 'AB/AC', 231, 297, 'apron'); // AB ile AC kesişimi
+  addGround('B2_MID', 'AB', 149, 347, 'apron');
+  addGround('AC_DON', 'AC', 252, 325, 'apron'); // AC dönüşü
   addGround('K1_MID', 'AA', 600, 270, 'apron');
   addGround('B2R_MID', 'B2', 845, 270, 'apron');
   const ap3Labels = ['22', '21', '20', '19', '18', '17', '16', '15'];
@@ -1041,7 +1045,7 @@
   addSubNodesAlongChain(['R03L_THR', 'R03L_TDZ', 'R03L_E', 'R03L_D', 'R03L_C', 'R03L_B', 'R03L_F', 'R21R_TDZ', 'R21R_THR'], 'runway', false);
 
   // 2. Main Parallel Taxiway A (full length up to A1 curve)
-  addSubNodesAlongChain(['A_A2', 'A_W1', 'A_E1', 'A_D1', 'A_W2', 'A_V', 'A_C1', 'A_K2', 'A_MID', 'A_K1', 'A_B1', 'A_E_1', 'A_E_2', 'A_E_3', 'A_CRV'], 'taxi', false);
+  addSubNodesAlongChain(['A_A2', 'A_W1', 'A_E1', 'A_D1', 'A_W2', 'A_V', 'A_C1', 'A_AC', 'A_K2', 'A_MID', 'A_K1', 'A_B1', 'A_E_1', 'A_E_2', 'A_E_3', 'A_CRV'], 'taxi', false);
 
   // 3. All Runway Connector Taxiways (oriented toward runway entry!)
   addSubNodesAlongChain(['A_A2', 'TWY_A2_S', 'R03R_THR'], 'taxi', true, '03R');
@@ -1073,10 +1077,8 @@
   addSubNodesAlongChain(['N5_1', 'R21R_THR'], 'taxi', true, '21R');
 
   // 4. Apron Connector Sub-Nodes (Stands already have exact 1-to-1 Pushback points!)
-  addSubNodesAlongChain(['A_K2', 'K2_MID', 'PB22'], 'apron', false);
-  addSubNodesAlongChain(['K2_MID', 'B2_MID', 'PB2'], 'apron', false);
-  // AC taksiyolu ekseni üzerine taşındı (kullanıcı isteği)
-  if (_TMP_WP['B2_MID__PB2_1']) { _TMP_WP['B2_MID__PB2_1'].x = 126; _TMP_WP['B2_MID__PB2_1'].y = 344.4; }
+  addSubNodesAlongChain(['A_K2', 'K2_MID', 'B2_MID', 'PB3'], 'apron', false); // AB
+  addSubNodesAlongChain(['A_AC', 'K2_MID', 'AC_DON', 'PB22'], 'apron', false); // AC
   addSubNodesAlongChain(['A_K1', 'K1_MID', 'PB18'], 'apron', false);
   addSubNodesAlongChain(['A_B1', 'B2R_MID', 'PB15'], 'apron', false);
 

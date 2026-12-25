@@ -2318,6 +2318,8 @@
   ]);
   // Kullanıcının işaretlediği, görünmesi gerekmeyen yer ara noktaları (sadece çizim/seçimden gizlenir; rota mantığı etkilenmez)
   const HIDDEN_GROUND_IDS = new Set([
+    // AB / AC yeni ara noktaları
+    'A_C1__A_AC_1', 'A_C1__A_AC_2', 'A_AC__A_K2_1', 'A_AC__A_K2_2', 'A_AC__K2_MID_1', 'A_AC__K2_MID_2', 'K2_MID__AC_DON_1', 'K2_MID__AC_DON_2', 'AC_DON__PB22_1', 'AC_DON__PB22_2', 'B2_MID__PB3_1', 'B2_MID__PB3_2',
     // Radar hareket noktaları: aşağıdakiler yalnızca görünmez/tıklanamaz; uçak fiziği ve rotalar etkilenmez
     'R03L_THR__R03L_TDZ_2', 'R03L_TDZ', 'R03L_TDZ__R03L_E_1',
     'R03L_E__R03L_D_1', 'R03L_D__R03L_C_1', 'R03L_C__R03L_B_1',
@@ -4090,7 +4092,7 @@
   }
 
   // Apron 3'e bağlanan taksi yolları (AB, AA, B2): solmadan, apron kenarına düz bağlanır
-  const APRON3_JOIN_Y = { K2: 302, K1: 302, AP3_E: 302 };
+  const APRON3_JOIN_Y = { K1: 302, AP3_E: 302 };
   function taxiDrawPts(twy) {
     const y = APRON3_JOIN_Y[twy.id];
     if (y === undefined) return twy.points;
