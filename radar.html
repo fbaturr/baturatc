@@ -72,7 +72,10 @@
         <button class="spd-btn" id="btnPause" title="Duraklat / Devam Et"><svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg></button>
         <button class="spd-btn" data-speed="0.25">0.25x</button>
         <button class="spd-btn" data-speed="0.5" title="Yavaş çekim (hata analizi)">0.5x</button>
-        <input type="range" id="inpSimSpeed" min="1" max="9" step="1" value="1" title="Simülasyon hızı (1–9 tuşları)" style="width:96px" />
+        <span style="display:inline-block;width:110px;align-self:center">
+          <input type="range" id="inpSimSpeed" min="1" max="9" step="1" value="1" title="Simülasyon hızı (1–9 tuşları)" style="width:100%;margin:0;display:block;position:relative" />
+          <span aria-hidden="true" style="display:flex;justify-content:space-between;padding:1px 7px 0"><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i></span>
+        </span>
         <b id="lblSimSpeed" style="min-width:26px;align-self:center;font-size:11px">1x</b>
       </div>
       <button class="drawer-toggle-btn" id="btnToggleReplay" title="Geri Sar & Senaryo Replay Paneli">REPLAY</button>
