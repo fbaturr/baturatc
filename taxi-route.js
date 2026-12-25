@@ -26,14 +26,13 @@
   EXTRA_CHAINS.push(['A3_ENT', ...ids('PB', [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]), 'E2_ENT']);
   EXTRA_CHAINS.push(['A_E1', 'AP4_E2_1', 'E2_ENT']);
   // 111–120 tek orta şeritte; 201–207 karşısındaki 114–120 ile aynı noktada (sıfır boylu bağlantı kurulmaz)
-  EXTRA_CHAINS.push(['E2_ENT', ...ids('PB', [111, 112, 113, 114, 115, 116, 117, 118, 119, 120])]);
+  EXTRA_CHAINS.push(['E2_ENT', ...ids('PB', [111, 112, 113]), 'AP4_D2_2', ...ids('PB', [114, 115, 116, 117, 118, 119, 120])]);
   EXTRA_CHAINS.push(['PB113', ...ids('PB', [201, 202, 203, 204, 205, 206, 207])]);
   for (let i = 0; i < 7; i++) {
     EXTRA_CHAINS.push([`PB${113 + i}`, `PB${201 + i}`]);
     if (i < 6) EXTRA_CHAINS.push([`PB${201 + i}`, `PB${115 + i}`]);
   }
-  EXTRA_CHAINS.push(['A_D1', 'AP4_D2_1', 'D2_ENT', 'AP4_D2_2', 'AP4_D2_3', 'PB201']);
-  EXTRA_CHAINS.push(['AP4_D2_2', 'PB113']);
+  EXTRA_CHAINS.push(['A_D1', 'AP4_D2_1', 'D2_ENT', 'AP4_D2_2']);
   // Apron 5 (kuzey): G hattı sonundan stand şeridine
   EXTRA_CHAINS.push(['N5_4', ...ids('PB', ['P6', 'P5', 'P4', 'P3', 'P2', 'P1', 289, 288, 287, 286, 243, 242, 240, 239, 238])]);
 

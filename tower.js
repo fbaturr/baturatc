@@ -1821,17 +1821,6 @@
   // --- REALISTIC CONCRETE APRONS, TAXILANES & FULL ERA SAFETY CLEARANCE ENVELOPES (1000248835.jpg!) ---
   AIRPORT.APRONS.forEach((ap) => {
     pavementBuilder.addExtrudedPolygon(ap.polygon, 0, 0.05, [0.38, 0.39, 0.40, 1], [0.49, 0.50, 0.50, 1]);
-    // Apron 3 ve 5: taksi yolu karartısı apron boyunca devam eder
-    if (ap.id === 'APRON_3' || ap.id === 'APRON_4' || ap.id === 'APRON_5') {
-      const lane = ap.id === 'APRON_3' ? [[309, 330], [821, 330]] : ap.taxilanePts;
-      pavementBuilder.addPolylineRibbon(lane, 26.5, 0.062, [0.22, 0.26, 0.30, 1]);
-      pavementBuilder.addPolylineRibbon(lane, 22, 0.068, [0.17, 0.20, 0.24, 1]);
-      if (ap.id === 'APRON_4') { // D2 bağlantısı
-        const d2 = [[-890, 326], [-890, 355], [-868, 381], [-832, 409]];
-        pavementBuilder.addPolylineRibbon(d2, 22, 0.069, [0.17, 0.20, 0.24, 1]);
-        worldMarkingsBuilder.addPolylineRibbon(d2, 0.58, 0.096, [0.97, 0.80, 0.12, 1]);
-      }
-    }
     if (ap.taxilanePts && ap.taxilanePts.length > 1) {
       worldMarkingsBuilder.addPolylineRibbon(ap.taxilanePts, 0.58, 0.072, [0.96, 0.78, 0.12, 1]);
     }

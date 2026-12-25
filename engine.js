@@ -264,7 +264,7 @@
     { id: 'K2', label: 'AB', width: 22, points: [[320, 210], [275, 253], [231, 297], [190, 325], [149, 347], [57, 370]], labelPositions: [[172, 336]] },
     { id: 'B2', label: 'AC', width: 20, points: [[228, 210], [229, 285], [236, 312], [252, 325], [275, 330], [320, 330]], labelPositions: [[229, 258]] },
     { id: 'K1', label: 'AA', width: 22, points: [[600, 210], [600, 330]], labelPositions: [[600, 270]] },
-    { id: 'AP3_E', label: 'B2', width: 22, points: [[880, 210], [810, 330]], labelPositions: [[845, 270]] },
+    { id: 'AP3_E', label: 'B2', width: 22, points: [[880, 210], [845, 270], [825, 305], [814, 320], [800, 328], [775, 330]], labelPositions: [[845, 270]] },
     { id: 'B', label: 'B', width: 24, points: [[520, -210], [670, -140], [940, 0]], labelPositions: [[730, -105]] },
     { id: 'B1', label: 'B1', width: 24, points: [[940, 0], [1005, 65], [1012, 125], [965, 175], [880, 210]], labelPositions: [[1008, 105]] },
     { id: 'F', label: 'F', width: 24, points: [[980, -210], [1120, -145], [1360, 0]], labelPositions: [[1175, -105]] },
@@ -273,7 +273,7 @@
       id: 'N5',
       label: 'G',
       width: 20,
-      points: [[1800, -210], [1800, -340], [1765, -388], [1695, -405], [1310, -415], [1250, -436], [1220, -452]],
+      points: [[1800, -210], [1800, -340], [1765, -388], [1695, -405], [1310, -415], [1250, -436], [1220, -452], [260, -452]],
       labelPositions: [[1540, -410], [1800, -318]]
     }
   ];
@@ -812,8 +812,22 @@
     return best;
   };
   const ap4Pair = (i) => toAp4Lane(-836 + (4 + 66 * i) * 0.742, 385 + (4 + 66 * i) * 0.670);
+  // 111–113 ve D2 kavşağı: şerit başından (x=-1172) D2 kavşağına (x=-884) eşit aralıklı
+  const ap4Along = (() => {
+    const pts = APRONS[0].taxilanePts.slice(9);
+    const len = (i) => Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    let total = 0, i = 0;
+    for (; pts[i + 1][0] < -884; i++) total += len(i);
+    total += len(i) * (-884 - pts[i][0]) / (pts[i + 1][0] - pts[i][0]);
+    return (f) => {
+      let d = total * f, k = 0;
+      while (d > len(k)) d -= len(k++);
+      const t = d / len(k);
+      return { x: pts[k][0] + (pts[k + 1][0] - pts[k][0]) * t, y: pts[k][1] + (pts[k + 1][1] - pts[k][1]) * t };
+    };
+  })();
   ap4CurveStands.forEach(([num, sx, sy]) => {
-    const p = num < 114 ? toAp4Lane(sx, sy) : ap4Pair(num - 114);
+    const p = num < 114 ? ap4Along((num - 110) / 4) : ap4Pair(num - 114);
     addStandAndPushback(num, sx, sy, p.x, p.y, 'APRON_4');
   });
 
@@ -826,9 +840,18 @@
 
   // Apron 4 D2/E2 intermediate connector nodes
   addGround('AP4_D2_1', 'D2-1', -890, 270, 'apron');
-  addGround('AP4_D2_2', 'D2-2', -890, 355, 'apron');
-  addGround('AP4_D2_3', 'D2-3', -868, 381, 'apron');
+  addGround('AP4_D2_2', 'D2-2', Math.round(ap4Along(1).x), Math.round(ap4Along(1).y), 'apron');
   addGround('AP4_E2_1', 'E2-1', -1180, 270, 'apron');
+
+  // Apron 3 ve 4 şeritleri de taksi yolu: bağlantılar birleşik görünür
+  TAXIWAYS.push(
+    { id: 'AP3_LANE', label: '', width: 22, points: [[320, 330], [810, 330]], labelPositions: [] },
+    { id: 'AP4_LANE', label: '', width: 22, points: APRONS[0].taxilanePts, labelPositions: [] },
+    { id: 'AP4_D2', label: '', width: 22, points: [[-890, 320], [-890, 340], [-886, 360], [-877, 374], [-862, 387], [-845, 399]], labelPositions: [] }
+  );
+  addJunctionFilletsAndArcs(600, 330, -1, 11, 11, 22, false, true, true);
+  addJunctionFilletsAndArcs(-1180, 325, -1, 11, 12, 22, false, true, true);
+  addJunctionFilletsAndArcs(-1800, 325, -1, 11, 12, 18, false, false, true);
 
   // --- APRON 1: STANDS 1A, 1, 2, 3, 4, 5, 6 + PUSHBACK POINTS (Expanded, Zero Overlap!) ---
   const ap1Labels = ['1A', '1', '2', '3', '4', '5', '6'];

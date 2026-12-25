@@ -4092,7 +4092,7 @@
   }
 
   // Apron 3'e bağlanan taksi yolları (AB, AA, B2): solmadan, apron kenarına düz bağlanır
-  const APRON3_JOIN_Y = { K1: 302, AP3_E: 302 };
+  const APRON3_JOIN_Y = {};
   function taxiDrawPts(twy) {
     const y = APRON3_JOIN_Y[twy.id];
     if (y === undefined) return twy.points;
@@ -4109,6 +4109,7 @@
   }
 
   function taxiFadeInfo(twy) {
+    return null; // bağlantılar birleşik: uç soldurma yok
     if (APRON3_JOIN_Y[twy.id] !== undefined) return null;
     if (twy._fade !== undefined) return twy._fade;
     twy._fade = null;
