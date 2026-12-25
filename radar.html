@@ -70,10 +70,10 @@
     <div class="topbar-right">
       <div class="sim-speed-group">
         <button class="spd-btn" id="btnPause" title="Duraklat / Devam Et"><svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg></button>
+        <button class="spd-btn" data-speed="0.25">0.25x</button>
         <button class="spd-btn" data-speed="0.5" title="Yavaş çekim (hata analizi)">0.5x</button>
-        <button class="spd-btn active" data-speed="1">1x</button>
-        <button class="spd-btn" data-speed="2">2x</button>
-        <button class="spd-btn" data-speed="4">4x</button>
+        <input type="range" id="inpSimSpeed" min="1" max="9" step="1" value="1" title="Simülasyon hızı (1–9 tuşları)" style="width:96px" />
+        <b id="lblSimSpeed" style="min-width:26px;align-self:center;font-size:11px">1x</b>
       </div>
       <button class="drawer-toggle-btn" id="btnToggleReplay" title="Geri Sar & Senaryo Replay Paneli">REPLAY</button>
       <button class="drawer-toggle-btn" id="btnToggleStrips" title="Uçuş Strip Panelini Göster / Gizle">STRİPLER (<span id="stripTotalCount">0</span>)</button>
@@ -107,7 +107,8 @@
       <h4>KISAYOLLAR</h4>
       <h5>Simülasyon</h5>
       <div class="row"><kbd>Space</kbd> Duraklat / devam et</div>
-      <div class="row"><kbd>1 / 2 / 4</kbd> Simülasyon hızı</div>
+      <div class="row"><kbd>1 – 9</kbd> Simülasyon hızı</div>
+      <div class="row"><kbd>W A S D / ok tuşları</kbd> Uçağın burnunu çevir ve durdur</div>
       <h5>Seçili uçak / araç</h5>
       <div class="row"><kbd>T</kbd> TAXI</div>
       <div class="row"><kbd>F</kbd> FLY</div>
@@ -510,7 +511,7 @@
       <div class="unit-type-grid">
         <button type="button" class="preset-tab active" data-utype="IFR">✈ IFR Trafik</button>
         <button type="button" class="preset-tab" data-utype="VFR">🛩 VFR Trafik</button>
-        <button type="button" class="preset-tab" data-utype="HELI" style="border-color:#f87171;color:#fecaca;">🚁 Helikopter</button>
+        <button type="button" class="preset-tab" data-utype="HELI">🚁 Helikopter</button>
         <button type="button" class="preset-tab" data-utype="FOLLOW_ME">🚕 Follow Me</button>
         <button type="button" class="preset-tab" data-utype="FIRE_TRUCK">🚒 İtfaiye</button>
         <button type="button" class="preset-tab" data-utype="AMBULANCE">🚑 Ambulans</button>
@@ -520,6 +521,7 @@
       </div>
 
       <div class="spawn-form">
+        <div hidden><!-- BATURATC-GIZLI: alanlar otomatik doldurulur -->
         <label class="full-lbl" id="lblSpAcTypeWrap">Uçak Tipi / 3D Modeli Seçin
           <select id="spAcType"></select>
         </label>
@@ -577,19 +579,21 @@
           </select>
         </label>
 
-        <button type="button" class="primary-action-btn" id="btnCreateTraffic">+ SAHAYA EKLE</button>
+        </div>
+
+        <button type="button" class="primary-action-btn" id="btnCreateTraffic" style="background:#16a34a;border-color:#4ade80;">OLUŞTUR</button>
       </div>
 
-      <hr class="drawer-sep" />
-      <div class="scenario-actions">
+      <hr class="drawer-sep" hidden />
+      <div class="scenario-actions" hidden><!-- BATURATC-GIZLI -->
         <button type="button" class="secondary-btn" id="btnResetScenario">↺ Varsayılan Senaryoyu Yükle</button>
         <button type="button" class="secondary-btn danger" id="btnClearAllTraffic">🗑 Tüm Unsurları Temizle</button>
       </div>
     </aside>
   </main>
 
-  <script src="engine.js?v=20261421"></script>
+  <script src="engine.js?v=20261426"></script>
   <script src="taxi-route.js?v=20261225"></script>
-  <script src="radar.js?v=20261421"></script>
+  <script src="radar.js?v=20261426"></script>
 </body>
 </html>

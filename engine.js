@@ -2476,8 +2476,7 @@
         const micro = Math.sin(windClock * 2.9) * 0.8;
         atis.liveWindSpeed = Math.max(0, Math.round((baseSpd + (gustPeak - baseSpd) * gPulse + micro) * 10) / 10);
       } else if (baseSpd > 0) {
-        const microSpd = Math.sin(windClock * 0.95) * 0.9 + Math.sin(windClock * 2.1 + 0.8) * 0.5;
-        atis.liveWindSpeed = Math.max(0, Math.round((baseSpd + microSpd) * 10) / 10);
+        atis.liveWindSpeed = baseSpd; // hamle kapalıyken yazılan değer aynen görünür
       } else {
         atis.liveWindSpeed = 0;
       }
@@ -3944,7 +3943,8 @@
         return;
       }
 
-      if (ac.paused) {
+      // Hız çubuğu 0: uçak olduğu yerde anında durur
+      if (ac.paused || ac.manualStop || ac.customSpeedKt === 0) {
         ac.speedKt = 0;
         ac.vzMps = 0;
         finalizeMetrics(ac, prevZ, dt);
@@ -4022,7 +4022,9 @@
           desiredKt = Math.max(0, Math.min(8, ac.customSpeedKt));
         }
 
-        if (ac.speedKt < desiredKt) {
+        if (ac.customSpeedKt !== null) {
+          ac.speedKt = desiredKt;
+        } else if (ac.speedKt < desiredKt) {
           ac.speedKt = Math.min(desiredKt, ac.speedKt + 3.2 * dt);
         } else {
           ac.speedKt = Math.max(desiredKt, ac.speedKt - 6.0 * dt);
@@ -4141,7 +4143,9 @@
             if (remTotal < 45 && desiredKt > 10) desiredKt = 10;
           }
 
-          if (ac.speedKt < desiredKt) {
+          if (ac.customSpeedKt !== null) {
+            ac.speedKt = desiredKt;
+          } else if (ac.speedKt < desiredKt) {
             ac.speedKt = Math.min(desiredKt, ac.speedKt + 12 * dt);
           } else {
             ac.speedKt = Math.max(desiredKt, ac.speedKt - 22 * dt);
@@ -4352,6 +4356,7 @@
           }
         }
 
+        let snapSpeed = false; // elle verilen hız kademesiz uygulanır
         // Manual speed slider still respects curve/capture safety slowdown so aircraft never leaves the drawn path!
         if (ac.customSpeedKt !== null) {
           const hasFutureAir = sp.stations.some((st) => st.s > ac.splineS + 5 && st.z > 5);
@@ -4365,9 +4370,11 @@
               ((maxPhysSink / Math.max(0.025, ac.z / distTD)) / KT_TO_MPS) * 0.92
             );
             desiredKt = Math.min(ac.customSpeedKt, maxLandableKt, upcomingTurnLimitKt, captureSpeedLimitKt);
+            snapSpeed = true;
             decelKtPerSec = Math.max(decelKtPerSec, 42);
           } else {
-            const manualRaw = ac.z > 3 ? Math.max(20, ac.customSpeedKt) : Math.max(0, ac.customSpeedKt);
+            const manualRaw = Math.max(0, ac.customSpeedKt);
+            snapSpeed = true;
             desiredKt = Math.min(manualRaw, upcomingTurnLimitKt, captureSpeedLimitKt);
             if (isTaxiLike && remTotal < 18 && desiredKt > 6) {
               desiredKt = 6;
@@ -4387,7 +4394,9 @@
 
         accelKtPerSec *= (env.accelMul || 1);
         decelKtPerSec *= (env.decelMul || 1);
-        if (ac.speedKt < desiredKt) {
+        if (snapSpeed) {
+          ac.speedKt = desiredKt;
+        } else if (ac.speedKt < desiredKt) {
           ac.speedKt = Math.min(desiredKt, ac.speedKt + accelKtPerSec * dt);
         } else {
           ac.speedKt = Math.max(desiredKt, ac.speedKt - decelKtPerSec * dt);
@@ -4692,9 +4701,9 @@
             if (ac.waitHold) {
               ac.speedKt = 0;
             } else {
-              const baseSpd = ac.customSpeedKt !== null ? Math.max(20, ac.customSpeedKt) : env.cruiseKt;
+              const baseSpd = ac.customSpeedKt !== null ? ac.customSpeedKt : env.cruiseKt;
               const capKt = Math.max(6, (d * 0.35) / KT_TO_MPS);
-              ac.speedKt += (Math.min(baseSpd, capKt) - ac.speedKt) * Math.min(1, 2.2 * dt);
+              ac.speedKt += (Math.min(baseSpd, capKt) - ac.speedKt) * (ac.customSpeedKt !== null ? 1 : Math.min(1, 2.2 * dt));
               const stepM = ac.speedKt * KT_TO_MPS * dt;
               ac.x += Math.cos(ac.headingRad) * stepM;
               ac.y += Math.sin(ac.headingRad) * stepM;
@@ -4711,8 +4720,8 @@
       // 3. CONTINUOUS FLIGHT AFTER FINISHING WAYPOINTS
       if (ac.activeCommand === 'FLY' && ac.z > 0.5 && !env.isVehicle) {
         ac.isLandingPhase = false;
-        const targetSpd = ac.customSpeedKt !== null ? Math.max(20, ac.customSpeedKt) : env.cruiseKt;
-        ac.speedKt += (targetSpd - ac.speedKt) * Math.min(1, 2.2 * dt);
+        const targetSpd = ac.customSpeedKt !== null ? ac.customSpeedKt : env.cruiseKt;
+        ac.speedKt += (targetSpd - ac.speedKt) * (ac.customSpeedKt !== null ? 1 : Math.min(1, 2.2 * dt));
         ac.bankDeg += (0 - ac.bankDeg) * Math.min(1, 3.8 * dt);
         const stepM = ac.speedKt * KT_TO_MPS * dt;
         ac.x += Math.cos(ac.headingRad) * stepM;
@@ -4732,7 +4741,7 @@
         // Tur süresi her zaman ORBIT_PERIOD_SEC: hız = çevre / süre
         const rawTargetSpd = (2 * Math.PI * oc.radius) / ORBIT_PERIOD_SEC / KT_TO_MPS;
         const targetSpd = Math.min(rawTargetSpd, maxOrbSpd * 1.05);
-        ac.speedKt += (targetSpd - ac.speedKt) * Math.min(1, 2.0 * dt);
+        ac.speedKt += (targetSpd - ac.speedKt) * (ac.customSpeedKt !== null ? 1 : Math.min(1, 2.0 * dt));
         const speedMps = ac.speedKt * KT_TO_MPS;
         const angularVel = (speedMps / oc.radius) * oc.dir;
         // Tamamlanan tam tur sayısı (radar etiketi ve kalan yay çizimi için)
@@ -4770,8 +4779,8 @@
       if (ac.activeCommand === 'HOLD' && ac.holdAnchor && !ac.holdAnchor.groundHold && !env.isVehicle) {
         ac.isLandingPhase = false;
         const h = ac.holdAnchor;
-        const targetSpd = ac.customSpeedKt !== null ? Math.max(20, ac.customSpeedKt) : env.patternTurnKt;
-        ac.speedKt += (targetSpd - ac.speedKt) * Math.min(1, 2.2 * dt);
+        const targetSpd = ac.customSpeedKt !== null ? ac.customSpeedKt : env.patternTurnKt;
+        ac.speedKt += (targetSpd - ac.speedKt) * (ac.customSpeedKt !== null ? 1 : Math.min(1, 2.2 * dt));
         const stepM = ac.speedKt * KT_TO_MPS * dt;
         const turnRate = stepM / h.radius;
 
@@ -5115,14 +5124,35 @@
           };
         }
 
+        // WASD / yön tuşları: burnu çevirir, tüm komutları siler, uçak olduğu yerde bekler
+        case 'SET_HEADING_STOP': {
+          const ac = aircraftMap.get(msg.id);
+          const rad = { UP: -Math.PI / 2, DOWN: Math.PI / 2, LEFT: Math.PI, RIGHT: 0 }[msg.dir];
+          if (!ac || ac.crashed || rad === undefined) return { ok: false };
+          Object.assign(ac, {
+            activeCommand: 'IDLE', activeRoute: [], routeIndex: 0, spline: null, splineS: 0, aligningToSpline: false,
+            isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null,
+            linedUpRunway: null, lineupTargetRunway: null, lineupFinalHeading: null, lastActionState: null,
+            axisArrival: null, axisFive: null, fiveTimer: null, waitHold: false, paused: false,
+            pushbackActive: false, tugPos: null, walkerPos: null, customSpeedKt: null,
+            speedKt: 0, vzMps: 0, verticalRateFpm: 0, bankDeg: 0, pitchDeg: 0, targetAirZ: ac.z,
+            headingRad: rad, manualStop: true
+          });
+          ac.magHeading = Math.round(AIRPORT.vectorToMagHeading(Math.cos(rad), Math.sin(rad)));
+          return { ok: true };
+        }
+
         case 'SET_UNIT_SPEED': {
           const ac = aircraftMap.get(msg.id);
           if (!ac) return { ok: false };
+          ac.manualStop = false;
           if (msg.speedKt === null || msg.speedKt === undefined) {
             ac.customSpeedKt = null;
           } else {
             const env = getEnvelope(ac);
             ac.customSpeedKt = Math.max(env.sliderMinKt, Math.min(env.sliderMaxKt, Math.round(Number(msg.speedKt))));
+            // Hareket halindeki (veya 0'da durdurulmuş) uçakta yeni hız hemen görünür
+            if (!ac.paused && (ac.customSpeedKt === 0 || (ac.activeCommand !== 'IDLE' && ac.activeCommand !== 'CRASHED'))) ac.speedKt = ac.customSpeedKt;
           }
           return { ok: true };
         }
@@ -5161,6 +5191,7 @@
             return { ok: true };
           }
           if (ac.paused) resume(); // başka komut verilince bekleme biter
+          ac.manualStop = false;
           const res = assignCommand(ac, rawCmd, msg.route);
           if (!res.ok) return { ok: false, reply: { type: 'COMMAND_ERROR', id: ac.id, message: res.error } };
           commandUndoStack.push({ id: ac.id, snap: undoSnap });
@@ -5351,7 +5382,7 @@
 
         case 'SIM_CONTROL': {
           if (typeof msg.simSpeed === 'number') {
-            simSpeed = Math.max(0.5, Math.min(8, msg.simSpeed));
+            simSpeed = Math.max(0.25, Math.min(9, msg.simSpeed));
           }
           if (typeof msg.simPaused === 'boolean') {
             simPaused = msg.simPaused;
@@ -5571,18 +5602,23 @@
       }
 
       if (!simPaused) {
-        const dt = Math.min(0.1, realDt) * simSpeed;
-        simElapsedSec += dt;
-        const prevPos = new Map();
-        for (const ac of aircraftMap.values()) {
-          prevPos.set(ac.id, { x: ac.x, y: ac.y, z: ac.z });
+        const total = Math.min(0.1, realDt) * simSpeed;
+        simElapsedSec += total;
+        // Yüksek hızda fizik bozulmasın diye adım en fazla 0.4 sn'lik parçalara bölünür
+        const steps = Math.max(1, Math.ceil(total / 0.4));
+        const dt = total / steps;
+        for (let step = 0; step < steps; step++) {
+          const prevPos = new Map();
+          for (const ac of aircraftMap.values()) {
+            prevPos.set(ac.id, { x: ac.x, y: ac.y, z: ac.z });
+          }
+          for (const ac of aircraftMap.values()) {
+            stepAircraft(ac, dt);
+            syncGateToStand(ac);
+          }
+          checkAllCollisions(prevPos);
+          checkAirAlerts();
         }
-        for (const ac of aircraftMap.values()) {
-          stepAircraft(ac, dt);
-          syncGateToStand(ac);
-        }
-        checkAllCollisions(prevPos);
-        checkAirAlerts();
         recordKeyframe(false);
       }
     }

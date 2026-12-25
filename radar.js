@@ -89,6 +89,7 @@
   let hoveredWaypoint = null;
   let hoveredAircraftId = null;
   let pickingSpawnPoint = false;
+  let spawnAfterPick = false;
   let placingPuddleMode = false;
   let placingConstrMode = false;
   let stripFolded = window.innerWidth < 680;
@@ -699,11 +700,19 @@
     const cc = msg.connectedClients;
     connClientsBadge.textContent = `Bağlı — Ortak: ${cc.partner || 0} | İzleyici: ${cc.viewer || 0} | Kule: ${cc.tower}`;
 
-    document.getElementById('btnPause').innerHTML = msg.simPaused ? '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>' : '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg>';
-    document.getElementById('btnPause').classList.toggle('active', msg.simPaused);
+    const pauseBtn = document.getElementById('btnPause');
+    // İkon yalnızca durum değişince yazılır; her karede yazmak fare tıklamasını yutuyordu
+    if (pauseBtn.dataset.paused !== String(!!msg.simPaused)) {
+      pauseBtn.dataset.paused = String(!!msg.simPaused);
+      pauseBtn.innerHTML = msg.simPaused ? '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>' : '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg>';
+    }
+    pauseBtn.classList.toggle('active', msg.simPaused);
     document.querySelectorAll('.spd-btn[data-speed]').forEach((b) => {
       b.classList.toggle('active', !msg.simPaused && Number(b.dataset.speed) === msg.simSpeed);
     });
+    const spdInp = document.getElementById('inpSimSpeed');
+    if (!spdInp.matches(':active')) spdInp.value = String(Math.max(1, msg.simSpeed));
+    document.getElementById('lblSimSpeed').textContent = `${msg.simSpeed}x`;
     if (typeof msg.autoTaxiYield === 'boolean') {
       if (!autoStopSynced) {
         autoStopSynced = true;
@@ -2628,11 +2637,20 @@
 
     if (pickingSpawnPoint) {
       const wp = findHitWaypoint(mx, my, isTouch);
+      if (wp && spawnAfterPick && wp.type === 'air' && SIM.isGroundVehicleUnit(selectedSpawnMode)) {
+        showToast('Bu araç için yer noktası seç.', true);
+        return;
+      }
       if (wp) {
         spSelect.value = wp.id;
         refreshSpawnAutoFields();
         pickingSpawnPoint = false;
         spawnPickBanner.classList.add('hidden');
+        if (spawnAfterPick) {
+          spawnAfterPick = false;
+          spawnAtSelectedPoint();
+          return;
+        }
         document.getElementById('spawnDrawer').classList.remove('hidden');
         showToast(`Doğuş noktası seçildi: ${wp.label} (${document.getElementById('spOrigin').value} ➔ ${document.getElementById('spDest').value})`);
       }
@@ -2744,12 +2762,14 @@
 
   // ---------- TUŞ ATAMA ----------
   const KEY_ACTIONS = {
-    pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x',
+    pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed3: 'Hız 3x', speed4: 'Hız 4x', speed5: 'Hız 5x',
+    speed6: 'Hız 6x', speed7: 'Hız 7x', speed8: 'Hız 8x', speed9: 'Hız 9x',
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
     undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
-    pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4',
+    pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed3: 'Digit3', speed4: 'Digit4', speed5: 'Digit5',
+    speed6: 'Digit6', speed7: 'Digit7', speed8: 'Digit8', speed9: 'Digit9',
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
     undoStep: 'KeyZ', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
@@ -2864,6 +2884,14 @@
       }
     }
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    // W A S D / yön tuşları: seçili uçağın burnunu çevir ve olduğu yerde durdur
+    const headingDir = { KeyW: 'UP', ArrowUp: 'UP', KeyS: 'DOWN', ArrowDown: 'DOWN', KeyA: 'LEFT', ArrowLeft: 'LEFT', KeyD: 'RIGHT', ArrowRight: 'RIGHT' }[e.code];
+    if (headingDir && selectedAircraftId && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      draftRoute.length = 0;
+      sendNet({ type: 'SET_HEADING_STOP', id: selectedAircraftId, dir: headingDir });
+      return;
+    }
     if (e.key === '?') {
       e.preventDefault();
       helpPanelEl.classList.toggle('hidden');
@@ -2897,12 +2925,10 @@
       // SPACE: simülasyonu duraklat / devam ettir
       e.preventDefault();
       document.getElementById('btnPause').click();
-    } else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && ['speed1', 'speed2', 'speed4'].some((a) => matchKey(e, a))) {
-      // 1 / 2 / 4: simülasyon hızı
+    } else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && [1, 2, 3, 4, 5, 6, 7, 8, 9].some((n) => matchKey(e, 'speed' + n))) {
+      // 1–9: simülasyon hızı
       e.preventDefault();
-      const spdAct = ['speed1', 'speed2', 'speed4'].find((a) => matchKey(e, a));
-      const spdBtn = document.querySelector('.spd-btn[data-speed="' + spdAct.slice(5) + '"]');
-      if (spdBtn) spdBtn.click();
+      setSimSpeed([1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => matchKey(e, 'speed' + n)));
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyZ') {
       // CTRL+Z: verilen son komutu geri al
       e.preventDefault();
@@ -4016,7 +4042,17 @@
     spawnPickBanner.classList.remove('hidden');
   });
 
+  // OLUŞTUR: panel kapanır, haritada nokta seçilince unsur orada doğar
   document.getElementById('btnCreateTraffic').addEventListener('click', () => {
+    placingPuddleMode = false;
+    spawnAfterPick = true;
+    pickingSpawnPoint = true;
+    spawnDrawer.classList.add('hidden');
+    pickBannerText.textContent = '🎯 Nokta seç';
+    spawnPickBanner.classList.remove('hidden');
+  });
+
+  function spawnAtSelectedPoint() {
     const isVeh = SIM.isGroundVehicleUnit(selectedSpawnMode);
     sendNet({
       type: 'SPAWN_AIRCRAFT',
@@ -4032,21 +4068,30 @@
         gate: document.getElementById('spGate').value,
         airway: document.getElementById('spAirway').value,
         assignedLevel: document.getElementById('spLevel').value,
-        star: document.getElementById('spStar').value,
-        departureRunway: spDepRwy ? spDepRwy.value : '03R',
+        star: document.getElementById('spStar').value.replace(/^SID-.*/, ''),
+        departureRunway: '', // motor rüzgara göre aktif pisti seçer
         waypointId: spSelect.value,
         initialAirAction: document.getElementById('spInitialAirAction').value
       }
     });
-  });
+  }
 
   document.getElementById('btnPause').addEventListener('click', () => {
     sendNet({ type: 'SIM_CONTROL', simPaused: !serverState.simPaused });
   });
+  function setSimSpeed(v) {
+    sendNet({ type: 'SIM_CONTROL', simPaused: false, simSpeed: v });
+  }
   document.querySelectorAll('.spd-btn[data-speed]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sendNet({ type: 'SIM_CONTROL', simPaused: false, simSpeed: Number(btn.dataset.speed) });
-    });
+    btn.addEventListener('click', () => setSimSpeed(Number(btn.dataset.speed)));
+  });
+  const inpSimSpeed = document.getElementById('inpSimSpeed');
+  inpSimSpeed.addEventListener('input', () => setSimSpeed(Number(inpSimSpeed.value)));
+  inpSimSpeed.addEventListener('pointerup', () => { setSimSpeed(Number(inpSimSpeed.value)); inpSimSpeed.blur(); });
+  // Fareyle tıklanan hız kontrolleri odakta kalmasın (Space ve sayı tuşları çalışsın)
+  document.querySelector('.sim-speed-group').addEventListener('click', (e) => {
+    const el = e.target.closest('button, input');
+    if (el) el.blur();
   });
   document.getElementById('btnResetScenario').addEventListener('click', () => {
     deselectAircraft();
@@ -4964,7 +5009,7 @@
       const targetSpd = a.liveWindSpeed ?? a.windSpeed ?? 12;
       let dAng = ((targetDir - adminAnimWindDir + 540) % 360) - 180;
       adminAnimWindDir = ((adminAnimWindDir + dAng * 0.14) % 360 + 360) % 360;
-      adminAnimWindSpd += (targetSpd - adminAnimWindSpd) * 0.14;
+      adminAnimWindSpd = targetSpd;
       drawAdminWindRose(adminAnimWindDir, adminAnimWindSpd, {
         baseDir: a.windDir ?? 30,
         varSpan: a.windVarSpan ?? 15,
