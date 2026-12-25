@@ -387,6 +387,13 @@
   btnPeople.className = 'drawer-toggle-btn';
   btnPeople.textContent = 'KİŞİLER';
   document.getElementById('btnQuickDefault').after(btnPeople);
+  const btnReload = document.createElement('button');
+  btnReload.type = 'button';
+  btnReload.className = 'drawer-toggle-btn';
+  btnReload.textContent = '⟳';
+  btnReload.title = 'Sayfayı yenile';
+  btnReload.addEventListener('click', () => location.reload());
+  btnPeople.after(btnReload);
   const peoplePanel = document.createElement('div');
   peoplePanel.className = 'hud-chip hidden';
   peoplePanel.style.cssText = 'position:fixed;z-index:1200;min-width:220px;max-height:50vh;overflow:auto';
@@ -1689,7 +1696,8 @@
         return;
       }
 
-      let routeToSend = draftRoute.slice();
+      // HOLD her zaman dur/devam: seçili rota noktaları gönderilmez
+      let routeToSend = cmd === 'HOLD' ? [] : draftRoute.slice();
       if (routeToSend.length === 0 && ac && (cmd === 'TAXI' || cmd === 'FLY') && ac.activeRoute && ac.routeIndex < ac.activeRoute.length) {
         routeToSend = ac.activeRoute.slice(ac.routeIndex);
       }

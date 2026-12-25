@@ -324,7 +324,7 @@
       <div class="room-box">
         <h3>KURUCU</h3>
         <div class="room-input-row code-pass-row">
-          <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
+          <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" autocorrect="off" spellcheck="false" />
           <input type="password" id="inpHostPass" maxlength="20" placeholder="ŞİFRE (istersen)" autocomplete="new-password" />
         </div>
         <div class="room-btn-group">
@@ -343,7 +343,7 @@
       <div class="room-box">
         <h3>MİSAFİR</h3>
         <div class="room-input-row code-pass-row">
-          <input type="text" id="inpJoinRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" />
+          <input type="text" id="inpJoinRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" autocorrect="off" spellcheck="false" />
           <input type="password" id="inpJoinPass" maxlength="20" placeholder="ŞİFRE (varsa)" autocomplete="new-password" />
         </div>
         <div class="pov-stack">
@@ -356,7 +356,7 @@
     </section>
 
     <div class="user-row">
-      <input type="text" id="inpUserName" maxlength="20" placeholder="KULLANICI ADI" autocomplete="nickname" />
+      <input type="text" id="inpUserName" maxlength="20" placeholder="KULLANICI ADI" autocomplete="off" autocorrect="off" spellcheck="false" />
       <p id="nameWarn" role="alert" hidden>Kullanıcı adını yaz.</p>
     </div>
 
@@ -568,8 +568,12 @@
     // Listede görünecek isim (boşsa false)
     const inpName = document.getElementById('inpUserName');
     const nameWarn = document.getElementById('nameWarn');
-    try { inpName.value = sessionStorage.getItem('baturatc_name') || ''; } catch (_) { /* yoksay */ }
-    inpName.addEventListener('input', () => { nameWarn.hidden = true; });
+    // Son girilen isim hatırlanır (tarayıcı kapansa da)
+    try { inpName.value = localStorage.getItem('baturatc_lastName') || sessionStorage.getItem('baturatc_name') || ''; } catch (_) { /* yoksay */ }
+    inpName.addEventListener('input', () => {
+      nameWarn.hidden = true;
+      try { localStorage.setItem('baturatc_lastName', inpName.value.trim().slice(0, 20)); } catch (_) { /* yoksay */ }
+    });
     function askName() {
       const name = inpName.value.trim();
       if (!name) { nameWarn.hidden = false; inpName.focus(); return false; }

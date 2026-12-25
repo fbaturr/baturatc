@@ -4967,6 +4967,9 @@
             ac.isLocal = info.isLocal;
             if (ac.isLocal) { ac.prevType = ac.aircraftType; ac.aircraftType = 'C172'; }
             else if (ac.prevType) ac.aircraftType = ac.prevType;
+            // LOCAL: squawk 120x (son hane elle girilir); geri dönünce eski squawk
+            if (ac.isLocal) { ac.prevSquawk = ac.squawk; ac.squawk = '120'; }
+            else if (ac.prevSquawk) ac.squawk = ac.prevSquawk;
             // LOCAL: irtifa otomatik 1500 FT (yerde ve havada); yerde VFR'ye dönünce eski irtifa geri gelir
             if (ac.isLocal) {
               ac.prevLevel = ac.assignedLevel;
