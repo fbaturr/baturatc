@@ -1827,7 +1827,7 @@
       pavementBuilder.addPolylineRibbon(lane, 26.5, 0.062, [0.22, 0.26, 0.30, 1]);
       pavementBuilder.addPolylineRibbon(lane, 22, 0.068, [0.17, 0.20, 0.24, 1]);
       if (ap.id === 'APRON_4') { // D2 bağlantısı
-        const d2 = [[-890, 326], [-890, 355], [-855, 376], [-850, 400]];
+        const d2 = [[-890, 326], [-890, 355], [-868, 381], [-832, 409]];
         pavementBuilder.addPolylineRibbon(d2, 22, 0.069, [0.17, 0.20, 0.24, 1]);
         worldMarkingsBuilder.addPolylineRibbon(d2, 0.58, 0.096, [0.97, 0.80, 0.12, 1]);
       }

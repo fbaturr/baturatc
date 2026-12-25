@@ -459,8 +459,7 @@
       taxilanePts: [
         [-1820, 325], [-1748, 325], [-1676, 325], [-1604, 325], [-1532, 325],
         [-1460, 325], [-1388, 325], [-1316, 325], [-1244, 325], [-1172, 325],
-        [-1086, 338], [-1018, 362], [-952, 392], [-850, 400], [-794, 437],
-        [-741, 481], [-688, 525], [-636, 567], [-583, 608], [-530, 648]
+        [-1119, 327], [-1068, 331], [-1020, 339], [-973, 349], [-928, 363], [-886, 379], [-845, 399], [-806, 422], [-770, 447], [-735, 476], [-686, 520], [-637, 565], [-588, 609], [-539, 653]
       ],
       polygon: [
         [-1870, 285], [-870, 285], [-800, 268], [-742, 248], [-375, 578], [-658, 759],
@@ -781,8 +780,8 @@
     [119, -674,  688, -622,  624],
     [120, -634,  724, -578,  660]
   ];
-  // 113–120 ve 201–207 ortak orta taksi yolunu kullanır: hareket noktası = standın yola izdüşümü
-  const ap4Lane = APRONS[0].taxilanePts.slice(-10);
+  // Karşılıklı standlar (114/201 … 120/207) tek hareket noktasını paylaşır; noktalar 66 m arayla
+  const ap4Lane = APRONS[0].taxilanePts.slice(9);
   const toAp4Lane = (sx, sy) => {
     let best = null;
     for (let i = 0; i < ap4Lane.length - 1; i++) {
@@ -793,25 +792,23 @@
     }
     return best;
   };
-  ap4CurveStands.forEach(([num, sx, sy, pbx, pby]) => {
-    const p = num < 113 ? { x: pbx, y: pby } : toAp4Lane(sx, sy);
+  const ap4Pair = (i) => toAp4Lane(-836 + (4 + 66 * i) * 0.742, 385 + (4 + 66 * i) * 0.670);
+  ap4CurveStands.forEach(([num, sx, sy]) => {
+    const p = num < 114 ? toAp4Lane(sx, sy) : ap4Pair(num - 114);
     addStandAndPushback(num, sx, sy, p.x, p.y, 'APRON_4');
   });
 
-  // --- APRON 4 NE WING: STANDS 201–207 + SECOND PARALLEL TAXILANE FROM D2-2 -> D2-3 (matching image_d283d2.png!) ---
+  // --- APRON 4 NE WING: STANDS 201–207 ---
   for (let i = 0; i < 7; i++) {
     const t = i / 6;
-    // Stands 201..207 spaced ~70m apart along NE edge
-    const sx = -755 + t * 310;
-    const sy = 295 + t * 280;
-    const p = toAp4Lane(sx, sy);
-    addStandAndPushback(201 + i, sx, sy, p.x, p.y, 'APRON_4');
+    const p = ap4Pair(i);
+    addStandAndPushback(201 + i, -755 + t * 310, 295 + t * 280, p.x, p.y, 'APRON_4');
   }
 
   // Apron 4 D2/E2 intermediate connector nodes
   addGround('AP4_D2_1', 'D2-1', -890, 270, 'apron');
   addGround('AP4_D2_2', 'D2-2', -890, 355, 'apron');
-  addGround('AP4_D2_3', 'D2-3', -855, 376, 'apron');
+  addGround('AP4_D2_3', 'D2-3', -868, 381, 'apron');
   addGround('AP4_E2_1', 'E2-1', -1180, 270, 'apron');
 
   // --- APRON 1: STANDS 1A, 1, 2, 3, 4, 5, 6 + PUSHBACK POINTS (Expanded, Zero Overlap!) ---
