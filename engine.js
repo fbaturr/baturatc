@@ -5974,11 +5974,14 @@
           return c;
         }
         const safeSend = (conn, data) => { if (conn.open) { try { conn.send(data); } catch (_e) {} } };
-        function broadcast(data) { for (const [conn] of members()) safeSend(conn, data); }
-        function broadcastSnapshot() {
+        // Kurucunun yükleme yükü: tıkanan bağlantıya eski durum yığılmaz, hazır olunca en güncelini alır
+        const MAX_BACKLOG = 64 * 1024; // bayt
+        const isClogged = (conn) => !!(conn.dataChannel && conn.dataChannel.bufferedAmount > MAX_BACKLOG) || conn.bufferSize > 0;
+        function broadcastSnapshot(localOnly) {
           const snap = world.serializeSnapshot(getCounts());
           onMessage(Object.assign({}, snap, { iAmHost: true }));
-          broadcast(snap);
+          if (localOnly === true) return;
+          for (const [conn] of members()) if (!isClogged(conn)) safeSend(conn, snap);
         }
         function admit(conn, info) {
           info.ok = true;
@@ -6100,7 +6103,8 @@
             const dt = Math.min(0.1, (now - lastTick) / 1000);
             lastTick = now;
             world.tick(dt);
-            broadcastSnapshot();
+            // Kurucu ekranı saniyede 25, katılanlar 12,5 güncelleme alır (yükleme yarıya iner)
+            broadcastSnapshot(ticks % 2 === 1);
             if (++ticks % 25 === 0) {
               sendBackup();
               for (const [conn, info] of remoteConns) if (info.pending) safeSend(conn, { type: 'PENDING' });
