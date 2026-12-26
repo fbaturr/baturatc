@@ -2304,7 +2304,7 @@
           ac._st = stNow; // ilk gözlem: sessiz
         } else if (stNow !== ac._st) {
           ac._st = stNow;
-          const tagBusy = ac._tagShown || (tg && tg.phase === 'ROLL');
+          const tagBusy = ac._tagShown || !!tg; // TAG boyunca ON THE GROUND çıkmaz
           if (stNow === 'A' && ac._tagSuppressUntilAir) {
             ac._tagSuppressUntilAir = false;
           } else if (!tagBusy) {
@@ -2898,6 +2898,7 @@
       ac.magHeading = Math.round(AIRPORT.vectorToMagHeading(Math.cos(ac.headingRad), Math.sin(ac.headingRad)));
       ac.wasIn10Nm = false;
       ac._prevD10 = undefined;
+      ac.extd = false;
       return { ok: true, targetLabel: targetWp.label };
     }
 
@@ -2934,24 +2935,24 @@
 
       let resumeRes = { ok: false };
       if (cmd === 'LINEUP' && ac.z <= 2.5 && !env.isVehicle) {
-        resumeRes = assignCommand(ac, 'LINEUP', []);
+        resumeRes = assignCommandCore(ac, 'LINEUP', []);
       } else if (cmd === 'TAXI' && ac.z <= 2.5 && remRoute.length > 0) {
         const groundOnly = remRoute.filter((w) => w.type === 'ground' || (w.z || 0) <= 1);
         if (groundOnly.length > 0) {
-          resumeRes = assignCommand(ac, 'TAXI', groundOnly);
+          resumeRes = assignCommandCore(ac, 'TAXI', groundOnly);
         }
       } else if (cmd === 'FLY' && !env.isVehicle) {
         if (remRoute.length > 0) {
-          resumeRes = assignCommand(ac, 'FLY', remRoute);
+          resumeRes = assignCommandCore(ac, 'FLY', remRoute);
         } else if (ac.z > 2.5) {
-          resumeRes = assignCommand(ac, 'FLY', []);
+          resumeRes = assignCommandCore(ac, 'FLY', []);
         }
       } else if ((cmd === 'ORBIT_L' || cmd === 'ORBIT_R' || cmd === 'ORBIT') && !env.isVehicle) {
         if (ac.z > 2.5 || remRoute.some((w) => w.type === 'air')) {
-          resumeRes = assignCommand(ac, cmd, remRoute);
+          resumeRes = assignCommandCore(ac, cmd, remRoute);
         }
       } else if (cmd === 'HOLD') {
-        resumeRes = assignCommand(ac, 'HOLD', ac.z > 2.5 ? remRoute : []);
+        resumeRes = assignCommandCore(ac, 'HOLD', ac.z > 2.5 ? remRoute : []);
       }
 
       if (saved.customSpeedKt !== null && saved.customSpeedKt !== undefined && resumeRes.ok) {
@@ -2971,14 +2972,17 @@
       return { id: w.id, label: w.label, x: w.x, y: w.y, z: z || w.z || AIRPORT.PATTERN_ALT_M, type: 'air' };
     }
     // Daha az uçak olan downwind ('N' veya 'S'); eşitse uçağın geldiği taraf
+    function inDownwindZone(o) {
+      return Math.abs(o.y) > 900 && Math.abs(o.y) < 2200 && Math.abs(o.x) < 4200;
+    }
     function quietDownwind(self, preferred) {
       let n = 0, s = 0;
       aircraftMap.forEach((o) => {
         if (o === self || o.crashed || o.unitType !== 'AIRCRAFT' || o.z <= 3) return;
         const last = o.activeRoute && o.activeRoute.length ? String(o.activeRoute[o.activeRoute.length - 1].id) : '';
-        if (Math.abs(o.y) > 600) { if (o.y < 0) n++; else s++; }
-        else if (/^(NDW|NP)_/.test(last)) n++;
-        else if (/^(SDW|SP)_/.test(last)) s++;
+        if (inDownwindZone(o)) { if (o.y < 0) n++; else s++; }
+        else if (Math.hypot(o.x, o.y) < 6000 && /^(NDW|NP)_/.test(last)) n++;
+        else if (Math.hypot(o.x, o.y) < 6000 && /^(SDW|SP)_/.test(last)) s++;
       });
       return n < s ? 'N' : s < n ? 'S' : preferred;
     }
@@ -2990,7 +2994,7 @@
       const ids = [d > 0 ? 'F21L_OUTER' : 'F03R_OUTER', `${side}P_${d > 0 ? 'E' : 'W'}_MID`,
         `${side}DW_${d > 0 ? 9 : 1}`, `${side}DW_${d > 0 ? 8 : 2}`];
       ac.customSpeedKt = null;
-      assignCommand(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
+      assignCommandCore(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
       ac.joinSide = { d, side };
     }
     function startCircuit(ac, touch, full) { // full: OTG (tam iniş)
@@ -3038,7 +3042,7 @@
         route.push({ id: 'PAS_PT', label: 'PAS', x: -1400 * d, y: 0, z: 35, type: 'air' });
       }
       ac.customSpeedKt = null;
-      const res = assignCommand(ac, 'FLY', route);
+      const res = assignCommandCore(ac, 'FLY', route);
       if (res && res.ok) {
         if (!full) {
           if (touch) ac.touchGo = { phase: 'ARMED', t: 0, d, side };
@@ -3049,7 +3053,30 @@
       return res;
     }
 
+    // Kullanıcı komutu: etiket rengi için hangi komutun sürdüğünü de tutar
+    const TAGGED_CMDS = ['TAXI', 'FASTTAXI', 'PUSHBACK', 'LINEUP', 'HOLD', 'ORBIT_R', 'ORBIT_L', 'TOUCHGO', 'GOAROUND', 'OTG', 'EXTEND', 'VTO', 'VTO_LOW', 'VLAND'];
     function assignCommand(ac, command, waypointInputs) {
+      const res = assignCommandCore(ac, command, waypointInputs);
+      if (res && res.ok) {
+        const c = String(command).toUpperCase();
+        ac.cmdTag = TAGGED_CMDS.includes(c) ? c : null;
+      }
+      return res;
+    }
+    // Süren komut; bittiyse kalıcı olarak silinir
+    function liveCmdTag(ac) {
+      const t = ac.cmdTag;
+      if (!t) return null;
+      const now = String(ac.activeCommand);
+      const on = t === 'TOUCHGO' || t === 'GOAROUND' ? !!(ac.touchGo || ac.goAround || ac.joinSide)
+        : t === 'EXTEND' ? !!ac.extd
+          : t.startsWith('ORBIT') ? now.startsWith('ORBIT')
+            : now !== 'IDLE' && !(now === 'FLY' && (t === 'TAXI' || t === 'FASTTAXI' || t === 'PUSHBACK' || t === 'LINEUP'));
+      if (!on) ac.cmdTag = null;
+      return ac.cmdTag;
+    }
+
+    function assignCommandCore(ac, command, waypointInputs) {
       const cmd = String(command || '').toUpperCase();
       if (cmd === 'TELEPORT') {
         return teleportAircraft(ac, waypointInputs, true);
@@ -3092,6 +3119,7 @@
       if (cmd !== 'TOUCHGO') ac.touchGo = null;
       ac.goAround = null;
       ac.joinSide = null;
+      ac.extd = false;
 
       // --- EXTEND (EXTD): tüm komutları bırakır, burnun baktığı yönde düz uçar ---
       if (cmd === 'EXTEND') {
@@ -3116,6 +3144,7 @@
         ac.fiveTimer = null;
         ac.waitHold = false;
         ac.targetAirZ = ac.targetAirZ > ac.z ? ac.targetAirZ : Math.max(90, ac.z);
+        ac.extd = true;
         return { ok: true, targetLabel: 'EXTEND' };
       }
 
@@ -4059,7 +4088,7 @@
         }
       }
 
-      if (ac.z > 3 && Math.abs(ac.y) > 1200) ac.lastDownwind = ac.y < 0 ? 'N' : 'S';
+      if (ac.z > 3 && inDownwindZone(ac)) ac.lastDownwind = ac.y < 0 ? 'N' : 'S';
 
       // Dönüş noktasına kadar: diğer downwind daha boş hale gelirse rotayı ona çevir
       if (ac.joinSide) {
@@ -4972,7 +5001,7 @@
       // Havada 4 uçak: 10 NM dışındaki kuzey, güney, batı, doğu noktalarında orbit
       [['N_11NM', Math.PI / 2], ['S_11NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
         const dac = spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
-        assignCommand(dac, 'ORBIT_R', []);
+        assignCommandCore(dac, 'ORBIT_R', []);
         if (dac.orbitCenter) dac.orbitCenter.noAlert = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme
       });
       createAircraft({ id: 'AC_FLW', unitType: 'FOLLOW_ME', callsign: 'FLW-01', waypointId: 'FM_BASE', headingRad: 0 });
@@ -5369,9 +5398,9 @@
           });
           if (wp.type === 'air' && !isGroundVehicleUnit(created.unitType)) {
             if (cfg.initialAirAction === 'ORBIT_R' || cfg.initialAirAction === 'ORBIT') {
-              assignCommand(created, 'ORBIT_R', []);
+              assignCommandCore(created, 'ORBIT_R', []);
             } else if (cfg.initialAirAction === 'ORBIT_L') {
-              assignCommand(created, 'ORBIT_L', []);
+              assignCommandCore(created, 'ORBIT_L', []);
             }
           }
           return { ok: true, reply: { type: 'AIRCRAFT_SPAWNED', aircraftId: created.id } };
@@ -5759,7 +5788,9 @@
         splinePreview: ac.spline ? ac.spline.previewPoints : null,
         orbitCenter: ac.orbitCenter,
         holdAnchor: ac.holdAnchor,
-        waitHold: !!ac.waitHold
+        waitHold: !!ac.waitHold,
+        extd: !!ac.extd,
+        cmdTag: liveCmdTag(ac)
       };
     }
 

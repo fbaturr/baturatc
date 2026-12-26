@@ -144,6 +144,20 @@
     if (savedUi.gndTagZoom === undefined) ui.gndTagZoom = ui.tagZoom !== false;
   } catch (_) { /* yoksay */ }
   Object.assign(ui, { ringOn: true, ringR: 12, ringW: 2 }); // uyarı halkası herkeste sabit
+  Object.assign(ui, { airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true }); // uçak boyutu sabit
+  var cmdColorOn = true; // ayar: komutla değişen etiket rengi
+  try {
+    cmdColorOn = localStorage.getItem('baturatc_cmdColor') !== '0';
+    // eski özel uyarı renkleri bir kez silinir, komut renkleri görünsün
+    if (!localStorage.getItem('baturatcAlMig')) {
+      ['tag_start', 'ground', 'pas', 'orbit'].forEach((k) => {
+        const c = ui.al && ui.al[k];
+        if (c) { delete c.color; delete c.boxColor; delete c.box; }
+      });
+      localStorage.setItem('baturatc_ui', JSON.stringify(ui));
+      localStorage.setItem('baturatcAlMig', '1');
+    }
+  } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
     gndTagSnap = localStorage.getItem('baturatc_gndTagSnap') !== '0';
@@ -3387,6 +3401,14 @@
   let uiPanel = null;
   let uiSample = null;
   // Ayarları yedekleme: tüm baturatc_ ayarları (radar + kule) tek kodda; başka cihaza yapıştırılır
+  function withPeer(cb) {
+    if (window.Peer) { cb(true); return; }
+    const el = document.createElement('script');
+    el.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    el.onload = () => cb(true);
+    el.onerror = () => cb(false);
+    document.head.appendChild(el);
+  }
   function exportSettings() {
     const o = {};
     try {
@@ -3395,18 +3417,26 @@
         if (k && k.indexOf('baturatc_') === 0) o[k] = localStorage.getItem(k);
       }
     } catch (_) { /* yoksay */ }
-    const code = 'BATURATC1:' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+    const data = JSON.stringify(o);
+    const code = 'baturatc-' + String(Math.floor(100000000 + Math.random() * 900000000));
+    try { localStorage.setItem('baturatcKod:' + code, data); } catch (_) { /* yoksay */ }
+    // Başka cihaz: bu sayfa açık kaldığı sürece kodla bağlanıp ayarları alır
+    withPeer((ok) => {
+      if (!ok) return;
+      try {
+        const peer = new window.Peer(code);
+        peer.on('connection', (c) => c.on('open', () => c.send(data)));
+      } catch (_) { /* yoksay */ }
+    });
     navigator.clipboard.writeText(code).then(() => {
-      showToast('Ayar kodu kopyalandı. Diğer cihazda "Ayarları yükle" ile yapıştır.');
+      showToast(code + ' kopyalandı. Başka cihazda yüklerken bu sayfa açık kalsın.');
     }).catch(() => {
       prompt('Bu ayar kodunu kopyala:', code);
     });
   }
-  function importSettings() {
-    const code = prompt('Ayar kodunu yapıştır (yüklenince sayfa yenilenir):');
-    if (!code) return;
+  function applySettings(data) {
     try {
-      const o = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^BATURATC1:/, '')))));
+      const o = JSON.parse(data);
       const keys = Object.keys(o).filter((k) => k.indexOf('baturatc_') === 0 && typeof o[k] === 'string');
       if (!keys.length) throw new Error('boş');
       keys.forEach((k) => localStorage.setItem(k, o[k]));
@@ -3415,6 +3445,29 @@
     } catch (_) {
       showToast('Ayar kodu geçersiz.', true);
     }
+  }
+  function importSettings() {
+    const code = (prompt('Ayar kodunu yaz (yüklenince sayfa yenilenir):') || '').trim().toLowerCase();
+    if (!code) return;
+    let local = null;
+    try { local = localStorage.getItem('baturatcKod:' + code); } catch (_) { /* yoksay */ }
+    if (local) { applySettings(local); return; }
+    if (!/^baturatc-\d{9}$/.test(code)) { showToast('Ayar kodu geçersiz.', true); return; }
+    withPeer((ok) => { if (ok) fetchSettings(code); else showToast('Bağlantı kurulamadı.', true); });
+  }
+  function fetchSettings(code) {
+    const peer = new window.Peer();
+    let done = false;
+    const finish = (data) => {
+      if (done) return;
+      done = true;
+      peer.destroy();
+      if (data) applySettings(data);
+      else showToast('Kod bulunamadı. Kodu üreten sayfa açık olmalı.', true);
+    };
+    peer.on('open', () => peer.connect(code).on('data', finish));
+    peer.on('error', () => finish(null));
+    setTimeout(() => finish(null), 10000);
   }
   let uiMoved = null; // Ayarlar penceresinden Kişiselleştirme paneline taşınan öğeler
   // Ayar pencereleri üst barın hemen altında, sol üstte açılır
@@ -3528,10 +3581,6 @@
     close.title = 'Kapat';
     close.style.cssText = 'display:block;margin:0 0 8px auto';
     close.addEventListener('click', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
-    const solo = page === 'airtag' || page === 'gndtag' || page === 'icons';
-    if (!solo) {
-      button('Uyarılar', () => openUiMode('alerts'), true);
-    }
     const reset = (fn) => {
       const b = button('Sıfırla', fn);
       b.style.background = '#b91c1c';
@@ -3590,27 +3639,11 @@
         save();
         openUiMode('gndtag');
       });
-    } else if (page === 'icons') {
-      head('Havadaki uçak');
-      slider('Boyut %', ui.airIcon, 30, 300, (v) => { ui.airIcon = v; save(); });
-      check('Uzaklaşınca küçülsün / büyüsün', ui.airIconZoom, (v) => { ui.airIconZoom = v; save(); });
-      head('Yerdeki uçak');
-      slider('Boyut %', ui.gndIcon, 30, 300, (v) => { ui.gndIcon = v; save(); });
-      check('Uzaklaşınca küçülsün / büyüsün', ui.gndIconZoom, (v) => { ui.gndIconZoom = v; save(); });
-      reset(() => {
-        ['airIcon', 'gndIcon', 'airIconZoom', 'gndIconZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
-        save();
-        openUiMode('icons');
-      });
     }
-    if (!solo) {
+    if (page === 'backup') {
       head('Yedek');
       button('📋 Ayarları kopyala', exportSettings, true);
       button('📥 Ayarları yükle', importSettings, true);
-    }
-    if (uiMoved) {
-      uiMoved.alphaRow.style.marginTop = '12px';
-      add(uiMoved.alphaRow);
     }
     document.body.appendChild(uiPanel);
     if (kind) showUiPreview(kind);
@@ -3675,20 +3708,32 @@
     row.append(iconBtn(RULER, 'Havadaki çağrı adı boyutu', openSolo('airtag')));
     gndRow.append(iconBtn(RULER, 'Yerdeki çağrı adı boyutu', openSolo('gndtag')));
     boxRow.append(iconBtn(WHEEL, 'Seçili uçak rengi', toggleColorWheel));
-    const sizeBtn = document.createElement('button');
-    sizeBtn.type = 'button';
-    sizeBtn.textContent = '✈ Uçak boyutu';
-    sizeBtn.className = 'keybind-toggle';
-    sizeBtn.style.marginTop = '8px';
-    sizeBtn.addEventListener('click', openSolo('icons'));
-    document.getElementById('etiketGroup').append(row, gndRow, boxRow, sizeBtn);
+    const colorRow = copyRow('chkCmdColor', 'Komutla değişen etiket rengi', cmdColorOn, 'baturatc_cmdColor', (v) => { cmdColorOn = v; });
+    document.getElementById('etiketGroup').append(row, gndRow, boxRow, colorRow);
     // Tuş atama: yalnızca simge, listenin sağ altında
     const keyBtn = document.getElementById('btnKeyBinds');
     if (keyBtn) {
       keyBtn.textContent = '⌨';
       keyBtn.title = 'Tuş atama';
       keyBtn.setAttribute('aria-label', 'Tuş atama');
-      keyBtn.style.cssText = 'display:block;width:auto;margin:8px 0 0 auto;padding:2px 10px;font-size:18px;line-height:1.2';
+      const square = 'display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;margin:0;padding:0;font-size:18px;line-height:1';
+      keyBtn.style.cssText = square;
+      const bar = document.createElement('div');
+      bar.style.cssText = 'display:flex;justify-content:flex-end;gap:6px;margin-top:8px';
+      const tool = (html, title, page) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'keybind-toggle';
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.innerHTML = html;
+        b.style.cssText = square;
+        b.addEventListener('click', openSolo(page));
+        return b;
+      };
+      const FLOPPY = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h14l4 4v14H3z"/><path fill="#132536" d="M8 3h8v5H8zM7 13h10v8H7z"/><path stroke="currentColor" stroke-width="1" d="M8.5 15.5h7M8.5 17.5h7M8.5 19.5h7"/></svg>';
+      keyBtn.before(bar);
+      bar.append(tool('<b>!</b>', 'Uyarılar', 'alerts'), keyBtn, tool(FLOPPY, 'Ayar yedekleme', 'backup'));
     }
     // Panel saydamlığı satırı Ayarlar'da gösterilmez
     const alphaInp = document.getElementById('inpPanelAlpha');
@@ -5823,7 +5868,8 @@
       PERSON: '#2dd4bf',
       TRUCK: '#a3e635'
     };
-    const color = isSelected
+    const cmdCol = isVeh ? null : commandColor(ac);
+    const color = cmdCol ? cmdCol : isSelected
       ? selColor
       : ac.isLocal
       ? '#fb923c'
@@ -5924,7 +5970,7 @@
       // Uçak sembolü zoom'a göre ölçeklenir (varsayılan boyut = 1.0)
       // Yerdeki uçak: eski davranış (zoom ile 0.3–1.09). Havadaki uçak: zoom eğrisi, en fazla 8/7.
       // Havalanma/inişte ani sıçrama olmasın diye z = 2–8 m arasında yumuşak geçiş.
-      const groundK = ui.gndIconZoom ? Math.max(0.3, Math.min(1.09, camera.scale / 0.19)) : 1;
+      const groundK = ui.gndIconZoom ? Math.max(0.3, Math.min(1, camera.scale / 0.19)) : 1;
       const airK = ui.airIconZoom ? Math.min(aircraftIconK(), 8 / 7) : 1;
       const airT = Math.max(0, Math.min(1, ((ac.z || 0) - 2) / 6));
       const userK = (ui.gndIcon + (ui.airIcon - ui.gndIcon) * airT) / 100;
@@ -6040,7 +6086,7 @@
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
     const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
-    ctx.fillStyle = isSelected ? selColor : ac.isLocal ? color : isVeh ? VEH_RED : (pink || color);
+    ctx.fillStyle = cmdCol || (isSelected ? selColor : ac.isLocal ? color : isVeh ? VEH_RED : (pink || color));
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     const tX = isVeh ? 4 * vs : 7 * ls;
@@ -6187,6 +6233,14 @@
     if (key === 'tag_start') return kind === 'tag_done' ? '#4b6bdc' : '#3b82f6';
     if (key === 'ground') return '#16a34a';
     return base.fg;
+  }
+  // Süren komutun kısayol rengi (EXTD her zaman; diğerleri ayara bağlı). FLY renk değiştirmez.
+  function commandColor(a) {
+    if (a.extd) return '#a78bfa';
+    const t = cmdColorOn && a.cmdTag;
+    if (!t) return null;
+    const fixed = { TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
+    return fixed[t] || shortcutColors(t, { bg: null }).bg || null;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
   function drawExtdLines() {
