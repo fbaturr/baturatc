@@ -6064,7 +6064,15 @@
             fresh = sessionStorage.getItem('baturatc_freshRoom') === roomCode;
             sessionStorage.removeItem('baturatc_freshRoom');
           } catch (_e) {}
-          if (wantsHost && fresh) startWebRtcHost(roomCode, null, 0, (st) => startWebRtcGuest(roomCode, st, 0, 1, true));
+          // Yöneten sekme az önce yenilendiyse aramadan aynı kimlikle hemen devam et
+          // (diğerleri 5 sn dolmadan devralmaz)
+          let was = null;
+          try {
+            was = JSON.parse(sessionStorage.getItem('baturatc_wasHost'));
+            sessionStorage.removeItem('baturatc_wasHost');
+          } catch (_e) {}
+          if (was && was.code === roomCode && Date.now() - was.at < 4500) startWebRtcHost(roomCode, null, was.slot, (st) => startWebRtcGuest(roomCode, st, 0, was.slot, true));
+          else if (wantsHost && fresh) startWebRtcHost(roomCode, null, 0, (st) => startWebRtcGuest(roomCode, st, 0, 1, true));
           else startWebRtcGuest(roomCode, null, 0, 0, wantsHost);
         })
         .catch((err) => {
@@ -6235,7 +6243,11 @@
         function onOffline() { lostNet = true; onStatus({ connected: false, mode: 'webrtc-host', roomCode: code, label: `İNTERNET YOK (${code})` }); }
         function onOnline() { if (lostNet) setTimeout(rejoin, 1500); }
         // Yenileme/kapatma: oda kimliği hemen boşalsın, açılışta ölü bağlantı beklenmesin
-        function onPageHide(e) { if (!e.persisted) stop(); }
+        function onPageHide(e) {
+          if (e.persisted) return;
+          if (world) { try { sessionStorage.setItem('baturatc_wasHost', JSON.stringify({ code, slot, at: Date.now() })); } catch (_e) {} }
+          stop();
+        }
         root.addEventListener('pagehide', onPageHide);
 
         peer.on('open', () => {
@@ -6317,7 +6329,9 @@
         let claim = claimSlot || 0;
         let peer = null;
         let conn = null;
+        const SLOT_KEY = `baturatc_slot:${code}`;
         let slot = 0;
+        try { slot = (Number(sessionStorage.getItem(SLOT_KEY)) || 0) % SLOTS; } catch (_e) {}
         let misses = 0;
         let done = false;
         let attemptAt = 0;
@@ -6374,6 +6388,7 @@
             if (done || conn !== c) return;
             live = true;
             misses = 0;
+            try { sessionStorage.setItem(SLOT_KEY, String(slot)); } catch (_e) {}
             lastMsgAt = Date.now();
             onStatus({ connected: true, mode: 'webrtc-guest', roomCode: code, label: `ONLINE ODA: ${code}` });
             const view = params.get('view') === '1';
