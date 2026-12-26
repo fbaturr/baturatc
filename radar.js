@@ -34,6 +34,15 @@
     };
   })();
 
+  // Telefon varsayılan tikleri (bir kez yazılır, sonraki değişiklikler kalır)
+  try {
+    if (window.matchMedia('(pointer: coarse) and (max-width: 740px), (pointer: coarse) and (max-height: 520px)').matches && !localStorage.getItem('baturatc_phoneDef')) {
+      ['selBox', 'gridBg', 'stabil', 'focus'].forEach((k) => localStorage.setItem('baturatc_' + k, '0'));
+      ['tagSnap', 'gndTagSnap', 'autoStop', 'twyNames', 'hide03L21R', 'ils', 'rings'].forEach((k) => localStorage.setItem('baturatc_' + k, '1'));
+      localStorage.setItem('baturatc_phoneDef', '1');
+    }
+  } catch (_) { /* yoksay */ }
+
   // Meydan kodu yanına küçük harfli şehir/meydan adı (LTAC hariç): "LTCD erzincan"
   const ICAO_CITY_NAMES = {
     LTAB: 'ankara güvercinlik', LTAD: 'ankara etimesgut', LTAE: 'ankara akıncı', LTAF: 'adana',
@@ -2271,6 +2280,9 @@
     touchState = null;
   });
 
+  // Odak modunda seçim varken diğer uçaklar dokunulmazdır
+  function focusLocked(id) { return !!(focusMode && selectedAircraftId && id !== selectedAircraftId); }
+
   function findHitTagBox(mx, my) {
     const arr = Array.from(renderAcMap.values());
     for (let i = arr.length - 1; i >= 0; i--) {
@@ -2665,7 +2677,11 @@
     }
 
     const hitWp = findHitWaypoint(mx, my, isTouch);
-    const hitAcId = findHitAircraft(mx, my, isTouch);
+    let hitAcId = findHitAircraft(mx, my, isTouch);
+    if (hitAcId && focusLocked(hitAcId)) {
+      hitAcId = null;
+      if (!hitWp) return; // dokunulmaz uçak: hiçbir şey yapma, seçim kalsın
+    }
 
     if (VIEW_ONLY) {
       if (hitAcId) selectAircraft(hitAcId);
@@ -2717,6 +2733,7 @@
   function setFocusMode(on) {
     focusMode = !!on;
     if (btnFocusMode) btnFocusMode.checked = focusMode;
+    document.getElementById('btnDeselectAc').style.display = focusMode ? 'none' : '';
     try { localStorage.setItem('baturatc_focus', focusMode ? '1' : '0'); } catch (_) { /* yoksay */ }
   }
   try { setFocusMode(localStorage.getItem('baturatc_focus') === '1'); } catch (_) { /* yoksay */ }
@@ -2921,7 +2938,7 @@
     if (e.key === 'Escape') {
       if (placingPuddleMode || placingConstrMode || pickingSpawnPoint) {
         exitSpecialPickModes();
-      } else {
+      } else if (!focusMode) {
         deselectAircraft();
       }
     } else if (e.key === 'Backspace' && selectedAircraftId && draftRoute.length > 0) {
@@ -2948,7 +2965,7 @@
       } else if (selectedAircraftId && draftRoute.length > 0) {
         draftRoute.pop();
         syncSelectedAircraftPanel(true);
-      } else if (selectedAircraftId) {
+      } else if (selectedAircraftId && !focusMode) {
         deselectAircraft();
       }
     } else if (!e.ctrlKey && !e.metaKey && !e.altKey && selectedAircraftId) {
@@ -5001,10 +5018,7 @@
 
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
-      const dimUnit = focusMode && selectedAircraftId && unitList[i].id !== selectedAircraftId;
-      if (dimUnit) ctx.globalAlpha = 0.38;
       drawUnitTarget(unitList[i], nowMs || 0, tagLayout.get(unitList[i].id));
-      if (dimUnit) ctx.globalAlpha = 1;
     }
 
     drawIntersectionTakeoffDist();
@@ -5990,6 +6004,7 @@
     }
     ctx.restore();
 
+    if (focusLocked(ac.id)) { ac._tagBox = null; return; } // odak modu: diğerlerinin etiketi yok
     const info = layoutItem ? layoutItem.info : getUnitTagLines(ac);
     const tagX = layoutItem ? layoutItem.x : (p.sx + 13);
     const tagY = layoutItem ? layoutItem.y : (p.sy - 30);
@@ -6355,12 +6370,12 @@
 
   const sync = () => {
     const f = (Number(inp.value) - Number(inp.min)) / (Number(inp.max) - Number(inp.min));
-    thumb.style.bottom = `calc(${f} * (100% - 26px))`;
+    thumb.style.bottom = `calc(${f} * (100% - 13px))`;
   };
   new MutationObserver(sync).observe(lbl, { childList: true, characterData: true, subtree: true });
   const drag = (e) => {
     const r = track.getBoundingClientRect();
-    const f = Math.max(0, Math.min(1, (r.bottom - 13 - e.clientY) / (r.height - 26)));
+    const f = Math.max(0, Math.min(1, (r.bottom - 6.5 - e.clientY) / (r.height - 13)));
     const v = String(Math.round(Number(inp.min) + f * (Number(inp.max) - Number(inp.min))));
     if (v !== inp.value) { inp.value = v; inp.dispatchEvent(new Event('input')); }
     sync();
@@ -6389,7 +6404,7 @@
     if (mq.matches) {
       move(speed, rail);
       move(tower, rail);
-      tower.textContent = 'T';
+      tower.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-label="Kule"><path d="M7.5 0h1v2h-1zM3 2.5h10l-1.5 4h-7zM6 7h4l.8 8H12v1H4v-1h1.2z"/></svg>';
       ['btnToggleSettings', 'btnQuickDefault', 'btnToggleSpawn', 'btnPeople', 'btnReload'].forEach((id) => move(document.getElementById(id), menu));
       sync();
     } else {
