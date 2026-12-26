@@ -2896,6 +2896,8 @@
       }
 
       ac.magHeading = Math.round(AIRPORT.vectorToMagHeading(Math.cos(ac.headingRad), Math.sin(ac.headingRad)));
+      ac.wasIn10Nm = false;
+      ac._prevD10 = undefined;
       return { ok: true, targetLabel: targetWp.label };
     }
 
@@ -2974,20 +2976,22 @@
       aircraftMap.forEach((o) => {
         if (o === self || o.crashed || o.unitType !== 'AIRCRAFT' || o.z <= 3) return;
         const last = o.activeRoute && o.activeRoute.length ? String(o.activeRoute[o.activeRoute.length - 1].id) : '';
-        if (/^(NDW|NP)_/.test(last)) n++;
+        if (Math.abs(o.y) > 600) { if (o.y < 0) n++; else s++; }
+        else if (/^(NDW|NP)_/.test(last)) n++;
         else if (/^(SDW|SP)_/.test(last)) s++;
-        else if (Math.abs(o.y) > 600) { if (o.y < 0) n++; else s++; }
       });
       return n < s ? 'N' : s < n ? 'S' : preferred;
     }
     // TAG/PAS sonrası: pist boyunca tırman, karşı uçtan dön, downwind'e katıl (patern döngüsü devralır)
     function joinQuietDownwind(ac, d, preferred) {
+      preferred = ac.lastDownwind || preferred;
       const side = quietDownwind(ac, preferred);
       const z = AIRPORT.PATTERN_ALT_M;
       const ids = [d > 0 ? 'F21L_OUTER' : 'F03R_OUTER', `${side}P_${d > 0 ? 'E' : 'W'}_MID`,
         `${side}DW_${d > 0 ? 9 : 1}`, `${side}DW_${d > 0 ? 8 : 2}`];
       ac.customSpeedKt = null;
       assignCommand(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
+      ac.joinSide = { d, side };
     }
     function startCircuit(ac, touch) {
       const d = isWind03Active() ? 1 : -1; // iniş yönü
@@ -3071,6 +3075,7 @@
 
       if (cmd !== 'TOUCHGO') ac.touchGo = null;
       ac.goAround = null;
+      ac.joinSide = null;
 
       // --- EXTEND (EXTD): tüm komutları bırakır, burnun baktığı yönde düz uçar ---
       if (cmd === 'EXTEND') {
@@ -4038,6 +4043,15 @@
         }
       }
 
+      if (ac.z > 3 && Math.abs(ac.y) > 1200) ac.lastDownwind = ac.y < 0 ? 'N' : 'S';
+
+      // Dönüş noktasına kadar: diğer downwind daha boş hale gelirse rotayı ona çevir
+      if (ac.joinSide) {
+        const js = ac.joinSide;
+        if (ac.routeIndex > 0 || !ac.spline) ac.joinSide = null;
+        else if (quietDownwind(ac, ac.lastDownwind || js.side) !== js.side) joinQuietDownwind(ac, js.d, js.side);
+      }
+
       // 0b. REALISTIC PUSHBACK (Backwards tail-first with Pushback Tug in front of nose!)
       if (ac.activeCommand === 'PUSHBACK' && ac.spline && ac.splineS < ac.spline.totalLen) {
         const sp = ac.spline;
@@ -4665,6 +4679,17 @@
             };
           } else if (ac.activeCommand === 'HOLD') {
             startRacetrackHold(ac, env);
+          } else if (ac.activeCommand === 'FLY' && !env.isVehicle && ac.z > 4 &&
+            /^([NS]|[WE]_(03|21)[LR])_5NM$/.test(finalRouteWpId) &&
+            Math.cos(ac.headingRad) * -ac.x + Math.sin(ac.headingRad) * (-105 - ac.y) > 0) {
+            const five = AIRPORT.WAYPOINT_MAP[finalRouteWpId];
+            ac.axisArrival = axisStopPointFor(five);
+            ac.axisFive = finalRouteWpId;
+            ac.fiveTimer = 0;
+            ac.fiveReturned = false;
+            ac.waitHold = false;
+            ac.targetAirZ = Math.max(90, finalRouteTargetZ || ac.z);
+            ac.isLandingPhase = false;
           } else if (ac.activeCommand === 'FLY' && !env.isVehicle && ac.z > 4 && startPatternLoop(ac, finalRouteWpId, env)) {
             // Downwind'de biten rota: uçak aktif piste göre paterni sınırsız dolanır
           } else {
@@ -4721,6 +4746,10 @@
           const dx = tw.x - ac.x, dy = tw.y - ac.y;
           const d = Math.hypot(dx, dy);
           const rem = dx * Math.cos(ac.headingRad) + dy * Math.sin(ac.headingRad);
+          if (!ac.waitHold && rem > 0) { // noktaya yumuşak dönüş
+            const turn = angleDiff(Math.atan2(dy, dx), ac.headingRad);
+            ac.headingRad = normalizeAngle(ac.headingRad + Math.max(-0.1 * dt, Math.min(0.1 * dt, turn)));
+          }
           if (!ac.waitHold && (d < 12 || (rem <= 0 && d < 200))) {
             ac.x = tw.x; ac.y = tw.y; ac.speedKt = 0; ac.waitHold = true;
           } else if (!ac.waitHold && rem < -200) {
@@ -5161,7 +5190,7 @@
           if (!ac || ac.crashed || rad === undefined) return { ok: false };
           Object.assign(ac, {
             activeCommand: 'IDLE', activeRoute: [], routeIndex: 0, spline: null, splineS: 0, aligningToSpline: false,
-            isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null, goAround: null,
+            isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null, goAround: null, joinSide: null, lastDownwind: null,
             linedUpRunway: null, lineupTargetRunway: null, lineupFinalHeading: null, lastActionState: null,
             axisArrival: null, axisFive: null, fiveTimer: null, waitHold: false, paused: false,
             pushbackActive: false, tugPos: null, walkerPos: null, customSpeedKt: null,
