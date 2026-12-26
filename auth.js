@@ -1,5 +1,10 @@
 /* BATURATC üyelik kapısı (Firebase Auth + Firestore) */
 (function () {
+  // Alan adı kilidi: site yalnızca kendi adresinde çalışsın
+  if (!/(^|\.)fbaturr\.github\.io$/.test(location.hostname) && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    document.documentElement.innerHTML = '<p style="font:16px sans-serif;padding:40px;text-align:center">Bu sayfa yalnızca fbaturr.github.io üzerinden çalışır.</p>';
+    throw new Error('domain lock');
+  }
   const CFG = {
     apiKey: 'AIzaSyCFiQpwcsL_Ow-PIOK02QonxbyPSeWdKzI',
     authDomain: 'fbaturr-baturatc.firebaseapp.com',
