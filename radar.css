@@ -1450,12 +1450,33 @@ html.panel-clear .help-panel { backdrop-filter: none; -webkit-backdrop-filter: n
 
 .ac-fields-grid.is-local label[for="inpSquawk"] { color: #ff9f43; }
 
-/* Yatay telefon: çubuk alta (üst kenarda iPhone bildirim merkezi açılıyor) */
-@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
-  .radar-topbar { order: 2; padding-bottom: 8px !important; }
-}
-
 /* Telefon: üst barda sade görünüm */
 @media (pointer: coarse) and (max-width: 740px), (pointer: coarse) and (max-height: 520px) {
   .radar-topbar .cam-preset-btn, #btnToggleAtis, #btnToggleAcList { display: none !important; }
 }
+
+/* Yatay telefon yerleşimi */
+#phRail, #phArrow, #phMenu { display: none; }
+body.phone-land .radar-topbar { display: none !important; }
+body.phone-land #phRail { display: flex; flex-direction: column; align-items: center; gap: 4px; position: absolute;
+  left: calc(env(safe-area-inset-left, 0px) + 8px); top: 11%; bottom: 11%; width: 52px; z-index: 30; }
+#phTrack { position: relative; flex: 1 1 0; min-height: 70px; width: 48px; touch-action: none;
+  background: linear-gradient(#475569, #475569) center / 5px calc(100% - 20px) no-repeat rgba(9, 17, 25, 0.7); border: 1px solid #2e4b66; border-radius: 10px; }
+#phThumb { position: absolute; left: 10px; width: 26px; height: 26px; border-radius: 50%; background: #38bdf8; pointer-events: none; }
+body.phone-land #phRail .sim-speed-group { display: contents; }
+body.phone-land #phRail .sim-speed-group > span { display: none !important; }
+body.phone-land #phTrack { order: 1; }
+body.phone-land #lblSimSpeed { order: 2; color: #e2edf7; }
+body.phone-land #phRail [data-speed="0.5"] { order: 3; }
+body.phone-land #phRail [data-speed="0.25"] { order: 4; }
+body.phone-land #btnPause { order: 5; }
+body.phone-land #phRail .spd-btn { flex: 0 0 auto; width: 48px; height: 28px; padding: 0; }
+body.phone-land #linkOpenTower { order: 6; flex: 0 0 auto; width: 48px; height: 34px; justify-content: center; padding: 0;
+  background: #ffe600; color: #1c1500; border-color: #fff176; font-size: 18px; font-weight: 900; }
+body.view-only.phone-land #phTrack { display: none; }
+body.phone-land #phArrow { display: block; position: absolute; right: 128px; bottom: 128px; width: 30px; height: 30px; z-index: 14;
+  background: #f3f4f6; color: #111827; border: 1px solid #9ca3af; font: 900 20px Arial; padding: 0; }
+body.phone-land #phMenu:not(.hidden) { display: flex; gap: 6px; position: absolute; right: 164px; bottom: 124px; z-index: 40; }
+body.phone-land #phMenu button { min-height: 38px; background: #0f1b27; }
+body.phone-land .aircraft-panel { left: 68px; }
+body.phone-land #settingsDrawer { left: 68px; }

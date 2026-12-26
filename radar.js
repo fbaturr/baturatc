@@ -384,11 +384,13 @@
   let peopleSig = '';
   let waitingCount = 0;
   const btnPeople = document.createElement('button');
+  btnPeople.id = 'btnPeople';
   btnPeople.type = 'button';
   btnPeople.className = 'drawer-toggle-btn';
   btnPeople.textContent = 'KİŞİLER';
   document.getElementById('btnQuickDefault').after(btnPeople);
   const btnReload = document.createElement('button');
+  btnReload.id = 'btnReload';
   btnReload.type = 'button';
   btnReload.className = 'drawer-toggle-btn';
   btnReload.textContent = '⟳';
@@ -3622,7 +3624,7 @@
     const placeDrawer = () => {
       if (!drawer) return;
       const y = topLeftY();
-      Object.entries({ position: 'fixed', left: '8px', top: y + 'px', bottom: 'auto', right: 'auto', 'max-height': `calc(100vh - ${y + 8}px)`, 'overflow-y': 'auto' })
+      Object.entries({ position: 'fixed', left: document.body.classList.contains('phone-land') ? '68px' : '8px', top: y + 'px', bottom: 'auto', right: 'auto', 'max-height': `calc(100vh - ${y + 8}px)`, 'overflow-y': 'auto' })
         .forEach(([k, v]) => drawer.style.setProperty(k, v, 'important'));
     };
     placeDrawer();
@@ -6331,3 +6333,70 @@
       });
     })();
   
+
+// Yatay telefon yerleşimi: solda dikey hız çubuğu ve T (kule), rüzgar gülünde açılır menü
+(function () {
+  const mq = window.matchMedia('(pointer: coarse) and (max-height: 520px) and (orientation: landscape)');
+  const stage = document.querySelector('.radar-stage');
+  const speed = document.querySelector('.sim-speed-group');
+  const inp = document.getElementById('inpSimSpeed');
+  const lbl = document.getElementById('lblSimSpeed');
+  const tower = document.getElementById('linkOpenTower');
+  const towerHtml = tower.innerHTML;
+  const make = (tag, id, parent) => { const el = document.createElement(tag); el.id = id; parent.appendChild(el); return el; };
+  const rail = make('div', 'phRail', stage);
+  const track = make('div', 'phTrack', rail);
+  const thumb = make('i', 'phThumb', track);
+  const arrow = make('button', 'phArrow', stage);
+  arrow.type = 'button';
+  arrow.textContent = '‹';
+  const menu = make('div', 'phMenu', stage);
+  menu.className = 'hidden';
+
+  const sync = () => {
+    const f = (Number(inp.value) - Number(inp.min)) / (Number(inp.max) - Number(inp.min));
+    thumb.style.bottom = `calc(${f} * (100% - 26px))`;
+  };
+  new MutationObserver(sync).observe(lbl, { childList: true, characterData: true, subtree: true });
+  const drag = (e) => {
+    const r = track.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (r.bottom - 13 - e.clientY) / (r.height - 26)));
+    const v = String(Math.round(Number(inp.min) + f * (Number(inp.max) - Number(inp.min))));
+    if (v !== inp.value) { inp.value = v; inp.dispatchEvent(new Event('input')); }
+    sync();
+  };
+  track.addEventListener('pointerdown', (e) => { track.setPointerCapture(e.pointerId); drag(e); });
+  track.addEventListener('pointermove', (e) => { if (track.hasPointerCapture(e.pointerId)) drag(e); });
+
+  const openMenu = (on) => { menu.classList.toggle('hidden', !on); arrow.textContent = on ? '›' : '‹'; };
+  arrow.addEventListener('click', () => openMenu(menu.classList.contains('hidden')));
+  menu.addEventListener('click', () => openMenu(false));
+  document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target) && e.target !== arrow) openMenu(false); }, true);
+
+  let homes = []; // taşınan öğelerin eski yerleri
+  const move = (el, to) => {
+    if (!el) return;
+    const mark = document.createComment('');
+    el.before(mark);
+    homes.push([el, mark]);
+    to.appendChild(el);
+  };
+  function apply() {
+    homes.forEach(([el, mark]) => mark.replaceWith(el));
+    homes = [];
+    openMenu(false);
+    document.body.classList.toggle('phone-land', mq.matches);
+    if (mq.matches) {
+      move(speed, rail);
+      move(tower, rail);
+      tower.textContent = 'T';
+      ['btnToggleSettings', 'btnQuickDefault', 'btnToggleSpawn', 'btnPeople', 'btnReload'].forEach((id) => move(document.getElementById(id), menu));
+      sync();
+    } else {
+      tower.innerHTML = towerHtml;
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  mq.addEventListener('change', apply);
+  apply();
+})();
