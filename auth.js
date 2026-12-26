@@ -172,7 +172,16 @@
             };
             tr.insertCell().append(del);
           });
-          box.append(close, head, table);
+          // Onaylanmamışlar altta, oka basınca açılır
+          const extra = document.createElement('details');
+          const title = document.createElement('summary');
+          title.style.cssText = 'cursor:pointer;margin-top:16px;font-weight:700';
+          const other = document.createElement('table');
+          const trs = Array.from(table.rows);
+          rows.forEach((r, i) => { if (r.onayli !== true) other.tBodies[0] ? other.tBodies[0].append(trs[i + 1]) : other.appendChild(document.createElement('tbody')).append(trs[i + 1]); });
+          title.textContent = `Onaylanmamış üyelikler (${other.rows.length})`;
+          extra.append(title, other);
+          box.append(close, head, table, extra);
           document.body.append(box);
         };
         document.body.append(b);
