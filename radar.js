@@ -2809,19 +2809,20 @@
     pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed3: 'Hız 3x', speed4: 'Hız 4x', speed5: 'Hız 5x',
     speed6: 'Hız 6x', speed7: 'Hız 7x', speed8: 'Hız 8x', speed9: 'Hız 9x',
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
-    undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
+    pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
     pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed3: 'Digit3', speed4: 'Digit4', speed5: 'Digit5',
     speed6: 'Digit6', speed7: 'Digit7', speed8: 'Digit8', speed9: 'Digit9',
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
-    undoStep: 'KeyZ', focus: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
+    undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
   const KEY_RESERVED = new Set(['Escape', 'Backspace', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
   var keyBinds = Object.assign({}, KEY_DEFAULTS);
   try {
     const sk = JSON.parse(localStorage.getItem('baturatc_keys') || 'null');
     if (sk && typeof sk === 'object') {
+      if (!sk.otg && sk.focus === 'KeyO') delete sk.focus; // O artık OTG
       Object.keys(KEY_DEFAULTS).forEach((a) => { if (typeof sk[a] === 'string' && sk[a]) keyBinds[a] = sk[a]; });
     }
   } catch (_) { /* yoksay */ }
@@ -2836,7 +2837,7 @@
     if (code === 'Delete') return 'DEL';
     return String(code).replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
   }
-  const CMD_KEY_ACTION = { TAXI: 'taxi', FLY: 'fly', HOLD: 'hold', TELEPORT: 'teleport' };
+  const CMD_KEY_ACTION = { TAXI: 'taxi', FLY: 'fly', HOLD: 'hold', TELEPORT: 'teleport', GOAROUND: 'pas', EXTEND: 'extend', OTG: 'otg' };
   function refreshCmdKeyLabels() {
     Object.entries(CMD_KEY_ACTION).forEach(([cmd, act]) => {
       const el = document.querySelector('.cmd-btn[data-cmd="' + cmd + '"] .cmd-key');
@@ -2987,7 +2988,7 @@
         document.getElementById('btnKillAc').click();
         return;
       }
-      const keyCmd = ['TAXI', 'FLY', 'HOLD', 'TELEPORT'].find((c) => matchKey(e, CMD_KEY_ACTION[c]));
+      const keyCmd = Object.keys(CMD_KEY_ACTION).find((c) => matchKey(e, CMD_KEY_ACTION[c]));
       if (keyCmd) {
         const btn = document.querySelector('.cmd-btn[data-cmd="' + keyCmd + '"]');
         if (btn && !btn.disabled && btn.offsetParent !== null) {
