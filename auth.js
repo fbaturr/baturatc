@@ -43,6 +43,31 @@
   // Daha önce giriş yapmış tarayıcıda, oturum doğrulanırken giriş ekranı yanıp sönmesin
   if (localStorage.getItem('baturatc_uye')) gate.style.display = 'none';
   const lock = () => { localStorage.removeItem('baturatc_uye'); gate.style.display = ''; };
+  // Şifre kutularının en sağına göster/gizle düğmesi
+  function eye(inp) {
+    const wrap = document.createElement('span');
+    wrap.style.cssText = 'position:relative;display:flex;flex:1;min-width:0';
+    inp.before(wrap);
+    wrap.append(inp);
+    inp.style.width = '100%';
+    inp.style.paddingRight = '40px';
+    const b = document.createElement('button');
+    b.type = 'button'; b.title = 'Şifreyi göster'; b.textContent = '👁';
+    b.style.cssText = 'position:absolute;right:4px;top:50%;transform:translateY(-50%);padding:4px 8px;border:0;background:transparent;cursor:pointer;opacity:.5;font-size:15px';
+    let shown = false;
+    b.onclick = () => {
+      shown = !shown;
+      if (inp.name === 'pass') inp.type = shown ? 'text' : 'password';
+      else inp.style.webkitTextSecurity = shown ? 'none' : 'disc';
+      b.style.opacity = shown ? '1' : '.5';
+      b.title = shown ? 'Şifreyi gizle' : 'Şifreyi göster';
+    };
+    wrap.append(b);
+  }
+  eye(gate.querySelector('[name=pass]'));
+  document.addEventListener('DOMContentLoaded', () => {
+    ['inpHostPass', 'inpJoinPass'].forEach((id) => { const i = document.getElementById(id); if (i) eye(i); });
+  });
   const f = gate.querySelector('form'), go = gate.querySelector('#authGo'), swap = gate.querySelector('#authSwap');
   const msg = (t) => { gate.querySelector('#authMsg').textContent = t; };
   let reg = false, busy = false;
@@ -208,6 +233,15 @@
         listen();
         me = u; applyName();
         presence(u);
+        // Kurucu kodu kaynak kodda durmaz: yalnızca kurucunun okuyabildiği kendi kaydından gelir
+        if (u.email === 'furkanbatur62@gmail.com') {
+          db.collection('users').doc(u.uid).get().then((d) => {
+            const kod = d.data() && d.data().kod;
+            if (!kod) return;
+            localStorage.setItem('baturatc_adminCode', String(kod));
+            window.dispatchEvent(new Event('batur-kurucu'));
+          }).catch(console.warn);
+        }
         if (isHome && !document.getElementById('authOut')) {
           const b = document.createElement('button');
           b.id = 'authOut';

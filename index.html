@@ -302,7 +302,7 @@
     #btnShowPass { width: 100%; margin-top: 10px; padding: 7px; font: inherit; font-size: 12px; font-weight: 600; color: #2f4043; background: transparent; border: 1px solid #d8ccbb; border-radius: 9px; cursor: pointer; }
     #btnShowPass:hover { background: #f4eee4; }
   </style>
-  <script src="auth.js?v=9"></script>
+  <script src="auth.js?v=11"></script>
 </head>
 <body>
   <details id="srvBox" open>
@@ -651,12 +651,6 @@
       const founder = document.documentElement.classList.contains('baturAdmin');
       if (founder) adminCode = adminCode || localStorage.getItem('baturatc_adminCode') || '';
       const rooms = await queryRooms(adminCode).catch(() => []);
-      // Kurucu kodu bu tarayıcıda bir kez sorulur, sonra şifreler kendiliğinden görünür
-      if (founder && !adminCode && !asked && rooms.some((r) => r.hasPass)) {
-        asked = true;
-        const code = (prompt('Kurucu kodu (bir kez sorulur):') || '').trim();
-        if (code) { adminCode = code; localStorage.setItem('baturatc_adminCode', code); return refreshRooms(); }
-      }
       list.textContent = rooms.length ? '' : 'Aktif oda yok';
       rooms.forEach((r) => {
         const row = document.createElement('div');
@@ -671,7 +665,7 @@
       if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; localStorage.removeItem('baturatc_adminCode'); alert('Kod yanlış.'); }
     }
     document.querySelector('#srvBox summary').addEventListener('click', (e) => e.preventDefault());
-    let asked = false;
+    window.addEventListener('batur-kurucu', () => refreshRooms());
     refreshRooms();
     setInterval(() => { if (!document.hidden) refreshRooms(); }, 15000);
 
