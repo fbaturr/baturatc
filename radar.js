@@ -143,6 +143,7 @@
     if (savedUi.airTagZoom === undefined) ui.airTagZoom = ui.tagZoom !== false;
     if (savedUi.gndTagZoom === undefined) ui.gndTagZoom = ui.tagZoom !== false;
   } catch (_) { /* yoksay */ }
+  Object.assign(ui, { ringOn: true, ringR: 12, ringW: 2 }); // uyarı halkası herkeste sabit
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
     gndTagSnap = localStorage.getItem('baturatc_gndTagSnap') !== '0';
@@ -3527,15 +3528,9 @@
     close.title = 'Kapat';
     close.style.cssText = 'display:block;margin:0 0 8px auto';
     close.addEventListener('click', () => { clearUiPreview(); uiPanel.remove(); uiPanel = null; });
-    button('Uyarılar', () => openUiMode('alerts'), true);
-    button('Çağrı adı', () => openUiMode('tags'), true);
-    button('Uçak boyutu', () => openUiMode('icons'), true);
-    button('Uyarı halkası', () => openUiMode('ring'), true);
-    button('Seçili uçak rengi', toggleColorWheel, true);
-    if (uiMoved) {
-      uiMoved.keyBtn.style.margin = '0 0 6px';
-      add(uiMoved.keyBtn);
-      add(uiMoved.keyList);
+    const solo = page === 'airtag' || page === 'gndtag' || page === 'icons';
+    if (!solo) {
+      button('Uyarılar', () => openUiMode('alerts'), true);
     }
     const reset = (fn) => {
       const b = button('Sıfırla', fn);
@@ -3577,27 +3572,23 @@
         boxRow.append('Kutucuk rengi ', boxCol);
         reset(() => { if (ui.al) delete ui.al[k]; save(); openUiMode('alerts', k); });
       });
-    } else if (page === 'tags') {
+    } else if (page === 'airtag') {
       head('Havadaki çağrı adı');
       slider('Boyut %', ui.airTag, 50, 250, (v) => { ui.airTag = v; save(); });
       check('Uzaklaşınca küçülsün / büyüsün', ui.airTagZoom, (v) => { ui.airTagZoom = v; save(); });
+      reset(() => {
+        ['airTag', 'airTagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        save();
+        openUiMode('airtag');
+      });
+    } else if (page === 'gndtag') {
       head('Yerdeki çağrı adı');
       slider('Boyut %', ui.gndTag, 50, 250, (v) => { ui.gndTag = v; save(); });
       check('Uzaklaşınca küçülsün / büyüsün', ui.gndTagZoom, (v) => { ui.gndTagZoom = v; save(); });
       reset(() => {
-        ['airTag', 'gndTag', 'tagZoom', 'airTagZoom', 'gndTagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
+        ['gndTag', 'gndTagZoom'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
         save();
-        openUiMode('tags');
-      });
-    } else if (page === 'ring') {
-      head('Uyarı halkası');
-      check('Halka göster', ui.ringOn, (v) => { ui.ringOn = v; save(); });
-      slider('Boyut (px)', ui.ringR, 8, 60, (v) => { ui.ringR = v; save(); });
-      slider('Kalınlık', ui.ringW, 1, 10, (v) => { ui.ringW = v; save(); });
-      reset(() => {
-        ['ringOn', 'ringR', 'ringW'].forEach((k) => { ui[k] = UI_DEFAULTS[k]; });
-        save();
-        openUiMode('ring');
+        openUiMode('gndtag');
       });
     } else if (page === 'icons') {
       head('Havadaki uçak');
@@ -3612,9 +3603,11 @@
         openUiMode('icons');
       });
     }
-    head('Yedek');
-    button('📋 Ayarları kopyala', exportSettings, true);
-    button('📥 Ayarları yükle', importSettings, true);
+    if (!solo) {
+      head('Yedek');
+      button('📋 Ayarları kopyala', exportSettings, true);
+      button('📥 Ayarları yükle', importSettings, true);
+    }
     if (uiMoved) {
       uiMoved.alphaRow.style.marginTop = '12px';
       add(uiMoved.alphaRow);
@@ -3666,35 +3659,41 @@
     const row = copyRow('chkTagSnap', 'Havadaki etiket uçağa yapışsın', tagSnap, 'baturatc_tagSnap', (v) => { tagSnap = v; });
     const gndRow = copyRow('chkGndTagSnap', 'Yerdeki etiket uçağa geri yapışsın', gndTagSnap, 'baturatc_gndTagSnap', (v) => { gndTagSnap = v; });
     const boxRow = copyRow('chkSelBox', 'Seçili etiket kutusu', selBox, 'baturatc_selBox', (v) => { selBox = v; });
-    const make = (text, fn) => {
+    const iconBtn = (html, title, fn) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = text;
-      styleLikeKeyBtn(b, true);
-      b.style.display = 'block';
-      b.style.margin = '6px 0';
-      b.addEventListener('click', fn);
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.innerHTML = html;
+      b.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:-4px 0 -4px 4px;padding:0;background:transparent;border:0;cursor:pointer';
+      b.addEventListener('click', (e) => { e.preventDefault(); fn(); });
       return b;
     };
-    document.getElementById('etiketGroup').append(row, gndRow, boxRow);
-    refRow.after(
-      make('🔠 Kişiselleştirme ▾', () => {
-        drawer.classList.add('hidden');
-        openUiMode();
-      })
-    );
-    // Tuş atama ve panel saydamlığı Ayarlar'dan çıkarılıp Kişiselleştirme paneline taşınır
+    const RULER = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="1" y="8" width="22" height="8" rx="1" fill="#f7a823" stroke="#333" stroke-width="1.6"/><path d="M5 8v4M8 8v2.5M11 8v4M14 8v2.5M17 8v4M20 8v2.5" stroke="#333" stroke-width="1.4"/></g></svg>';
+    const WHEEL = '<span style="width:16px;height:16px;border-radius:50%;background:conic-gradient(#f5e532,#f68a26,#e52d2d,#9c2163,#5450a3,#2a9fc9,#5fb446,#f5e532);-webkit-mask:radial-gradient(circle,transparent 35%,#000 40%);mask:radial-gradient(circle,transparent 35%,#000 40%)"></span>';
+    const openSolo = (page) => () => { drawer.classList.add('hidden'); openUiMode(page); };
+    row.append(iconBtn(RULER, 'Havadaki çağrı adı boyutu', openSolo('airtag')));
+    gndRow.append(iconBtn(RULER, 'Yerdeki çağrı adı boyutu', openSolo('gndtag')));
+    boxRow.append(iconBtn(WHEEL, 'Seçili uçak rengi', toggleColorWheel));
+    const sizeBtn = document.createElement('button');
+    sizeBtn.type = 'button';
+    sizeBtn.textContent = '✈ Uçak boyutu';
+    sizeBtn.className = 'keybind-toggle';
+    sizeBtn.style.marginTop = '8px';
+    sizeBtn.addEventListener('click', openSolo('icons'));
+    document.getElementById('etiketGroup').append(row, gndRow, boxRow, sizeBtn);
+    // Tuş atama: yalnızca simge, listenin sağ altında
     const keyBtn = document.getElementById('btnKeyBinds');
-    const keyList = document.getElementById('keyBindList');
+    if (keyBtn) {
+      keyBtn.textContent = '⌨';
+      keyBtn.title = 'Tuş atama';
+      keyBtn.setAttribute('aria-label', 'Tuş atama');
+      keyBtn.style.cssText = 'display:block;width:auto;margin:8px 0 0 auto;padding:2px 10px;font-size:18px;line-height:1.2';
+    }
+    // Panel saydamlığı satırı Ayarlar'da gösterilmez
     const alphaInp = document.getElementById('inpPanelAlpha');
     const alphaRow = alphaInp && (alphaInp.closest('label') || alphaInp.parentElement);
-    if (keyBtn && keyList && alphaRow) {
-      styleLikeKeyBtn(document.createElement('button')); // düğme stilini taşımadan önce kaydet
-      keyBtn.remove();
-      keyList.remove();
-      alphaRow.remove();
-      uiMoved = { keyBtn, keyList, alphaRow };
-    }
+    if (alphaRow) alphaRow.style.display = 'none';
   })();
 
   document.getElementById('btnUndoConstr').addEventListener('click', () => {
