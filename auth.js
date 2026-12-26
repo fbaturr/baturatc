@@ -69,7 +69,16 @@
     firebase.initializeApp(CFG);
     const auth = firebase.auth(), db = firebase.firestore();
     auth.languageCode = 'tr';
-    const nicks = {}, names = {};
+    const nicks = {}, names = {}, unames = {};
+    let me = null;
+    function applyName() {
+      if (!me) return;
+      const n = (unames[me.uid] || (me.displayName || '').replace('|', ' ').trim() || me.email.split('@')[0]).slice(0, 20);
+      localStorage.setItem('baturatc_lastName', n);
+      sessionStorage.setItem('baturatc_name', n);
+      const inp = document.getElementById('inpUserName');
+      if (inp) inp.value = n;
+    }
     window.baturNick = (n) => {
       const id = Object.keys(names).find((k) => names[k] === n && nicks[k]);
       return id ? nicks[id] : '';
@@ -79,7 +88,7 @@
       if (listening) return;
       listening = true;
       db.collection('names').onSnapshot((s) => s.forEach((d) => { names[d.id] = d.data().u; }), console.warn);
-      db.collection('nicks').onSnapshot((s) => s.forEach((d) => { nicks[d.id] = d.data().takma; }), console.warn);
+      db.collection('nicks').onSnapshot((s) => { s.forEach((d) => { nicks[d.id] = d.data().takma; unames[d.id] = d.data().ad; }); applyName(); }, console.warn);
     }
     const save = (u) => {
       const [ad, soyad] = (u.displayName || '|').split('|');
@@ -105,7 +114,7 @@
         b.id = 'authList'; b.textContent = 'Üyeler';
         b.onclick = async () => {
           const rows = (await db.collection('users').get()).docs.map((d) => Object.assign({ uid: d.id }, d.data()));
-          (await db.collection('nicks').get()).forEach((d) => { nicks[d.id] = d.data().takma; });
+          (await db.collection('nicks').get()).forEach((d) => { nicks[d.id] = d.data().takma; unames[d.id] = d.data().ad; });
           const on = (r) => r.sonGorulme && Date.now() - r.sonGorulme.toMillis() < 150000;
           rows.sort((a, b) => on(b) - on(a));
           const box = document.createElement('div');
@@ -115,19 +124,26 @@
           const head = document.createElement('h2');
           head.textContent = `Üye: ${rows.length} · Aktif: ${rows.filter(on).length}`;
           const table = document.createElement('table');
-          [['Durum', 'İsim', 'Kullanıcı adı', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
-            on(r) ? '🟢' : '⚪', `${r.ad || ''} ${r.soyad || ''}`, r.kullaniciAdi || '', r.email || '',
+          [['Durum', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
+            on(r) ? '🟢' : '⚪', `${r.ad || ''} ${r.soyad || ''}`, r.email || '',
             on(r) ? `${r.sayfa || ''} ${r.oda || ''}` : ''
           ])].forEach((cells) => {
             const tr = table.insertRow();
             cells.forEach((c) => { tr.insertCell().textContent = c; });
             const r = rows[tr.rowIndex - 1];
-            if (!r) { tr.insertCell().textContent = 'Takma ad'; return; }
+            if (!r) { ['Kullanıcı adı', 'Takma ad'].forEach((t) => { tr.insertCell().textContent = t; }); return; }
+            const un = document.createElement('input');
+            un.value = unames[r.uid] || r.kullaniciAdi || ''; un.maxLength = 20; un.style.color = '#2F4144';
+            un.onchange = () => {
+              unames[r.uid] = un.value.trim();
+              db.collection('nicks').doc(r.uid).set({ ad: unames[r.uid] }, { merge: true }).then(applyName).catch(() => alert('Kaydedilemedi'));
+            };
+            tr.insertCell().append(un);
             const inp = document.createElement('input');
             inp.value = nicks[r.uid] || ''; inp.maxLength = 20; inp.placeholder = 'yaz, Enter';
             inp.onchange = () => {
               nicks[r.uid] = inp.value.trim();
-              db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }).catch(() => alert('Kaydedilemedi'));
+              db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }, { merge: true }).catch(() => alert('Kaydedilemedi'));
             };
             tr.insertCell().append(inp);
           });
@@ -143,6 +159,7 @@
         gate.remove();
         document.documentElement.classList.toggle('baturAdmin', u.email === 'furkanbatur62@gmail.com');
         listen();
+        me = u; applyName();
         presence(u);
         if (isHome && !document.getElementById('authOut')) {
           const b = document.createElement('button');
