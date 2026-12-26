@@ -39,3 +39,12 @@
     hint.hidden = false;
   }
 })();
+
+/* Yazı kutularında eski girişleri önerme / otomatik doldurma */
+document.addEventListener('focusin', function (e) {
+  var el = e.target;
+  if (!el || el.tagName !== 'INPUT') return;
+  el.setAttribute('autocomplete', 'off');
+  el.setAttribute('autocorrect', 'off');
+  el.setAttribute('spellcheck', 'false');
+});

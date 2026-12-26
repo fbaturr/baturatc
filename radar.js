@@ -404,6 +404,8 @@
     peoplePanel.style.top = `${r.bottom + 6}px`;
     peoplePanel.style.left = `${Math.max(6, Math.min(r.left, window.innerWidth - 260))}px`;
     peoplePanel.classList.toggle('hidden');
+    // Çubuk alttaysa liste düğmenin üstüne açılır
+    if (r.top > window.innerHeight / 2) peoplePanel.style.top = `${Math.max(6, r.top - peoplePanel.offsetHeight - 6)}px`;
   });
 
   function renderPeople(msg) {
@@ -2119,6 +2121,9 @@
       const mx = e.touches[0].clientX - rect.left;
       const my = e.touches[0].clientY - rect.top;
       if (!VIEW_ONLY && !placingPuddleMode && !placingConstrMode && !pickingSpawnPoint) {
+        const lay = cornerLayout();
+        if (inRect(lay.rain, mx, my)) { touchState = null; toggleRainShortcut(); return; }
+        if (inRect(lay.qnh, mx, my) || inRect(lay.time, mx, my)) { touchState = null; return; }
         const whit = windWidgetHit(mx, my);
         if (whit === 'speed') {
           touchState = { mode: 'windSpeed', startX: mx, startY: my, dragged: false };
@@ -2164,7 +2169,7 @@
         mode: 'pinch',
         dist: Math.max(10, Math.hypot(x2 - x1, y2 - y1)),
         scale0: camera.scale,
-        midWorld: screenToWorld((x1 + x2) * 0.5, (y1 + y2) * 0.5),
+        midWorld: screenToWorld(rect.width / 2, rect.height / 2),
         dragged: true
       };
     }
@@ -2210,8 +2215,8 @@
       const x2 = e.touches[1].clientX - rect.left;
       const y2 = e.touches[1].clientY - rect.top;
       const newDist = Math.max(10, Math.hypot(x2 - x1, y2 - y1));
-      const midX = (x1 + x2) * 0.5;
-      const midY = (y1 + y2) * 0.5;
+      const midX = rect.width / 2;
+      const midY = rect.height / 2;
       if (touchState.mode !== 'pinch') {
         touchState = { mode: 'pinch', dist: newDist, scale0: camera.scale, midWorld: screenToWorld(midX, midY), dragged: true };
         return;

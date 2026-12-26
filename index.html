@@ -325,7 +325,7 @@
         <h3>KURUCU</h3>
         <div class="room-input-row code-pass-row">
           <input type="text" id="inpHostRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" autocorrect="off" spellcheck="false" />
-          <input type="password" id="inpHostPass" maxlength="20" placeholder="ŞİFRE (istersen)" autocomplete="new-password" />
+          <input type="text" id="inpHostPass" style="-webkit-text-security:disc" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="ŞİFRE (istersen)" autocomplete="off" />
         </div>
         <div class="room-btn-group">
           <button type="button" class="act-btn act-radar" id="btnHostRadar">Radar Kur</button>
@@ -344,7 +344,7 @@
         <h3>MİSAFİR</h3>
         <div class="room-input-row code-pass-row">
           <input type="text" id="inpJoinRoom" maxlength="9" placeholder="ODA KODU" autocomplete="off" autocorrect="off" spellcheck="false" />
-          <input type="password" id="inpJoinPass" maxlength="20" placeholder="ŞİFRE (varsa)" autocomplete="new-password" />
+          <input type="text" id="inpJoinPass" style="-webkit-text-security:disc" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="ŞİFRE (varsa)" autocomplete="off" />
         </div>
         <div class="pov-stack">
           <button type="button" class="act-btn act-tower" id="btnJoinTower">Kule Bakış Açısı</button>
@@ -465,6 +465,13 @@
       saveJoin();
       inpJoin.focus();
     }
+
+    // Şifreler de hatırlanır (bu cihazda saklanır)
+    ['inpHostPass', 'inpJoinPass'].forEach((id) => {
+      const el = document.getElementById(id);
+      try { el.value = localStorage.getItem('baturatc_last_' + id) || ''; } catch (_) { /* yoksay */ }
+      el.addEventListener('input', () => { try { localStorage.setItem('baturatc_last_' + id, el.value); } catch (_) { /* yoksay */ } });
+    });
 
     // Oda zaten kurulu mu? (engine.js ile aynı oda kimlikleri, 3 yedek yuva)
     function loadPeer() {
@@ -600,9 +607,12 @@
       btnShared.disabled = false;
       btnShared.textContent = 'Radara Ortak Ol';
       if (!exists) { warnHost(`${code} diye bir oda yok.`); return; }
-      const pass = prompt('Şifre:');
+      let lastPartner = '';
+      try { lastPartner = localStorage.getItem('baturatc_lastPartner') || ''; } catch (_) { /* yoksay */ }
+      const pass = prompt('Şifre:', lastPartner);
       if (pass === null) return;
       if (await sha256(pass.trim()) !== PARTNER_HASH) { warnHost('Şifre yanlış.'); return; }
+      try { localStorage.setItem('baturatc_lastPartner', pass.trim()); } catch (_) { /* yoksay */ }
       if (!askName()) return;
       allowControl(code);
       try { sessionStorage.setItem('baturatc_partner', PARTNER_HASH); } catch (_) { /* yoksay */ }
