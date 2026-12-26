@@ -794,14 +794,14 @@
   const alertRings = new Map(); // çağrı adı -> { kind, until } (uyarı halkası)
   const ALERT_STYLES = {
     ooc: { bg: 'rgba(127,29,29,.92)', fg: '#fecaca', bd: '#ef4444', blink: true, ms: 8000 },
-    orbit: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
+    orbit: { bg: 'transparent', fg: '#f5ecd2', bd: 'transparent', ms: 8000 },
     air: { bg: 'rgba(7,89,133,.92)', fg: '#bae6fd', bd: '#38bdf8', ms: 6000 },
-    ground: { bg: 'rgba(51,65,85,.94)', fg: '#e2e8f0', bd: '#94a3b8', ms: 6000 },
+    ground: { bg: '#16a34a', fg: '#ffffff', bd: '#4ade80', ms: 6000 },
     nm5: { bg: 'transparent', fg: '#38bdf8', bd: 'transparent', ms: 8000 },
-    pas: { bg: 'rgba(131,24,67,.94)', fg: '#fbcfe8', bd: '#ec4899', ms: 6000 },
-    tag_start: { bg: 'rgba(15,23,42,.94)', fg: '#ffffff', bd: '#e2e8f0', ms: 6000 }
+    pas: { bg: '#b91c1c', fg: '#ffffff', bd: '#f87171', ms: 6000 },
+    tag_start: { bg: '#1d4ed8', fg: '#ffffff', bd: '#60a5fa', ms: 6000 }
   };
-  const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:6px;vertical-align:-2px" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
+  const TICKS_SVG = '<svg width="26" height="14" viewBox="0 0 26 14" style="margin-left:6px;vertical-align:-2px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 7.5l4 4 7-9"/><path d="M12.5 7.5l4 4 7-9"/></svg>';
   // Kısayol düğmesinin (PAS = GOAROUND, TAG = TOUCHGO) gerçek renklerini okur; bulunamazsa yedek renk kullanılır
   function shortcutColors(cmd, fb) {
     try {
@@ -5029,6 +5029,7 @@
       });
     }
 
+    drawExtdLines();
     drawAirRings(nowMs || performance.now());
     updateRunwayIncursions(nowMs || performance.now());
     drawIncursionAlerts(W, nowMs || performance.now());
@@ -6185,9 +6186,28 @@
     const c = alCfg(key);
     if (c.color) return c.color;
     const base = ALERT_STYLES[key] || ALERT_STYLES.orbit;
-    if (kind === 'pas') return shortcutColors('GOAROUND', base).fg;
-    if (kind === 'tag_done') return shortcutColors('TOUCHGO', { fg: '#4ade80' }).fg;
+    // Koyu zeminli uyarılarda halka, komutun ana rengiyle çizilir
+    if (key === 'pas') return '#ef4444';
+    if (key === 'tag_start') return kind === 'tag_done' ? '#4b6bdc' : '#3b82f6';
+    if (key === 'ground') return '#16a34a';
     return base.fg;
+  }
+  // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
+  function drawExtdLines() {
+    for (const a of renderAcMap.values()) {
+      if (!a.extd || a.crashed || !Number.isFinite(a.rx) || !Number.isFinite(a.ry)) continue;
+      const h = Number.isFinite(a.rHeading) ? a.rHeading : a.headingRad;
+      const p = worldToScreen(a.rx, a.ry);
+      const q = worldToScreen(a.rx + Math.cos(h) * 8000, a.ry + Math.sin(h) * 8000);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p.sx, p.sy);
+      ctx.lineTo(q.sx, q.sy);
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   function drawAirRings(nowMs) {
     if (!alertRings.size || !ui.ringOn) return;
