@@ -2963,6 +2963,72 @@
       };
     }
 
+    // ---- TAG / PAS paterni: aktif piste göre (03R veya 21L) base -> final -> pist -> az yoğun downwind ----
+    function circuitAirPt(id, z) {
+      const w = AIRPORT.WAYPOINT_MAP[id];
+      return { id: w.id, label: w.label, x: w.x, y: w.y, z: z || w.z || AIRPORT.PATTERN_ALT_M, type: 'air' };
+    }
+    // Daha az uçak olan downwind ('N' veya 'S'); eşitse uçağın geldiği taraf
+    function quietDownwind(self, preferred) {
+      let n = 0, s = 0;
+      aircraftMap.forEach((o) => {
+        if (o === self || o.crashed || o.unitType !== 'AIRCRAFT' || o.z <= 3) return;
+        const last = o.activeRoute && o.activeRoute.length ? String(o.activeRoute[o.activeRoute.length - 1].id) : '';
+        if (/^(NDW|NP)_/.test(last)) n++;
+        else if (/^(SDW|SP)_/.test(last)) s++;
+        else if (Math.abs(o.y) > 600) { if (o.y < 0) n++; else s++; }
+      });
+      return n < s ? 'N' : s < n ? 'S' : preferred;
+    }
+    // TAG/PAS sonrası: pist boyunca tırman, karşı uçtan dön, downwind'e katıl (patern döngüsü devralır)
+    function joinQuietDownwind(ac, d, preferred) {
+      const side = quietDownwind(ac, preferred);
+      const z = AIRPORT.PATTERN_ALT_M;
+      const ids = [d > 0 ? 'F21L_OUTER' : 'F03R_OUTER', `${side}P_${d > 0 ? 'E' : 'W'}_MID`,
+        `${side}DW_${d > 0 ? 9 : 1}`, `${side}DW_${d > 0 ? 8 : 2}`];
+      ac.customSpeedKt = null;
+      assignCommand(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
+    }
+    function startCircuit(ac, touch) {
+      const d = isWind03Active() ? 1 : -1; // iniş yönü
+      const rw = d > 0 ? '03R' : '21L';
+      const along = ac.x * d;
+      const side = ac.y < 0 ? 'N' : 'S';
+      const onFinal = Math.abs(ac.y) < 250 && Math.cos(ac.headingRad) * d > 0.7 && along < 900;
+      const onBase = !onFinal && along < -2600 && Math.abs(ac.y) < 1260;
+      if (!touch && onFinal) {
+        pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
+        joinQuietDownwind(ac, d, side);
+        return { ok: true, targetLabel: 'PAS GEÇME' };
+      }
+      const route = [];
+      if (onFinal) {
+        if (along < -2600) route.push(circuitAirPt(`F${rw}_SHORT`));
+      } else {
+        if (!onBase) {
+          if (along > -3000) route.push(circuitAirPt(`${side}DW_${d > 0 ? 1 : 9}`));
+          route.push(circuitAirPt(`${side}P_${d > 0 ? 'W' : 'E'}_MID`));
+        }
+        route.push(circuitAirPt(`F${rw}_OUTER`), circuitAirPt(`F${rw}_SHORT`));
+      }
+      if (touch) {
+        // Pistte rastgele teker koyma noktası (final'deyse uçağın ilerisinde)
+        const min = onFinal ? Math.max(-1600, along + Math.max(250, ac.z * 12)) : -1500;
+        const td = min + Math.random() * Math.max(0, (onFinal ? Math.max(min, 400) : -300) - min);
+        route.push({ id: 'AUTO_TD', label: 'TAG', x: td * d, y: 0, z: 0, type: 'ground' });
+      } else {
+        route.push({ id: 'PAS_PT', label: 'PAS', x: -1400 * d, y: 0, z: 35, type: 'air' });
+      }
+      ac.customSpeedKt = null;
+      const res = assignCommand(ac, 'FLY', route);
+      if (res && res.ok) {
+        if (touch) ac.touchGo = { phase: 'ARMED', t: 0, d, side };
+        else ac.goAround = { d, side };
+        res.targetLabel = touch ? 'TOUCH AND GO' : 'PAS GEÇME';
+      }
+      return res;
+    }
+
     function assignCommand(ac, command, waypointInputs) {
       const cmd = String(command || '').toUpperCase();
       if (cmd === 'TELEPORT') {
@@ -3004,6 +3070,7 @@
       }
 
       if (cmd !== 'TOUCHGO') ac.touchGo = null;
+      ac.goAround = null;
 
       // --- EXTEND (EXTD): tüm komutları bırakır, burnun baktığı yönde düz uçar ---
       if (cmd === 'EXTEND') {
@@ -3031,53 +3098,15 @@
         return { ok: true, targetLabel: 'EXTEND' };
       }
 
-      // --- TOUCH AND GO (TAG): iniş yapar, ~3 sn pistte teker koyar, tekrar kalkıp devam eder ---
-      if (cmd === 'TOUCHGO') {
+      // --- TOUCH AND GO (TAG) ve PAS: downwind/base/final'den piste gelir, sonra az yoğun downwind'e katılır ---
+      if (cmd === 'TOUCHGO' || cmd === 'GOAROUND') {
         if (env.isHeli) {
-          return { ok: false, error: 'Helikopterler touch and go yapmaz.' };
+          return { ok: false, error: 'Helikopterler touch and go / pas geçme yapmaz.' };
         }
         if (ac.z <= 2.0) {
-          return { ok: false, error: `${ac.callsign} yerde; TAG yalnızca havadaki iniş yapan uçak için.` };
+          return { ok: false, error: `${ac.callsign} yerde; TAG / PAS yalnızca havadaki uçak için.` };
         }
-        const tgLastWp = Array.isArray(ac.activeRoute) && ac.activeRoute.length > 0
-          ? ac.activeRoute[ac.activeRoute.length - 1]
-          : null;
-        const tgInLanding = ac.isLandingPhase || ac.landingSettleActive || (tgLastWp && tgLastWp.z <= 0.5);
-        if (!tgInLanding) {
-          return { ok: false, error: `${ac.callsign} iniş safhasında değil; TAG yalnızca iniş yaklaşmasında kullanılır.` };
-        }
-        ac.touchGo = { phase: 'ARMED', t: 0 };
-        return { ok: true, targetLabel: 'TOUCH AND GO' };
-      }
-
-      // --- PAS GEÇME (GO-AROUND): iniş safhasındaki uçak inişi iptal eder, mevcut yönde pattern irtifasına tırmanır ---
-      if (cmd === 'GOAROUND') {
-        if (env.isHeli) {
-          return { ok: false, error: 'Helikopterler pas geçmez; V-TO veya FLY kullanın.' };
-        }
-        if (ac.z <= 2.0) {
-          return { ok: false, error: `${ac.callsign} yerde; pas geçme yalnızca havadaki iniş yapan uçak için.` };
-        }
-        const lastRouteWp = Array.isArray(ac.activeRoute) && ac.activeRoute.length > 0
-          ? ac.activeRoute[ac.activeRoute.length - 1]
-          : null;
-        const inLanding = ac.isLandingPhase || ac.landingSettleActive || (lastRouteWp && lastRouteWp.z <= 0.5);
-        if (!inLanding) {
-          return { ok: false, error: `${ac.callsign} iniş safhasında değil; pas geçme yalnızca iniş yaklaşmasında kullanılır.` };
-        }
-        const gaDist = 2600;
-        const gaWp = {
-          id: 'GA_CLIMB',
-          label: 'PAS',
-          x: ac.x + Math.cos(ac.headingRad) * gaDist,
-          y: ac.y + Math.sin(ac.headingRad) * gaDist,
-          z: AIRPORT.PATTERN_ALT_M,
-          type: 'air'
-        };
-        ac.customSpeedKt = null;
-        const gaRes = assignCommand(ac, 'FLY', [gaWp]);
-        if (gaRes && gaRes.ok) { gaRes.targetLabel = 'PAS GEÇME'; pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`); }
-        return gaRes;
+        return startCircuit(ac, cmd === 'TOUCHGO');
       }
 
       // --- HELICOPTER VERTICAL TAKEOFF (LOW 30m HOVER-TAXI & NORMAL 120m) & VERTICAL LANDING ---
@@ -3992,19 +4021,20 @@
           }
           if (tg.t >= 3) {
             ac.touchGo = null;
-            const tgWp = {
-              id: 'TAG_CLIMB',
-              label: 'TAG',
-              x: ac.x + Math.cos(ac.headingRad) * 2600,
-              y: ac.y + Math.sin(ac.headingRad) * 2600,
-              z: AIRPORT.PATTERN_ALT_M,
-              type: 'air'
-            };
-            ac.customSpeedKt = null;
-            assignCommand(ac, 'FLY', [tgWp]);
+            joinQuietDownwind(ac, tg.d, tg.side);
           }
           finalizeMetrics(ac, prevZ, dt);
           return;
+        }
+      }
+
+      // PAS: eşiğe gelince inişi yapmadan geç
+      if (ac.goAround) {
+        const ga = ac.goAround;
+        if (Math.abs(ac.y) < 150 && Math.cos(ac.headingRad) * ga.d > 0.9 && ac.x * ga.d >= -2000 && ac.x * ga.d < 0) {
+          ac.goAround = null;
+          pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
+          joinQuietDownwind(ac, ga.d, ga.side);
         }
       }
 
@@ -5131,7 +5161,7 @@
           if (!ac || ac.crashed || rad === undefined) return { ok: false };
           Object.assign(ac, {
             activeCommand: 'IDLE', activeRoute: [], routeIndex: 0, spline: null, splineS: 0, aligningToSpline: false,
-            isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null,
+            isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null, goAround: null,
             linedUpRunway: null, lineupTargetRunway: null, lineupFinalHeading: null, lastActionState: null,
             axisArrival: null, axisFive: null, fiveTimer: null, waitHold: false, paused: false,
             pushbackActive: false, tugPos: null, walkerPos: null, customSpeedKt: null,
