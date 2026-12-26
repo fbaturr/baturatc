@@ -6296,6 +6296,19 @@
           saveAuth();
           broadcastSnapshot();
         }
+        // Yönetici anasayfadan odayı kapattı: herkes çıkarılır, kimse devralmaz
+        function closeRoom() {
+          done = true;
+          stopTicker();
+          for (const [conn] of remoteConns) safeSend(conn, { type: 'CLOSED' });
+          setTimeout(() => {
+            stop();
+            world = null;
+            try { sessionStorage.removeItem(AUTH_KEY); } catch (_e) {}
+            if (root.alert) root.alert('Oda yönetici tarafından kapatıldı.');
+            location.replace('./index.html');
+          }, 500);
+        }
         // Anasayfadaki "aktif sunucular" listesi için rehber kimliği
         let dirPeer = null;
         function openDirectory(i) {
@@ -6306,6 +6319,7 @@
             c.on('data', async (q) => {
               if (done || !q) return;
               const admin = !!q.admin && (await sha256(String(q.admin))) === ADMIN_HASH;
+              if (q.close) { if (admin && q.close === code) closeRoom(); return; }
               safeSend(c, { code, hasPass: !!auth.pass, admin, pass: admin ? auth.pass : undefined });
             });
           });
@@ -6517,6 +6531,7 @@
               return;
             }
             if (msg.type === 'PENDING') { waiting = true; lastMsgAt = Date.now(); showConnBanner('Kurucunun onayı bekleniyor...', false); return; }
+            if (msg.type === 'CLOSED') { leave('Oda yönetici tarafından kapatıldı.'); return; }
             if (msg.type === 'DENIED') { leave('Şifre gerekli veya yanlış.'); return; }
             if (msg.type === 'REJECTED') { leave('Kurucu katılma isteğini kabul etmedi.'); return; }
             if (waiting && msg.type === 'STATE_UPDATE') { waiting = false; showConnBanner(null); }
