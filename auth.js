@@ -19,6 +19,8 @@
   #authGate p{margin:0;text-align:center;color:#2A7F80}
   #authGate [hidden]{display:none!important}
   #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E2CB94;background:#F3E6C8;color:#7A5F26;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  html:not(.baturAdmin) #srvBox{display:none!important}
+  #authPanel input{padding:5px 8px;border:1px solid #D8CCB8;border-radius:6px;color:#c62828;font:inherit}
   #authList{position:fixed;left:120px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
   #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
   #authPanel table{border-collapse:collapse;width:100%}
@@ -67,6 +69,18 @@
     firebase.initializeApp(CFG);
     const auth = firebase.auth(), db = firebase.firestore();
     auth.languageCode = 'tr';
+    const nicks = {}, names = {};
+    window.baturNick = (n) => {
+      const id = Object.keys(names).find((k) => names[k] === n && nicks[k]);
+      return id ? nicks[id] : '';
+    };
+    let listening = false;
+    function listen() {
+      if (listening) return;
+      listening = true;
+      db.collection('names').onSnapshot((s) => s.forEach((d) => { names[d.id] = d.data().u; }), console.warn);
+      db.collection('nicks').onSnapshot((s) => s.forEach((d) => { nicks[d.id] = d.data().takma; }), console.warn);
+    }
     const save = (u) => {
       const [ad, soyad] = (u.displayName || '|').split('|');
       return db.collection('users').doc(u.uid).set({ ad, soyad: soyad || '', email: u.email }, { merge: true }).catch(console.warn);
@@ -80,7 +94,7 @@
         sayfa: location.pathname.split('/').pop().replace('.html', '') || 'index',
         oda: q.get('room') || '',
         sonGorulme: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true }).catch(console.warn);
+      }, { merge: true }).then(() => db.collection('names').doc(u.uid).set({ u: localStorage.getItem('baturatc_lastName') || '' })).catch(console.warn);
       clearInterval(timer); beat(); timer = setInterval(beat, 30000);
       if (isHome && !panelAsked) { panelAsked = true; adminPanel(); }
     }
@@ -90,7 +104,8 @@
         const b = document.createElement('button');
         b.id = 'authList'; b.textContent = 'Üyeler';
         b.onclick = async () => {
-          const rows = (await db.collection('users').get()).docs.map((d) => d.data());
+          const rows = (await db.collection('users').get()).docs.map((d) => Object.assign({ uid: d.id }, d.data()));
+          (await db.collection('nicks').get()).forEach((d) => { nicks[d.id] = d.data().takma; });
           const on = (r) => r.sonGorulme && Date.now() - r.sonGorulme.toMillis() < 150000;
           rows.sort((a, b) => on(b) - on(a));
           const box = document.createElement('div');
@@ -106,6 +121,15 @@
           ])].forEach((cells) => {
             const tr = table.insertRow();
             cells.forEach((c) => { tr.insertCell().textContent = c; });
+            const r = rows[tr.rowIndex - 1];
+            if (!r) { tr.insertCell().textContent = 'Takma ad'; return; }
+            const inp = document.createElement('input');
+            inp.value = nicks[r.uid] || ''; inp.maxLength = 20; inp.placeholder = 'yaz, Enter';
+            inp.onchange = () => {
+              nicks[r.uid] = inp.value.trim();
+              db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }).catch(() => alert('Kaydedilemedi'));
+            };
+            tr.insertCell().append(inp);
           });
           box.append(close, head, table);
           document.body.append(box);
@@ -117,6 +141,8 @@
       if (busy) return;
       if (u && u.emailVerified) {
         gate.remove();
+        document.documentElement.classList.toggle('baturAdmin', u.email === 'furkanbatur62@gmail.com');
+        listen();
         presence(u);
         if (isHome && !document.getElementById('authOut')) {
           const b = document.createElement('button');
@@ -141,7 +167,7 @@
           await user.sendEmailVerification();
           await auth.signOut();
           mode(false);
-          msg('Onay linki gönderildi. Onayladıktan sonra giriş yap (spam klasörüne de bak).');
+          msg('Onay linki ' + email + ' adresine gönderildi. Onayladıktan sonra giriş yap (spam klasörüne de bak).');
         } else {
           const { user } = await auth.signInWithEmailAndPassword(email, pass);
           if (user.emailVerified) { await save(user); location.reload(); return; }

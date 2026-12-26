@@ -437,7 +437,7 @@
   function renderPeople(msg) {
     const list = msg.connectedClients.list || [];
     const canManage = !!msg.iAmHost && !VIEW_ONLY;
-    const sig = JSON.stringify([list, canManage]);
+    const sig = JSON.stringify([list, canManage, list.map((p) => window.baturNick && window.baturNick(p.name))]);
     if (sig === peopleSig) return;
     peopleSig = sig;
     const waiting = list.filter((p) => p.kind === 'bekliyor').length;
@@ -450,6 +450,13 @@
       row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:3px 0';
       const label = document.createElement('span');
       label.textContent = `${p.name} (${p.banned ? 'yasaklı' : p.kind})`;
+      const nick = window.baturNick && window.baturNick(p.name);
+      if (nick) {
+        const n = document.createElement('b');
+        n.style.color = '#ff3b30';
+        n.textContent = ` (${nick})`;
+        label.appendChild(n);
+      }
       row.appendChild(label);
       const actions = p.kind === 'bekliyor' ? [['Kabul et', 'ACCEPT'], ['Reddet', 'REJECT']]
         : p.kind === 'ortak' ? [['İzleyiciye düşür', 'KICK']]
