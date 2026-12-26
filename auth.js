@@ -21,11 +21,15 @@
   #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E5A9A0;background:#F8DDD8;color:#A8362B;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
   html:not(.baturAdmin) #srvBox{display:none!important}
   #authPanel input{padding:5px 8px;border:1px solid #D8CCB8;border-radius:6px;color:#c62828;font:inherit}
-  #authList{position:fixed;left:140px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authList{position:fixed;left:140px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
   #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
   #authPanel table{border-collapse:collapse;width:100%}
   #authPanel td{border-bottom:1px solid #E6DDCE;padding:6px 10px}
-  #authPanel button{float:right;padding:6px 12px;cursor:pointer}`;
+  #authPanel button{float:right}
+  #authPanel button,.batur-btn{padding:7px 14px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authPanel button:hover,.batur-btn:hover{background:#C7E6E6}
+  #authPanel button.batur-danger,.batur-btn.batur-danger{border-color:#E5A9A0;background:#F8DDD8;color:#A8362B}
+  #authPanel button.batur-x{border:0;background:none;color:#c62828;font-size:18px;padding:2px 8px}`;
   const gate = document.createElement('div');
   gate.id = 'authGate';
   gate.innerHTML = `<form>
@@ -140,7 +144,8 @@
     function adminPanel() {
       db.collection('users').get().then(() => {
         const b = document.createElement('button');
-        b.id = 'authList'; b.textContent = 'Üyeler';
+        b.id = 'authList';
+        b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7" r="5.5"/><path d="M6.5 12.5C3 14.8 2 17.5 3 20.5 4 23 6 23.5 8 23.5h8c2 0 4-.5 5-3 1-3 0-5.7-3.5-8-3.5 3-7.5 3-11 0z"/></svg>Üyeler';
         b.onclick = async () => {
           const rows = (await db.collection('users').get()).docs.map((d) => Object.assign({ uid: d.id }, d.data()));
           (await db.collection('nicks').get()).forEach((d) => { nicks[d.id] = d.data().takma; unames[d.id] = d.data().ad; });
@@ -169,7 +174,7 @@
             };
             tr.insertCell().append(un);
             const inp = document.createElement('input');
-            inp.value = nicks[r.uid] || ''; inp.maxLength = 20; inp.placeholder = 'yaz';
+            inp.value = nicks[r.uid] || ''; inp.maxLength = 20;
             inp.onchange = () => {
               nicks[r.uid] = inp.value.trim();
               db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }, { merge: true }).catch(() => alert('Kaydedilemedi'));
@@ -177,23 +182,26 @@
             tr.insertCell().append(inp);
             if (r.email === 'furkanbatur62@gmail.com') return;
             const del = document.createElement('button');
-            del.textContent = 'İptal et';
+            del.textContent = '✖'; del.title = 'Üyeyi sil';
+            del.className = 'batur-x';
             del.onclick = () => {
               const ask = document.createElement('div');
               ask.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(47,65,68,.45)';
               const card = document.createElement('div');
               card.style.cssText = 'background:#FBF8F2;border:1px solid #D8CCB8;border-radius:14px;padding:22px;max-width:340px';
               const text = document.createElement('p');
-              text.textContent = `${r.email} üyeliği iptal edilsin mi?`;
+              text.textContent = `${r.email} üyesi silinsin mi?`;
               const yes = document.createElement('button'), no = document.createElement('button');
-              yes.textContent = 'Evet, iptal et'; no.textContent = 'Vazgeç';
+              yes.textContent = 'Üyeyi sil'; no.textContent = 'Vazgeç';
+              yes.className = 'batur-btn batur-danger'; no.className = 'batur-btn';
+              no.style.marginLeft = '8px';
               no.onclick = () => ask.remove();
               yes.onclick = async () => {
                 try {
                   await db.collection('removed').doc(r.uid).set({ email: r.email });
                   await db.collection('users').doc(r.uid).delete();
                   tr.remove();
-                } catch (_) { alert('İptal edilemedi'); }
+                } catch (_) { alert('Silinemedi'); }
                 ask.remove();
               };
               card.append(text, yes, no); ask.append(card); document.body.append(ask);

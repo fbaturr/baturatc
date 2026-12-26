@@ -298,13 +298,14 @@
         .srv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
     #srvList { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .srv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: #f4eee4; font-weight: 700; }
-    .srv-row span:last-child { font-size: 11px; font-weight: 600; opacity: .65; }
+    .srv-row .srv-close { flex: none; padding: 0 4px; border: 0; background: none; color: #c62828; font-size: 17px; line-height: 1; cursor: pointer; }
+    .srv-row span:nth-child(2) { font-size: 11px; font-weight: 600; opacity: .65; margin-left: auto; }
     #btnShowPass { width: 100%; margin-top: 10px; padding: 7px; font: inherit; font-size: 12px; font-weight: 600; color: #2f4043; background: transparent; border: 1px solid #d8ccbb; border-radius: 9px; cursor: pointer; }
     #btnShowPass:hover { background: #f4eee4; }
     /* Başlıklar ve saat seçilip kopyalanamaz */
-    .hub-title, .zulu-clock-pill, .hub-shell h3 { user-select: none; -webkit-user-select: none; cursor: default; }
+    .hub-title, .zulu-clock-pill, .hub-shell h3, .app-footer, #srvBox { user-select: none; -webkit-user-select: none; cursor: default; }
   </style>
-  <script src="auth.js?v=11"></script>
+  <script src="auth.js?v=13"></script>
 </head>
 <body>
   <details id="srvBox" open>
@@ -648,6 +649,34 @@
     function saveRoomPass() {
       try { sessionStorage.setItem('baturatc_pass', document.getElementById('inpJoinPass').value.trim()); } catch (_) { /* yoksay */ }
     }
+    // Yönetici: odayı onay alarak kapatır
+    async function closeRoom(code) {
+      await loadPeer();
+      const peer = new window.Peer();
+      peer.on('open', () => {
+        for (let i = 0; i < 10; i++) {
+          const c = peer.connect(`ltac-kopya-v1-dir-${i}`, { reliable: true });
+          c.on('open', () => c.send({ admin: adminCode, close: code }));
+        }
+      });
+      setTimeout(() => { peer.destroy(); refreshRooms(); }, 3000);
+    }
+    function askClose(code) {
+      const ask = document.createElement('div');
+      ask.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(47,65,68,.45)';
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#FBF8F2;border:1px solid #D8CCB8;border-radius:14px;padding:22px;max-width:340px';
+      const text = document.createElement('p');
+      text.textContent = `${code} odası kapatılsın mı?`;
+      text.style.marginBottom = '14px';
+      const yes = document.createElement('button'), no = document.createElement('button');
+      yes.textContent = 'Evet, kapat'; no.textContent = 'Vazgeç';
+      yes.className = 'batur-btn batur-danger'; no.className = 'batur-btn';
+      no.style.marginLeft = '8px';
+      no.onclick = () => ask.remove();
+      yes.onclick = () => { ask.remove(); closeRoom(code); };
+      card.append(text, yes, no); ask.append(card); document.body.append(ask);
+    }
     async function refreshRooms() {
       const list = document.getElementById('srvList');
       adminCode = adminCode || localStorage.getItem('baturatc_adminCode') || '';
@@ -661,6 +690,12 @@
           part.textContent = t;
           row.appendChild(part);
         });
+        if (r.admin) {
+          const x = document.createElement('button');
+          x.type = 'button'; x.className = 'srv-close'; x.textContent = '✖'; x.title = 'Odayı kapat';
+          x.onclick = () => askClose(r.code);
+          row.appendChild(x);
+        }
         list.appendChild(row);
       });
       if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; localStorage.removeItem('baturatc_adminCode'); alert('Kod yanlış.'); }
