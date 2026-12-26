@@ -18,10 +18,10 @@
   #authGate label{display:flex;gap:8px;align-items:center;color:#566E70}
   #authGate p{margin:0;text-align:center;color:#2A7F80}
   #authGate [hidden]{display:none!important}
-  #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E2CB94;background:#F3E6C8;color:#7A5F26;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E5A9A0;background:#F8DDD8;color:#A8362B;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
   html:not(.baturAdmin) #srvBox{display:none!important}
   #authPanel input{padding:5px 8px;border:1px solid #D8CCB8;border-radius:6px;color:#c62828;font:inherit}
-  #authList{position:fixed;left:120px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authList{position:fixed;left:140px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
   #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
   #authPanel table{border-collapse:collapse;width:100%}
   #authPanel td{border-bottom:1px solid #E6DDCE;padding:6px 10px}
@@ -141,7 +141,7 @@
             };
             tr.insertCell().append(un);
             const inp = document.createElement('input');
-            inp.value = nicks[r.uid] || ''; inp.maxLength = 20; inp.placeholder = 'yaz, Enter';
+            inp.value = nicks[r.uid] || ''; inp.maxLength = 20; inp.placeholder = 'yaz';
             inp.onchange = () => {
               nicks[r.uid] = inp.value.trim();
               db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }, { merge: true }).catch(() => alert('Kaydedilemedi'));
@@ -206,7 +206,8 @@
         presence(u);
         if (isHome && !document.getElementById('authOut')) {
           const b = document.createElement('button');
-          b.id = 'authOut'; b.textContent = 'Çıkış Yap';
+          b.id = 'authOut';
+          b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8M7 6.5a8 8 0 1 0 10 0"/></svg>Çıkış Yap';
           b.onclick = () => auth.signOut().then(() => location.reload());
           document.body.append(b);
         }
