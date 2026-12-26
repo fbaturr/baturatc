@@ -18,7 +18,12 @@
   #authGate label{display:flex;gap:8px;align-items:center;color:#566E70}
   #authGate p{margin:0;text-align:center;color:#2A7F80}
   #authGate [hidden]{display:none!important}
-  #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E2CB94;background:#F3E6C8;color:#7A5F26;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}`;
+  #authOut{position:fixed;left:12px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #E2CB94;background:#F3E6C8;color:#7A5F26;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authList{position:fixed;left:120px;bottom:12px;z-index:50;padding:7px 12px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+  #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
+  #authPanel table{border-collapse:collapse;width:100%}
+  #authPanel td{border-bottom:1px solid #E6DDCE;padding:6px 10px}
+  #authPanel button{float:right;padding:6px 12px;cursor:pointer}`;
   const gate = document.createElement('div');
   gate.id = 'authGate';
   gate.innerHTML = `<form>
@@ -66,10 +71,53 @@
       const [ad, soyad] = (u.displayName || '|').split('|');
       return db.collection('users').doc(u.uid).set({ ad, soyad: soyad || '', email: u.email }, { merge: true }).catch(console.warn);
     };
+    let timer, panelAsked = false;
+    function presence(u) {
+      const q = new URLSearchParams(location.search);
+      const beat = () => db.collection('users').doc(u.uid).set({
+        email: u.email,
+        kullaniciAdi: localStorage.getItem('baturatc_lastName') || '',
+        sayfa: location.pathname.split('/').pop().replace('.html', '') || 'index',
+        oda: q.get('room') || '',
+        sonGorulme: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).catch(console.warn);
+      clearInterval(timer); beat(); timer = setInterval(beat, 30000);
+      if (isHome && !panelAsked) { panelAsked = true; adminPanel(); }
+    }
+    // Listeyi yalnızca Firestore kuralındaki yönetici okuyabilir; başkasında düğme hiç çıkmaz
+    function adminPanel() {
+      db.collection('users').get().then(() => {
+        const b = document.createElement('button');
+        b.id = 'authList'; b.textContent = 'Üyeler';
+        b.onclick = async () => {
+          const rows = (await db.collection('users').get()).docs.map((d) => d.data());
+          const on = (r) => r.sonGorulme && Date.now() - r.sonGorulme.toMillis() < 150000;
+          rows.sort((a, b) => on(b) - on(a));
+          const box = document.createElement('div');
+          box.id = 'authPanel';
+          const close = document.createElement('button');
+          close.textContent = 'Kapat'; close.onclick = () => box.remove();
+          const head = document.createElement('h2');
+          head.textContent = `Üye: ${rows.length} · Aktif: ${rows.filter(on).length}`;
+          const table = document.createElement('table');
+          [['Durum', 'İsim', 'Kullanıcı adı', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
+            on(r) ? '🟢' : '⚪', `${r.ad || ''} ${r.soyad || ''}`, r.kullaniciAdi || '', r.email || '',
+            on(r) ? `${r.sayfa || ''} ${r.oda || ''}` : ''
+          ])].forEach((cells) => {
+            const tr = table.insertRow();
+            cells.forEach((c) => { tr.insertCell().textContent = c; });
+          });
+          box.append(close, head, table);
+          document.body.append(box);
+        };
+        document.body.append(b);
+      }).catch(() => {});
+    }
     auth.onAuthStateChanged((u) => {
       if (busy) return;
       if (u && u.emailVerified) {
         gate.remove();
+        presence(u);
         if (isHome && !document.getElementById('authOut')) {
           const b = document.createElement('button');
           b.id = 'authOut'; b.textContent = 'Çıkış Yap';
