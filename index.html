@@ -648,8 +648,7 @@
     }
     async function refreshRooms() {
       const list = document.getElementById('srvList');
-      const founder = document.documentElement.classList.contains('baturAdmin');
-      if (founder) adminCode = adminCode || localStorage.getItem('baturatc_adminCode') || '';
+      adminCode = adminCode || localStorage.getItem('baturatc_adminCode') || '';
       const rooms = await queryRooms(adminCode).catch(() => []);
       list.textContent = rooms.length ? '' : 'Aktif oda yok';
       rooms.forEach((r) => {
