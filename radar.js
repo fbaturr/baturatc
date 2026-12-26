@@ -2724,8 +2724,6 @@
     deselectAircraft();
   }
 
-  const helpPanelEl = document.getElementById('helpPanel');
-  document.getElementById('btnHelpKeys').addEventListener('click', () => helpPanelEl.classList.toggle('hidden'));
 
   // ---------- ODAK MODU ----------
   var focusMode = false;
@@ -2916,11 +2914,6 @@
       sendNet({ type: 'SET_HEADING_STOP', id: selectedAircraftId, dir: headingDir });
       return;
     }
-    if (e.key === '?') {
-      e.preventDefault();
-      helpPanelEl.classList.toggle('hidden');
-      return;
-    }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {
       e.preventDefault();
       if (btnTwyNames) btnTwyNames.click();
@@ -2929,10 +2922,6 @@
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'focus')) {
       e.preventDefault();
       setFocusMode(!focusMode);
-      return;
-    }
-    if (e.key === 'Escape' && !helpPanelEl.classList.contains('hidden')) {
-      helpPanelEl.classList.add('hidden');
       return;
     }
     if (e.key === 'Escape') {
