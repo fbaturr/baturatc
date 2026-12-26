@@ -2993,7 +2993,7 @@
       assignCommand(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
       ac.joinSide = { d, side };
     }
-    function startCircuit(ac, touch) {
+    function startCircuit(ac, touch, full) { // full: OTG (tam iniş)
       const d = isWind03Active() ? 1 : -1; // iniş yönü
       const rw = d > 0 ? '03R' : '21L';
       const along = ac.x * d;
@@ -3015,7 +3015,21 @@
         }
         route.push(circuitAirPt(`F${rw}_OUTER`), circuitAirPt(`F${rw}_SHORT`));
       }
-      if (touch) {
+      if (full) {
+        // OTG: yerde uçağın yoğun olduğu pist yarısı %70, diğeri %30
+        let west = 0, east = 0;
+        aircraftMap.forEach((o) => {
+          if (o === ac || o.unitType !== 'AIRCRAFT' || o.z > 1) return;
+          if (o.x < 0) west++; else east++;
+        });
+        const busy = east > west ? 1 : west > east ? -1 : 0;
+        const half = busy ? (Math.random() < 0.7 ? busy : -busy) : (Math.random() < 0.5 ? 1 : -1);
+        let lo = half * d < 0 ? -1600 : 0;
+        let hi = half * d < 0 ? -100 : 900;
+        if (onFinal) lo = Math.max(lo, along + Math.max(250, ac.z * 12));
+        hi = Math.max(lo, hi);
+        route.push({ id: 'AUTO_TD', label: 'OTG', x: (lo + Math.random() * (hi - lo)) * d, y: 0, z: 0, type: 'ground' });
+      } else if (touch) {
         // Pistte rastgele teker koyma noktası (final'deyse uçağın ilerisinde)
         const min = onFinal ? Math.max(-1600, along + Math.max(250, ac.z * 12)) : -1500;
         const td = min + Math.random() * Math.max(0, (onFinal ? Math.max(min, 400) : -300) - min);
@@ -3026,9 +3040,11 @@
       ac.customSpeedKt = null;
       const res = assignCommand(ac, 'FLY', route);
       if (res && res.ok) {
-        if (touch) ac.touchGo = { phase: 'ARMED', t: 0, d, side };
-        else ac.goAround = { d, side };
-        res.targetLabel = touch ? 'TOUCH AND GO' : 'PAS GEÇME';
+        if (!full) {
+          if (touch) ac.touchGo = { phase: 'ARMED', t: 0, d, side };
+          else ac.goAround = { d, side };
+        }
+        res.targetLabel = full ? 'OTG' : touch ? 'TOUCH AND GO' : 'PAS GEÇME';
       }
       return res;
     }
@@ -3059,7 +3075,7 @@
       const isOrbitCmd = cmd === 'ORBIT' || cmd === 'ORBIT_R' || cmd === 'ORBIT_L';
       const orbitDir = cmd === 'ORBIT_L' ? -1 : 1;
 
-      if (env.isVehicle && (cmd === 'FLY' || cmd === 'GOAROUND' || cmd === 'TOUCHGO' || isOrbitCmd || cmd === 'LINEUP' || cmd === 'PUSHBACK' || cmd === 'VTO_LOW' || cmd === 'VTO' || cmd === 'VLAND')) {
+      if (env.isVehicle && (cmd === 'FLY' || cmd === 'GOAROUND' || cmd === 'TOUCHGO' || cmd === 'OTG' || isOrbitCmd || cmd === 'LINEUP' || cmd === 'PUSHBACK' || cmd === 'VTO_LOW' || cmd === 'VTO' || cmd === 'VLAND')) {
         return {
           ok: false,
           error: 'Yer aracı / personel yalnızca yerde TAXI, HOLD veya IŞINLA komutları ile yönlendirilebilir.'
@@ -3104,14 +3120,14 @@
       }
 
       // --- TOUCH AND GO (TAG) ve PAS: downwind/base/final'den piste gelir, sonra az yoğun downwind'e katılır ---
-      if (cmd === 'TOUCHGO' || cmd === 'GOAROUND') {
+      if (cmd === 'TOUCHGO' || cmd === 'GOAROUND' || cmd === 'OTG') {
         if (env.isHeli) {
           return { ok: false, error: 'Helikopterler touch and go / pas geçme yapmaz.' };
         }
         if (ac.z <= 2.0) {
           return { ok: false, error: `${ac.callsign} yerde; TAG / PAS yalnızca havadaki uçak için.` };
         }
-        return startCircuit(ac, cmd === 'TOUCHGO');
+        return startCircuit(ac, cmd !== 'GOAROUND', cmd === 'OTG');
       }
 
       // --- HELICOPTER VERTICAL TAKEOFF (LOW 30m HOVER-TAXI & NORMAL 120m) & VERTICAL LANDING ---
@@ -5274,6 +5290,8 @@
                 ? 'GOAROUND'
                 : rawCmd === 'TOUCHGO'
                 ? 'TOUCHGO'
+                : rawCmd === 'OTG'
+                ? 'OTG'
                 : rawCmd === 'EXTEND'
                 ? 'EXTEND'
                 : ac.activeCommand,
