@@ -295,22 +295,19 @@
     #srvBox:not([open]) { width: auto; }
     #srvBox summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; list-style: none; }
     #srvBox summary::-webkit-details-marker { display: none; }
-    #srvBox summary::after { content: "▾"; margin-left: auto; opacity: .5; }
-    #srvBox:not([open]) summary::after { content: "▸"; }
-    .srv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+        .srv-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
     #srvList { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .srv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; background: #f4eee4; font-weight: 700; }
     .srv-row span:last-child { font-size: 11px; font-weight: 600; opacity: .65; }
     #btnShowPass { width: 100%; margin-top: 10px; padding: 7px; font: inherit; font-size: 12px; font-weight: 600; color: #2f4043; background: transparent; border: 1px solid #d8ccbb; border-radius: 9px; cursor: pointer; }
     #btnShowPass:hover { background: #f4eee4; }
   </style>
-  <script src="auth.js?v=4"></script>
+  <script src="auth.js?v=5"></script>
 </head>
 <body>
   <details id="srvBox" open>
     <summary><span class="srv-dot"></span>Aktif Serverlar</summary>
     <div id="srvList">Aranıyor…</div>
-    <button type="button" id="btnShowPass">Şifreleri göster</button>
   </details>
   <div class="hub-shell">
     <div class="hub-top">
@@ -651,7 +648,15 @@
     }
     async function refreshRooms() {
       const list = document.getElementById('srvList');
+      const founder = document.documentElement.classList.contains('baturAdmin');
+      if (founder) adminCode = adminCode || localStorage.getItem('baturatc_adminCode') || '';
       const rooms = await queryRooms(adminCode).catch(() => []);
+      // Kurucu kodu bu tarayıcıda bir kez sorulur, sonra şifreler kendiliğinden görünür
+      if (founder && !adminCode && !asked && rooms.some((r) => r.hasPass)) {
+        asked = true;
+        const code = (prompt('Kurucu kodu (bir kez sorulur):') || '').trim();
+        if (code) { adminCode = code; localStorage.setItem('baturatc_adminCode', code); return refreshRooms(); }
+      }
       list.textContent = rooms.length ? '' : 'Aktif oda yok';
       rooms.forEach((r) => {
         const row = document.createElement('div');
@@ -663,14 +668,10 @@
         });
         list.appendChild(row);
       });
-      if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; alert('Kod yanlış.'); }
+      if (adminCode && rooms.length && !rooms.some((r) => r.admin)) { adminCode = ''; localStorage.removeItem('baturatc_adminCode'); alert('Kod yanlış.'); }
     }
-    document.getElementById('btnShowPass').addEventListener('click', () => {
-      const code = prompt('Kod:');
-      if (code === null) return;
-      adminCode = code.trim();
-      refreshRooms();
-    });
+    document.querySelector('#srvBox summary').addEventListener('click', (e) => e.preventDefault());
+    let asked = false;
     refreshRooms();
     setInterval(() => { if (!document.hidden) refreshRooms(); }, 15000);
 

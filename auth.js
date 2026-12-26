@@ -92,13 +92,14 @@
     }
     const save = (u) => {
       const [ad, soyad] = (u.displayName || '|').split('|');
-      return db.collection('users').doc(u.uid).set({ ad, soyad: soyad || '', email: u.email }, { merge: true }).catch(console.warn);
+      return db.collection('users').doc(u.uid).set({ ad, soyad: soyad || '', email: u.email, onayli: u.emailVerified }, { merge: true }).catch(console.warn);
     };
     let timer, panelAsked = false;
     function presence(u) {
       const q = new URLSearchParams(location.search);
       const beat = () => db.collection('users').doc(u.uid).set({
         email: u.email,
+        onayli: true,
         kullaniciAdi: localStorage.getItem('baturatc_lastName') || '',
         sayfa: location.pathname.split('/').pop().replace('.html', '') || 'index',
         oda: q.get('room') || '',
@@ -124,8 +125,8 @@
           const head = document.createElement('h2');
           head.textContent = `Üye: ${rows.length} · Aktif: ${rows.filter(on).length}`;
           const table = document.createElement('table');
-          [['Durum', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
-            on(r) ? '🟢' : '⚪', `${r.ad || ''} ${r.soyad || ''}`, r.email || '',
+          [['Durum', 'Onay', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
+            on(r) ? '🟢' : '⚪', r.onayli === true ? '✔' : 'Onaylanmadı', `${r.ad || ''} ${r.soyad || ''}`, r.email || '',
             on(r) ? `${r.sayfa || ''} ${r.oda || ''}` : ''
           ])].forEach((cells) => {
             const tr = table.insertRow();
@@ -146,6 +147,30 @@
               db.collection('nicks').doc(r.uid).set({ takma: nicks[r.uid] }, { merge: true }).catch(() => alert('Kaydedilemedi'));
             };
             tr.insertCell().append(inp);
+            if (r.email === 'furkanbatur62@gmail.com') return;
+            const del = document.createElement('button');
+            del.textContent = 'İptal et';
+            del.onclick = () => {
+              const ask = document.createElement('div');
+              ask.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(47,65,68,.45)';
+              const card = document.createElement('div');
+              card.style.cssText = 'background:#FBF8F2;border:1px solid #D8CCB8;border-radius:14px;padding:22px;max-width:340px';
+              const text = document.createElement('p');
+              text.textContent = `${r.email} üyeliği iptal edilsin mi?`;
+              const yes = document.createElement('button'), no = document.createElement('button');
+              yes.textContent = 'Evet, iptal et'; no.textContent = 'Vazgeç';
+              no.onclick = () => ask.remove();
+              yes.onclick = async () => {
+                try {
+                  await db.collection('removed').doc(r.uid).set({ email: r.email });
+                  await db.collection('users').doc(r.uid).delete();
+                  tr.remove();
+                } catch (_) { alert('İptal edilemedi'); }
+                ask.remove();
+              };
+              card.append(text, yes, no); ask.append(card); document.body.append(ask);
+            };
+            tr.insertCell().append(del);
           });
           box.append(close, head, table);
           document.body.append(box);
@@ -153,8 +178,17 @@
         document.body.append(b);
       }).catch(() => {});
     }
+    // İptal edilen üyelik: hesap silinir, tekrar kayıt olmak gerekir
+    const drop = (u) => u.delete().catch(() => {}).then(() => auth.signOut());
+    let watching = false;
     auth.onAuthStateChanged((u) => {
       if (busy) return;
+      if (u && !watching) {
+        watching = true;
+        db.collection('removed').doc(u.uid).onSnapshot((s) => {
+          if (s.exists && !busy) { busy = true; drop(u).then(() => location.replace('./index.html')); }
+        }, console.warn);
+      }
       if (u && u.emailVerified) {
         gate.remove();
         document.documentElement.classList.toggle('baturAdmin', u.email === 'furkanbatur62@gmail.com');
@@ -187,10 +221,15 @@
           msg('Onay linki ' + email + ' adresine gönderildi. Onayladıktan sonra giriş yap (spam klasörüne de bak).');
         } else {
           const { user } = await auth.signInWithEmailAndPassword(email, pass);
-          if (user.emailVerified) { await save(user); location.reload(); return; }
-          await user.sendEmailVerification().catch(() => {});
-          await auth.signOut();
-          msg('E-posta onaylanmamış. Gelen kutundaki linke bas (spam dahil).');
+          if ((await db.collection('removed').doc(user.uid).get()).exists) {
+            await drop(user);
+            msg('Üyeliğin iptal edildi. Tekrar kayıt ol.');
+          } else if (user.emailVerified) { await save(user); location.reload(); return; 
+          } else {
+            await user.sendEmailVerification().catch(() => {});
+            await auth.signOut();
+            msg('E-posta onaylanmamış. Gelen kutundaki linke bas (spam dahil).');
+          }
         }
       } catch (err) {
         msg(ERR[err.code] || 'Hata: ' + (err.code || err.message));
