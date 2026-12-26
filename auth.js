@@ -230,6 +230,8 @@
           const { user } = await auth.createUserWithEmailAndPassword(email, pass);
           await user.updateProfile({ displayName: f.ad.value.trim() + '|' + f.soyad.value.trim() });
           await save(user);
+          // Mailde "ad|soyad" görünmesin
+          await user.updateProfile({ displayName: (f.ad.value.trim() + ' ' + f.soyad.value.trim()).trim() });
           await user.sendEmailVerification();
           await auth.signOut();
           mode(false);
