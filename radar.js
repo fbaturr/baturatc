@@ -3663,9 +3663,9 @@
       }
       return row;
     };
-    const row = copyRow('chkTagSnap', 'Etiket uçağa geri yapışsın', tagSnap, 'baturatc_tagSnap', (v) => { tagSnap = v; });
+    const row = copyRow('chkTagSnap', 'Havadaki etiket uçağa yapışsın', tagSnap, 'baturatc_tagSnap', (v) => { tagSnap = v; });
     const gndRow = copyRow('chkGndTagSnap', 'Yerdeki etiket uçağa geri yapışsın', gndTagSnap, 'baturatc_gndTagSnap', (v) => { gndTagSnap = v; });
-    const boxRow = copyRow('chkSelBox', 'Seçili çağrı adı kutusu', selBox, 'baturatc_selBox', (v) => { selBox = v; });
+    const boxRow = copyRow('chkSelBox', 'Seçili etiket kutusu', selBox, 'baturatc_selBox', (v) => { selBox = v; });
     const make = (text, fn) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -3676,11 +3676,8 @@
       b.addEventListener('click', fn);
       return b;
     };
-    const stab = document.getElementById('chkStabilMode');
-    ((stab && stab.closest('label')) || refRow).after(row);
+    document.getElementById('etiketGroup').append(row, gndRow, boxRow);
     refRow.after(
-      gndRow,
-      boxRow,
       make('🔠 Kişiselleştirme ▾', () => {
         drawer.classList.add('hidden');
         openUiMode();

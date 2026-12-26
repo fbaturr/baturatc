@@ -309,7 +309,7 @@
         <h3>⚙ AYARLAR</h3>
         <button class="icon-close-btn" data-close="settingsDrawer">✕</button>
       </div>
-      <div class="drawer-sub-title">Görünüm</div>
+      <div class="drawer-sub-title">Modlar</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Odak modu: seçili uçak dışındakiler soluklaşır (O)">
         <input type="checkbox" id="btnFocusMode" style="width:13px;height:13px;margin:0;"> Odak modu (O)
       </label>
@@ -319,6 +319,9 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Taxi yolunda öndeki uçak durunca arkadaki de otomatik durur">
         <input type="checkbox" id="chkAutoTaxiStop" checked style="width:13px;height:13px;margin:0;"> Otomatik durma
       </label>
+      <div class="drawer-sub-title">Etiket</div>
+      <div id="etiketGroup"></div>
+      <div class="drawer-sub-title">Görünüm</div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;" title="Haritadaki taxiway adlarını aç / kapat (N)">
         <input type="checkbox" id="btnTwyNames" checked style="width:13px;height:13px;margin:0;"> Taxiway adlarını göster (N)
       </label>
@@ -571,6 +574,6 @@
 
   <script src="engine.js?v=20261432"></script>
   <script src="taxi-route.js?v=20261225"></script>
-  <script src="radar.js?v=20261434"></script>
+  <script src="radar.js?v=20261435"></script>
 </body>
 </html>
