@@ -4090,12 +4090,8 @@
 
       if (ac.z > 3 && inDownwindZone(ac)) ac.lastDownwind = ac.y < 0 ? 'N' : 'S';
 
-      // Dönüş noktasına kadar: diğer downwind daha boş hale gelirse rotayı ona çevir
-      if (ac.joinSide) {
-        const js = ac.joinSide;
-        if (ac.routeIndex > 0 || !ac.spline) ac.joinSide = null;
-        else if (quietDownwind(ac, ac.lastDownwind || js.side) !== js.side) joinQuietDownwind(ac, js.d, js.side);
-      }
+      // Downwind tarafı bir kez seçilir; sonradan yoğunluk değişse de rota değişmez
+      if (ac.joinSide && (ac.routeIndex > 0 || !ac.spline)) ac.joinSide = null;
 
       // 0b. REALISTIC PUSHBACK (Backwards tail-first with Pushback Tug in front of nose!)
       if (ac.activeCommand === 'PUSHBACK' && ac.spline && ac.splineS < ac.spline.totalLen) {
