@@ -40,6 +40,9 @@
     <p id="authMsg">Bağlanılıyor…</p>
   </form>`;
   document.documentElement.append(css, gate);
+  // Daha önce giriş yapmış tarayıcıda, oturum doğrulanırken giriş ekranı yanıp sönmesin
+  if (localStorage.getItem('baturatc_uye')) gate.style.display = 'none';
+  const lock = () => { localStorage.removeItem('baturatc_uye'); gate.style.display = ''; };
   const f = gate.querySelector('form'), go = gate.querySelector('#authGo'), swap = gate.querySelector('#authSwap');
   const msg = (t) => { gate.querySelector('#authMsg').textContent = t; };
   let reg = false, busy = false;
@@ -199,6 +202,7 @@
         }, console.warn);
       }
       if (u && u.emailVerified) {
+        localStorage.setItem('baturatc_uye', '1');
         gate.remove();
         document.documentElement.classList.toggle('baturAdmin', u.email === 'furkanbatur62@gmail.com');
         listen();
@@ -212,8 +216,9 @@
           document.body.append(b);
         }
       } else if (!isHome) {
+        localStorage.removeItem('baturatc_uye');
         location.replace('./index.html');
-      } else { go.disabled = false; msg(''); }
+      } else { lock(); go.disabled = false; msg(''); }
     });
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -246,5 +251,5 @@
       }
       busy = false; go.disabled = false;
     };
-  }).catch(() => msg('Bağlantı kurulamadı, sayfayı yenile.'));
+  }).catch(() => { lock(); msg('Bağlantı kurulamadı, sayfayı yenile.'); });
 })();
