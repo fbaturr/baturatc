@@ -107,7 +107,9 @@
         if (blocked && v !== to && blocked(v)) continue;
         if (edgeBlocked && edgeBlocked(u, v)) continue;
         // Pist bağlantısından (C1, B1) A'ya inince iki yöne de dönülebilir
-        const mouth = ((u === 'A_C1' && p.includes('TWY_C1')) || (u === 'A_B1' && p.includes('TWY_B1_S'))) && MAP[v].y === 210;
+        // Rota ağızda başlıyorsa (uçak bağlantıdan iniyor, burnu güneye) aynı serbestlik geçerli
+        const down = !p && dir && dir[1] > 0.3 * Math.hypot(dir[0], dir[1]);
+        const mouth = ((u === 'A_C1' && (down || p.includes('TWY_C1'))) || (u === 'A_B1' && (down || p.includes('TWY_B1_S')))) && MAP[v].y === 210;
         const turn = dir && !mouth && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
         const nd = cur.d + c + (turn ? SHARP_PENALTY : 0);
         const vk = u + '|' + v;

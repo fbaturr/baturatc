@@ -5928,6 +5928,9 @@
         if (r.error === 'Uçak zaten bu noktada.') continue;
         if (r.error) return (expandRes = { error: r.error, route: draftRoute.slice() });
         route.push(...r.ids);
+        // Sonraki bacak için burun yönü: rotanın son parçası
+        const prev = r.all && r.all.length > 1 && AIRPORT.WAYPOINT_MAP[r.all[r.all.length - 2]];
+        if (prev) { x = prev.x; y = prev.y; }
       } else {
         route.push(p);
       }
