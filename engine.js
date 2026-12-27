@@ -3845,6 +3845,11 @@
       return !isOnRunwaySurface(ac) && !isOnRunwaySurface(other);
     }
 
+    // İki uçak birbirini beklerse (kilitlenme) biri öncelik alıp geçer
+    function breaksDeadlock(ac, other) {
+      return other.activeCommand === 'TAXI' && other.yieldToCallsign === ac.callsign && String(ac.id) < String(other.id);
+    }
+
     function computeTaxiSeparationCap(ac, env) {
       ac.taxiYielding = false;
       ac.yieldToCallsign = '';
@@ -3869,7 +3874,7 @@
       let capKt = Infinity;
 
       for (const other of aircraftMap.values()) {
-        if (other.id === ac.id || !taxiSeparationApplies(ac, other)) continue;
+        if (other.id === ac.id || !taxiSeparationApplies(ac, other) || breaksDeadlock(ac, other)) continue;
         const otherR = getUnitRadiusM(other);
         const minSep = myR + otherR + 12;
         const dx = other.x - ac.x;
@@ -3911,7 +3916,7 @@
       if (!autoTaxiYield || ac.z > 2.5 || ac.activeCommand !== 'TAXI') return null;
       const myR = getUnitRadiusM(ac);
       for (const other of aircraftMap.values()) {
-        if (other.id === ac.id || !taxiSeparationApplies(ac, other)) continue;
+        if (other.id === ac.id || !taxiSeparationApplies(ac, other) || breaksDeadlock(ac, other)) continue;
         const minSep = (myR + getUnitRadiusM(other) + 10) * 0.90;
         const curD = Math.hypot(other.x - ac.x, other.y - ac.y);
         const nextD = Math.hypot(other.x - nextX, other.y - nextY);
@@ -5731,6 +5736,10 @@
           }
           for (const ac of aircraftMap.values()) {
             stepAircraft(ac, dt);
+            // Yer <-> hava geçişinde elle ayarlanan hız otomatiğe döner
+            const airNow = ac.z > 2.5;
+            if (ac.wasAirborne !== undefined && ac.wasAirborne !== airNow) ac.customSpeedKt = null;
+            ac.wasAirborne = airNow;
             syncGateToStand(ac);
             // İnişe gelen uçağın pisti aktif pist yönüne çekilir
             if (ac.unitType === 'AIRCRAFT' && ac.z > 4 && ac.dest === 'LTAC') {
