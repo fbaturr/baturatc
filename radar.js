@@ -1782,6 +1782,7 @@
         if (ex.error) { showToast(ex.error, true); return; }
         routeToSend = ex.route;
       }
+      if (cmd === 'FLY' && draftRoute.length && ac) routeToSend = expandAirRoute(ac);
       sendNet({
         type: 'ASSIGN_COMMAND',
         id: selectedAircraftId,
@@ -5920,6 +5921,32 @@
     return (expandRes = { route });
   }
 
+  // Downwind'deki uçağın FLY rotası: kısa yaklaşma ve karşı downwind'e dikdörtgeni dolaşarak geçiş
+  function expandAirRoute(ac) {
+    const draft = draftRoute.slice();
+    const t = typeof draft[0] === 'string' ? AIRPORT.WAYPOINT_MAP[draft[0]] : draft[0];
+    if (!t || !(ac.z > 3) || ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType)) return draft;
+    if (Math.abs(ac.y) < 900 || Math.abs(ac.y) > 2200 || Math.abs(ac.x) > 4200) return draft;
+    const side = ac.y < 0 ? 'N' : 'S';
+    const onRwy = Math.abs(t.x) <= 1850 && (Math.abs(t.y) <= 30 || Math.abs(t.y + 210) <= 30);
+    if (onRwy) {
+      const wd = (((Number((serverState.atis || {}).windDir) || 360) % 360) + 360) % 360;
+      const d = (wd >= 300 || wd <= 120) ? 1 : -1;
+      const south = Math.abs(t.y) <= 30;
+      const rw = d > 0 ? (south ? '03R' : '03L') : (south ? '21L' : '21R');
+      const n = ac.x * d < -2426 ? (d > 0 ? 1 : 9) : (d > 0 ? 2 : 8);
+      return [`${side}DW_${n}`, `F${rw}_SHORT`, ...draft];
+    }
+    if (t.type === 'air' && Math.abs(t.y) > 900 && (t.y < 0) !== (ac.y < 0)) {
+      const other = side === 'N' ? 'S' : 'N';
+      const cost = (x) => Math.abs(ac.x - x) + Math.abs(t.x - x);
+      const n = cost(-3404) <= cost(3404) ? 1 : 9;
+      const via = [`${side}DW_${n}`, `${other}DW_${n}`];
+      return via[1] === draft[0] ? [via[0], ...draft] : [...via, ...draft];
+    }
+    return draft;
+  }
+
   function drawSelectedAircraftRoute(ac) {
     ctx.save();
     const acScreen = worldToScreen(ac.rx, ac.ry);
@@ -5931,7 +5958,8 @@
       const env = SIM.getEnvelope(ac);
       // Yerde önizleme de taksi yollarını izler
       const pathPts = ac.z <= 2.5 && resolvedDraft.every((w) => w.type !== 'air')
-        ? expandTaxiRoute(ac).route.map(resolveRouteItem).filter(Boolean) : resolvedDraft;
+        ? expandTaxiRoute(ac).route.map(resolveRouteItem).filter(Boolean)
+        : expandAirRoute(ac).map(resolveRouteItem).filter(Boolean);
       const draftSpline = SIM.buildFilletPath(
         { x: ac.rx, y: ac.ry, z: ac.z, type: ac.z > 3 ? 'air' : 'ground' },
         pathPts,
