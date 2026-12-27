@@ -19,7 +19,8 @@
     const DEF = {
       baturatc_focus: '0', baturatc_stabil: '0', baturatc_tagSnap: '1', baturatc_autoStop: '1',
       baturatc_twyNames: '1', baturatc_hide03L21R: '1', baturatc_gridBg: '0', baturatc_ils: '1',
-      baturatc_rings: '1', baturatc_gndTagSnap: '1', baturatc_selBox: '0', baturatc_selColor: '#b57bff'
+      baturatc_cmdColor: '0', baturatc_onlyMyStand: '1',
+      baturatc_rings: '1', baturatc_gndTagSnap: '0', baturatc_selBox: '0', baturatc_selColor: '#b57bff'
     };
     const own = () => Object.keys(real).filter((k) => k.indexOf(P) === 0).map((k) => k.slice(P.length));
     return {
@@ -34,11 +35,21 @@
     };
   })();
 
+  // Herkesin kayıtlı ayarları bir kez sıfırlanır (yeni varsayılanlar geçerli olur)
+  try {
+    if (!localStorage.getItem('baturatc_reset2')) {
+      ['focus', 'stabil', 'tagSnap', 'gndTagSnap', 'autoStop', 'twyNames', 'hide03L21R', 'onlyMyStand', 'gridBg',
+        'ils', 'rings', 'selBox', 'selColor', 'cmdColor', 'ui', 'panelAlpha', 'keys', 'phoneDef']
+        .forEach((k) => localStorage.removeItem('baturatc_' + k));
+      localStorage.setItem('baturatc_reset2', '1');
+    }
+  } catch (_) { /* yoksay */ }
+
   // Telefon varsayılan tikleri (bir kez yazılır, sonraki değişiklikler kalır)
   try {
     if (window.matchMedia('(pointer: coarse) and (max-width: 740px), (pointer: coarse) and (max-height: 520px)').matches && !localStorage.getItem('baturatc_phoneDef')) {
-      ['selBox', 'gridBg', 'stabil', 'focus'].forEach((k) => localStorage.setItem('baturatc_' + k, '0'));
-      ['tagSnap', 'gndTagSnap', 'autoStop', 'twyNames', 'hide03L21R', 'ils', 'rings'].forEach((k) => localStorage.setItem('baturatc_' + k, '1'));
+      ['selBox', 'gridBg', 'stabil', 'focus', 'gndTagSnap', 'cmdColor'].forEach((k) => localStorage.setItem('baturatc_' + k, '0'));
+      ['tagSnap', 'autoStop', 'twyNames', 'hide03L21R', 'ils', 'rings'].forEach((k) => localStorage.setItem('baturatc_' + k, '1'));
       localStorage.setItem('baturatc_phoneDef', '1');
     }
   } catch (_) { /* yoksay */ }
@@ -122,16 +133,16 @@
   const tagModeState = new Map(); // acId -> 'pattern' | 'orbit' | 'escort' | null (etiketin uçağı takip biçimi)
   const tagHold = new Map(); // acId -> { releaseAt, sig } elle çekilen etiket: bırakıldıktan 10 sn sonra uçağın yanına döner
   const TAG_HOLD_MS = 4000; // orbit
-  var gndTagSnap = true; // ayar: yerdeki etiket geri yapışsın
+  var gndTagSnap = false; // ayar: yerdeki etiket geri yapışsın
   const freeTagHold = new Map(); // elle çekilen kalkış / yer etiketleri
   var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
   var selColor = '#b57bff'; // ayar: seçili uçak rengi
-  var selBox = true; // ayar: seçili uçağın çağrı adı kutusu
-  try { selBox = localStorage.getItem('baturatc_selBox') !== '0'; } catch (_) { /* yoksay */ }
+  var selBox = false; // ayar: seçili uçağın çağrı adı kutusu
+  try { selBox = localStorage.getItem('baturatc_selBox') === '1'; } catch (_) { /* yoksay */ }
   // ekran ayar modu: boyut (%) ve konum (px)
   const UI_DEFAULTS = {
     al: {}, // uyarı türü -> { size, x, y, box, color }
-    airTag: 100, gndTag: 100, tagZoom: true,
+    airTag: 100, gndTag: 92, tagZoom: true,
     airTagZoom: true, gndTagZoom: true, // çağrı adı: zoom ile küçülsün (havadaki / yerdeki ayrı)
     airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true, // uçak simgesi boyutu (%) ve zoom ile ölçeklenme
     ringOn: true, ringR: 20, ringW: 3 // uyarı halkası: göster, yarıçap (px), kalınlık
@@ -146,10 +157,10 @@
     if (savedUi.gndTagZoom === undefined) ui.gndTagZoom = ui.tagZoom !== false;
   } catch (_) { /* yoksay */ }
   Object.assign(ui, { ringOn: true, ringR: 12, ringW: 2 }); // uyarı halkası herkeste sabit
-  Object.assign(ui, { airIcon: 100, gndIcon: 100, airIconZoom: true, gndIconZoom: true }); // uçak boyutu sabit
-  var cmdColorOn = true; // ayar: komutla değişen etiket rengi
+  Object.assign(ui, { airIcon: 67, gndIcon: 100, airIconZoom: true, gndIconZoom: true }); // uçak boyutu sabit
+  var cmdColorOn = false; // ayar: komutla değişen etiket rengi
   try {
-    cmdColorOn = localStorage.getItem('baturatc_cmdColor') !== '0';
+    cmdColorOn = localStorage.getItem('baturatc_cmdColor') === '1';
     // eski özel uyarı renkleri bir kez silinir, komut renkleri görünsün
     if (!localStorage.getItem('baturatcAlMig')) {
       ['tag_start', 'ground', 'pas', 'orbit'].forEach((k) => {
@@ -162,7 +173,7 @@
   } catch (_) { /* yoksay */ }
   try {
     tagSnap = localStorage.getItem('baturatc_tagSnap') !== '0';
-    gndTagSnap = localStorage.getItem('baturatc_gndTagSnap') !== '0';
+    gndTagSnap = localStorage.getItem('baturatc_gndTagSnap') === '1';
     selColor = localStorage.getItem('baturatc_selColor') || selColor;
   } catch (_) { /* yoksay */ }
   const TAG_HOLD_PATTERN_MS = 4000; // downwind/base
@@ -670,6 +681,8 @@
 
   function onStateUpdate(msg) {
     serverState = msg;
+    // Taksi rotası dolu ara yoldan çıkmasın diye yerdeki trafiği bildir
+    if (window.TAXI_ROUTE) window.TAXI_ROUTE.setTraffic(msg.aircraft.filter((a) => a.z < 3).map((a) => [a.x, a.y]));
 
     const activeIds = new Set();
     for (const ac of msg.aircraft) {
@@ -3361,8 +3374,8 @@
     });
   }
 
-  let gridBgOn = true;
-  try { gridBgOn = localStorage.getItem('baturatc_gridBg') !== '0'; } catch (_) { /* yoksay */ }
+  let gridBgOn = false;
+  try { gridBgOn = localStorage.getItem('baturatc_gridBg') === '1'; } catch (_) { /* yoksay */ }
   (function initGridBg() {
     const chk = document.getElementById('chkGridBg');
     if (!chk) return;
@@ -5922,7 +5935,7 @@
 
   let expandKey = '', expandRes = null;
   function expandTaxiRoute(ac) {
-    const key = `${ac.id}|${Math.round(ac.x / 5)}|${Math.round(ac.y / 5)}|${JSON.stringify(draftRoute)}`;
+    const key = `${ac.id}|${(serverState.aircraft || []).map((a) => `${Math.round(a.x / 20)},${Math.round(a.y / 20)}`).join(';')}|${Math.round(ac.x / 5)}|${Math.round(ac.y / 5)}|${JSON.stringify(draftRoute)}`;
     if (key === expandKey) return expandRes;
     expandKey = key;
     let x = ac.x, y = ac.y, h = ac.headingRad;

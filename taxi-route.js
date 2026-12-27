@@ -71,28 +71,88 @@
   (AIRPORT.GROUND_CHAINS || []).forEach(expandChain);
   EXTRA_CHAINS.forEach(expandChain);
 
-  function dijkstra(from, to, blocked) {
+  // Taksiciye uygun olmayan keskin dönüş (110°'den fazla: çıkışa tersten girme, geri dönme) ağır cezalı
+  const SHARP_PENALTY = 3000;
+  function sharp(ux, uy, vx, vy) {
+    const n = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    return n > 1 && (ux * vx + uy * vy) / n < -0.34;
+  }
+
+  // inDir: uçağın burun yönü [hx, hy] (stand'dan başlarken yok). Durum = (önceki düğüm, düğüm).
+  function dijkstra(from, to, blocked, inDir, edgeBlocked) {
     if (!adj.has(from) || !adj.has(to)) return null;
-    const dist = new Map([[from, 0]]);
-    const prev = new Map();
-    const open = new Set([from]);
+    const start = { id: from, d: 0, prev: null };
+    const dist = new Map([['|' + from, 0]]);
+    const open = [start];
     const done = new Set();
-    while (open.size) {
-      let u = null, best = Infinity;
-      for (const n of open) { const d = dist.get(n); if (d < best) { best = d; u = n; } }
-      open.delete(u);
-      if (u === to) break;
-      done.add(u);
+    while (open.length) {
+      let k = 0;
+      for (let i = 1; i < open.length; i++) if (open[i].d < open[k].d) k = i;
+      const cur = open.splice(k, 1)[0];
+      const u = cur.id, p = cur.prev ? cur.prev.id : '';
+      const key = p + '|' + u;
+      if (done.has(key)) continue;
+      done.add(key);
+      if (u === to) {
+        const path = [];
+        for (let n = cur; n; n = n.prev) path.unshift(n.id);
+        return { path, cost: cur.d };
+      }
+      const U = MAP[u];
+      const dir = cur.prev ? [U.x - MAP[p].x, U.y - MAP[p].y] : inDir;
       for (const [v, c] of adj.get(u)) {
-        if (done.has(v) || (blocked && v !== to && blocked(v))) continue;
-        const nd = best + c;
-        if (nd < (dist.has(v) ? dist.get(v) : Infinity)) { dist.set(v, nd); prev.set(v, u); open.add(v); }
+        if (blocked && v !== to && blocked(v)) continue;
+        if (edgeBlocked && edgeBlocked(u, v)) continue;
+        const turn = dir && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
+        const nd = cur.d + c + (turn ? SHARP_PENALTY : 0);
+        const vk = u + '|' + v;
+        if (nd < (dist.has(vk) ? dist.get(vk) : Infinity)) { dist.set(vk, nd); open.push({ id: v, d: nd, prev: cur }); }
       }
     }
-    if (!dist.has(to)) return null;
-    const path = [to];
-    while (path[0] !== from) path.unshift(prev.get(path[0]));
-    return { path, cost: dist.get(to) };
+    return null;
+  }
+
+  // Diğer yer trafiği [[x, y], ...] (radar.js günceller): dolu ara yoldan çıkılmaz
+  let traffic = [];
+  function setTraffic(list) { traffic = list || []; }
+  function near(A, B, p) {
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const t = Math.max(0, Math.min(1, ((p[0] - A.x) * dx + (p[1] - A.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(A.x + dx * t - p[0], A.y + dy * t - p[1]) < 35;
+  }
+
+  // Pistteki uçak: geri dönmeden, önündeki ilk boş ara yoldan çıkar
+  function runwayExit(x, y, hx, hy, rwyY, destId, noAbAc) {
+    const onThis = (id) => Math.abs(MAP[id].y - rwyY) <= 8;
+    if (onThis(destId)) return null;
+    const f = (id) => (MAP[id].x - x) * hx + (MAP[id].y - y) * hy;
+    const ahead = [...adj.keys()].filter((id) => onThis(id) && f(id) >= -4).sort((a, b) => f(a) - f(b));
+    const others = traffic.filter((p) => Math.hypot(p[0] - x, p[1] - y) > 20);
+    const busy = (ids) => {
+      // Pistten paralel taksi yoluna (210 m açığa) kadar olan bölüm
+      for (let i = 0; i < ids.length - 1; i++) {
+        const A = MAP[ids[i]], B = MAP[ids[i + 1]];
+        if (others.some((p) => Math.abs(p[1] - rwyY) > 12 && Math.abs(p[1] - rwyY) < 190 && near(A, B, p))) return true;
+        if (Math.abs(B.y - rwyY) >= 190) break;
+      }
+      return false;
+    };
+    for (const [checkTraffic, allowSharp] of [[true, false], [true, true], [false, false], [false, true]]) {
+      for (let i = 0; i < ahead.length; i++) {
+        const J = ahead[i];
+        let best = null;
+        for (const v of adj.get(J).keys()) {
+          const dx = MAP[v].x - MAP[J].x, dy = MAP[v].y - MAP[J].y;
+          if (onThis(v) || noAbAc(v) || sharp(hx, hy, dx, dy)) continue;
+          // Pist sonradan yalnız karşıya geçilebilir, üzerinde geri gidilemez
+          const r = dijkstra(v, destId, noAbAc, [dx, dy], (a, b) => onThis(a) && onThis(b));
+          if (!r || (!allowSharp && r.cost >= SHARP_PENALTY) || (checkTraffic && busy([J, ...r.path]))) continue;
+          if (!best || r.cost < best.cost) best = r;
+        }
+        if (best) return ahead.slice(0, i + 1).concat(best.path);
+      }
+    }
+    return null;
   }
 
   function nearestNodes(x, y, maxDist, count) {
@@ -122,22 +182,36 @@
     const isAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
     const onAbAc = isAbAc(destId) || (starts[0] && isAbAc(starts[0].id));
     const noAbAc = (id) => !onAbAc && isAbAc(id);
-    const passed = (id) => {
-      const dx = MAP[id].x - x, dy = MAP[id].y - y, f = dx * hx + dy * hy;
-      return f < -4 && f > -600 && Math.abs(dx * hy - dy * hx) < 25;
-    };
-    let blocked = noAbAc;
-    if (!(starts[0] && MAP[starts[0].id].category === 'stand')) {
-      const fwd = nearestNodes(x, y, 600, 500).filter((n) => !noAbAc(n.id) && !passed(n.id) && (MAP[n.id].x - x) * hx + (MAP[n.id].y - y) * hy >= -4).slice(0, 4);
-      const strict = (id) => noAbAc(id) || passed(id);
-      if (fwd.some((s) => dijkstra(s.id, destId, strict))) { starts = fwd; blocked = strict; }
+    // Çimden kestirme olmasın: rota yalnız uçağın bulunduğu pist / taksi hattındaki bir düğümden başlar
+    const atStand = !!(starts[0] && MAP[starts[0].id].category === 'stand');
+    const inDir = atStand ? null : [hx, hy];
+    if (!atStand) {
+      const fwd = (n) => (MAP[n.id].x - x) * hx + (MAP[n.id].y - y) * hy;
+      const side = (n) => Math.abs((MAP[n.id].x - x) * hy - (MAP[n.id].y - y) * hx);
+      const near = nearestNodes(x, y, 1500, 1000).filter((n) => !noAbAc(n.id));
+      const rwyY = [0, -210].find((ry) => Math.abs(y - ry) <= 30);
+      let line;
+      if (rwyY !== undefined) {
+        const onLine = near.filter((n) => Math.abs(MAP[n.id].y - rwyY) <= 8);
+        const ahead = onLine.filter((n) => fwd(n) >= -4);
+        line = (ahead.length ? ahead : onLine).slice(0, 3);
+      } else {
+        line = near.filter((n) => n.d <= 12 || (n.d <= 600 && fwd(n) >= -4 && side(n) <= 12)).slice(0, 4);
+      }
+      if (line.length) starts = line;
     }
-    for (const s of starts) {
-      const r = dijkstra(s.id, destId, blocked);
+    const onRwyY = [0, -210].find((ry) => Math.abs(y - ry) <= 30);
+    const exit = !atStand && onRwyY !== undefined && Math.abs(hx) > 0.7 ? runwayExit(x, y, hx, hy, onRwyY, destId, noAbAc) : null;
+    if (exit) best = { r: { path: exit } };
+    for (const s of exit ? [] : starts) {
+      const r = dijkstra(s.id, destId, noAbAc, inDir);
       if (!r) continue;
       const w = MAP[s.id];
-      const behind = (w.x - x) * hx + (w.y - y) * hy < -4;
-      const score = s.d + r.cost + (behind && r.path.length > 1 ? 60 : 0);
+      // Uçaktan ilk düğüme ve oradan devama dönüş de sayılır
+      const next = r.path[1] && MAP[r.path[1]];
+      const back = !atStand && s.d > 12 && (sharp(hx, hy, w.x - x, w.y - y) ||
+        (next && sharp(w.x - x, w.y - y, next.x - w.x, next.y - w.y)));
+      const score = s.d + r.cost + (back ? SHARP_PENALTY : 0);
       if (!best || score < best.score) best = { score, r, startId: s.id };
     }
     if (!best) return { error: 'Bu hedefe taksi bağlantısı bulunamadı.' };
@@ -152,5 +226,5 @@
     return { ids: out, all: full, lengthM: Math.round(len) };
   }
 
-  return { findRoute, _adj: adj, _chains: EXTRA_CHAINS };
+  return { findRoute, setTraffic, _adj: adj, _chains: EXTRA_CHAINS };
 });
