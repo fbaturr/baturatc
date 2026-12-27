@@ -5075,6 +5075,21 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
+      // Yerdeki uçak: etiket apron / taksi yolu / pist alanının dışında (Apron 5 ve 03L: üstte, diğerleri: altta)
+      if (isPlane && onGnd && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
+        const inf = getUnitTagLines(u);
+        const up = u.ry < -105;
+        const edge = airfieldLabelEdge(u.rx, inf.w * 0.5 / camera.scale, up, u.ry);
+        const pt = worldToScreen(u.rx, u.ry);
+        const dy = worldToScreen(u.rx, edge).sy - pt.sy + (up ? -inf.h - 6 : 6);
+        const top = pt.sy + dy;
+        if (top > 0 && top + inf.h < H) {
+          u._tagAdj = true;
+          labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy, pinned: true });
+          orbitLabelAnchor.delete(u.id);
+          continue;
+        }
+      }
       // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
       if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? gndTagSnap : (tagSnap && tagAirFollow.has(u.id)))) {
         u._tagAdj = true;
@@ -5603,6 +5618,27 @@
         it.y = spot.y;
       }
     }
+  }
+
+  // Yasak bölgenin etiket sütunundaki üst/alt kenarı (dünya y'si)
+  function airfieldLabelEdge(x, halfW, up, acY) {
+    const north = acY < -300; // Apron 5
+    let edge = up ? (north ? -560 : -240) : 240;
+    const polys = AIRPORT.APRONS.concat(AIRPORT.BUILDINGS || []);
+    for (let k = 0; k <= 4; k++) {
+      const sx = x - halfW + (halfW * k) / 2;
+      for (const ap of polys) {
+        const P = ap.polygon;
+        for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+          const [x1, y1] = P[j], [x2, y2] = P[i];
+          if (x1 === x2 || sx < Math.min(x1, x2) || sx > Math.max(x1, x2)) continue;
+          const y = y1 + ((y2 - y1) * (sx - x1)) / (x2 - x1);
+          if (up && north && y < -300) edge = Math.min(edge, y);
+          if (!up && y > -100) edge = Math.max(edge, y);
+        }
+      }
+    }
+    return edge;
   }
 
   // Varsayılan etiket konumu için: etiket kutusu apron/bina poligonlarına değiyor mu?
