@@ -129,6 +129,7 @@
   const followMeReleaseAt = new Map(); // Follow Me etiketi bırakılma zamanı (5 sn sonra geri döner)
   const followMeFree = new Set(); // elle sürüklenen Follow Me etiketleri (diğerleri hep marker'ın tam üstünde)
   const resolvedTagPos = new Map(); // acId -> { x, y }
+  const tagSpawn = new Map(); // acId -> doğduğu yer; uçak kıpırdayınca etiket her yerden geçebilir
   const tagZoneState = new Map(); // acId -> 'pattern' | 'inside' | null (çağrı adı bölge kuralı)
   const tagModeState = new Map(); // acId -> 'pattern' | 'orbit' | 'escort' | null (etiketin uçağı takip biçimi)
   const tagHold = new Map(); // acId -> { releaseAt, sig } elle çekilen etiket: bırakıldıktan 10 sn sonra uçağın yanına döner
@@ -5014,6 +5015,9 @@
       liveIds.add(u.id);
       const isFm = u.unitType === 'FOLLOW_ME';
       updateTagZone(u);
+      let born = tagSpawn.get(u.id);
+      if (!born) tagSpawn.set(u.id, born = { x: u.x, y: u.y, left: (u.z || 0) > 2.5 });
+      if (!born.left && ((u.z || 0) > 2.5 || Math.hypot(u.x - born.x, u.y - born.y) > 5)) born.left = true;
       u._tagAdj = false;
       const isPlane = !SIM.isGroundVehicleUnit(u.unitType);
       const onGnd = (u.z || 0) <= 2.5;
@@ -5111,8 +5115,8 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
-      // Yerdeki uçak: etiket apron / taksi yolu / pist alanının dışında (Apron 5 ve 03L: üstte, diğerleri: altta)
-      if (isPlane && onGnd && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
+      // Yeni doğan yerdeki uçak: etiket apron / taksi yolu / pist alanının dışında doğar (Apron 5 ve 03L: üstte, diğerleri: altta)
+      if (isPlane && onGnd && !tagSpawn.get(u.id)?.left && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
         const inf = getUnitTagLines(u);
         const up = u.ry < -105;
         const edge = airfieldLabelEdge(u.rx, inf.w * 0.5 / camera.scale, up);
@@ -5135,7 +5139,7 @@
         }
       }
       // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
-      if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? gndTagSnap : (tagSnap && tagAirFollow.has(u.id)))) {
+      if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? (gndTagSnap || tagSpawn.get(u.id)?.left) : (tagSnap && tagAirFollow.has(u.id)))) {
         u._tagAdj = true;
         labelAnchorReset.delete(u.id); // tıklayınca etiket o an bulunduğu yerde kalsın
         const inf = getUnitTagLines(u);
@@ -5169,6 +5173,7 @@
       if (!liveIds.has(id)) { orbitLabelAnchor.delete(id); labelOffsets.delete(id); }
     }
     for (const id of Array.from(followMeFree)) { if (!liveIds.has(id)) followMeFree.delete(id); }
+    for (const id of Array.from(tagSpawn.keys())) { if (!liveIds.has(id)) tagSpawn.delete(id); }
     for (const id of Array.from(tagZoneState.keys())) { if (!liveIds.has(id)) tagZoneState.delete(id); }
     for (const id of Array.from(tagModeState.keys())) { if (!liveIds.has(id)) tagModeState.delete(id); }
     for (const id of Array.from(tagHold.keys())) { if (!liveIds.has(id)) tagHold.delete(id); }
@@ -5533,7 +5538,7 @@
     return best;
   }
 
-  // Havalimanı yasaklı bölgesi (dünya koordinatı): uçak etiketleri içine giremez.
+  // Havalimanı bölgesi (dünya koordinatı): uçak etiketleri yalnız doğarken içine konmaz.
   // Muaf: FOLLOW ME, İTFAİYE, TIR, PUSHBACK, İNSAN, AMBULANS (hepsi yer aracı birimi).
   const LABEL_NOGO_WORLD = [
     [-1945,-260],[190,-260],[190,-650],[1340,-650],[1340,-470],[1750,-445],[1855,-385],[1885,-260],[1945,-260],
@@ -5593,26 +5598,6 @@
       if (noGoSegmentHitsRect(P[j][0], P[j][1], P[i][0], P[i][1], x, y, x + w, y + h)) return true;
     }
     return false;
-  }
-
-  function pushRectOutOfNoGo(it, W, H) {
-    // Yalnız yerdeki uçak etiketleri (elle çekilirken de) meydanın içine giremez
-    if (!it.gnd || it.veh || !labelNoGoScreen) return;
-    if (!rectHitsNoGo(it.x, it.y, it.w, it.h)) return;
-    const walls = labelWallRects();
-    const x0 = it.x, y0 = it.y;
-    for (let r = 8; r <= 1400; r += 8) {
-      for (let a = 0; a < 16; a++) {
-        const ang = (a / 16) * Math.PI * 2;
-        const nx = x0 + Math.cos(ang) * r;
-        const ny = y0 + Math.sin(ang) * r;
-        if (nx < 4 || ny < 4 || nx > W - it.w - 4 || ny > H - it.h - 4) continue;
-        if (rectHitsNoGo(nx, ny, it.w, it.h) || rectHitsWall(nx, ny, it.w, it.h, walls)) continue;
-        it.x = nx;
-        it.y = ny;
-        return;
-      }
-    }
   }
 
   function pushRectOutOfCornerWalls(it, W, H) {
@@ -5828,7 +5813,6 @@
 
     for (let i = 0; i < items.length; i++) {
       pushRectOutOfCornerWalls(items[i], W, H);
-      pushRectOutOfNoGo(items[i], W, H);
       applyPatternZone(items[i], patR);
     }
 
@@ -5844,7 +5828,6 @@
       }
       const clamped = { sx: it.sx, sy: it.sy, x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, gnd: it.gnd, zone: it.zone, edge: it.edge };
       pushRectOutOfCornerWalls(clamped, W, H);
-      pushRectOutOfNoGo(clamped, W, H);
       applyPatternZone(clamped, patR);
       rx = clamped.x;
       ry = clamped.y;
