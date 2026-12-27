@@ -37,6 +37,9 @@
   // Apron 5 (kuzey): G hattı sonundan stand şeridine
   EXTRA_CHAINS.push(['N5_4', ...ids('PB', ['P6', 'P5', 'P4', 'P3', 'P2', 'P1', 289, 288, 287, 286, 243, 242, 240, 239, 238])]);
 
+  // C1 - AC arasındaki ek hareket noktası
+  EXTRA_CHAINS.push(['A_C1__A_AC_1', 'A_C1_AC', 'A_C1__A_AC_2']);
+
   // Taksiden kaçınılması gereken yerler: pist düğümleri ağır maliyetli (geçiş mümkün, tercih edilmez)
   const RUNWAY_PENALTY = 6;
 

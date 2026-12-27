@@ -747,6 +747,7 @@
   addGround('A_V', 'A-V', -460, 210, 'taxi');
   addGround('FM_BASE', 'FOLLOW ME', 300, -320, 'taxi');
   addGround('A_C1', 'A-C1', -80, 210, 'taxi');
+  addGround('A_C1_AC', 'A', 74, 210, 'taxi', { isSubNode: true }); // C1 ile AC arası
   addGround('A_K2', 'A-AR', 320, 210, 'taxi');
   addGround('A_AC', 'A-AC', 228, 210, 'taxi');
   addGround('A_MID', 'A-MID', 460, 210, 'taxi');
