@@ -5112,31 +5112,8 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
-      // Yeni doğan yerdeki uçak: etiket apron / taksi yolu / pist alanının dışında doğar (Apron 5 ve 03L: üstte, diğerleri: altta)
-      if (isPlane && onGnd && !tagSpawn.get(u.id)?.left && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
-        const inf = getUnitTagLines(u);
-        const up = u.ry < -105;
-        const edge = airfieldLabelEdge(u.rx, inf.w * 0.5 / camera.scale, up);
-        const pt = worldToScreen(u.rx, u.ry);
-        const dy = worldToScreen(u.rx, edge).sy - pt.sy + (up ? -inf.h - 6 : 6);
-        const top = pt.sy + dy;
-        if (top > 0 && top + inf.h < H) {
-          u._tagAdj = false; // meydan dışı etiket: ip çizilir
-          labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy, pinned: true });
-          orbitLabelAnchor.delete(u.id);
-          continue;
-        }
-        // Kenar ekran dışında (yakın zoom): ekranda görünen, alanın dışındaki en yakın boş yer
-        const spot = findLabelSpotOutsideApron(pt.sx, pt.sy, pt.sx - inf.w * 0.5, pt.sy + dy, inf.w, inf.h, W, H);
-        if (spot) {
-          u._tagAdj = false;
-          labelOffsets.set(u.id, { dx: spot.x - pt.sx, dy: spot.y - pt.sy, pinned: true });
-          orbitLabelAnchor.delete(u.id);
-          continue;
-        }
-      }
       // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
-      if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? (gndTagSnap || tagSpawn.get(u.id)?.left) : (tagSnap && tagAirFollow.has(u.id)))) {
+      if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd || (tagSnap && tagAirFollow.has(u.id)))) {
         u._tagAdj = true;
         labelAnchorReset.delete(u.id); // tıklayınca etiket o an bulunduğu yerde kalsın
         const inf = getUnitTagLines(u);
