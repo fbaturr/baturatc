@@ -103,7 +103,9 @@
       for (const [v, c] of adj.get(u)) {
         if (blocked && v !== to && blocked(v)) continue;
         if (edgeBlocked && edgeBlocked(u, v)) continue;
-        const turn = dir && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
+        // B1'den A'ya inince sola (doğuya) keskin dönüş serbest
+        const b1Left = u === 'A_B1' && p.includes('TWY_B1_S') && v.includes('A_E_1');
+        const turn = dir && !b1Left && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
         const nd = cur.d + c + (turn ? SHARP_PENALTY : 0);
         const vk = u + '|' + v;
         if (nd < (dist.has(vk) ? dist.get(vk) : Infinity)) { dist.set(vk, nd); open.push({ id: v, d: nd, prev: cur }); }
@@ -120,6 +122,10 @@
     const t = Math.max(0, Math.min(1, ((p[0] - A.x) * dx + (p[1] - A.y) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(A.x + dx * t - p[0], A.y + dy * t - p[1]) < 35;
   }
+
+  // Aktif pist yönü (radar.js rüzgara göre günceller): 1 = 03, -1 = 21
+  let activeDir = 1;
+  function setActive(dir) { activeDir = dir < 0 ? -1 : 1; }
 
   // Pistteki uçak: geri dönmeden, önündeki ilk boş ara yoldan çıkar
   function runwayExit(x, y, hx, hy, rwyY, destId, noAbAc) {
@@ -157,8 +163,15 @@
 
   // Aynı taksi yolunda hemen arkadaki noktaya (≤700 m) doğrudan 180° geri dönülür; pistte geçerli değil
   function backtrack(x, y, hx, hy, destId) {
-    if ([0, -210].some((ry) => Math.abs(y - ry) <= 30)) return null;
-    const D = MAP[destId], dx = D.x - x, dy = D.y - y, len = Math.hypot(dx, dy);
+    const D = MAP[destId];
+    const rwyY = [0, -210].find((ry) => Math.abs(y - ry) <= 30);
+    if (rwyY !== undefined) {
+      // Pistte: burnun gerisindeki pist noktasına doğrudan backtrack
+      const dx = D.x - x;
+      if (Math.abs(D.y - rwyY) > 8 || Math.abs(hx) <= 0.7 || Math.abs(dx) <= 12 || dx * hx >= 0) return null;
+      return { ids: [destId], all: [destId], lengthM: Math.round(Math.abs(dx)) };
+    }
+    const dx = D.x - x, dy = D.y - y, len = Math.hypot(dx, dy);
     const f = dx * hx + dy * hy;
     if (len <= 12 || len > 700 || f >= 0 || Math.abs(dx * hy - dy * hx) > -f * 0.18) return null;
     const onSeg = (id) => {
@@ -197,7 +210,10 @@
     // AB/AC hiçbir takside kullanılmaz (yalnız oradaki bir nokta elle seçilirse); geçilmiş noktalara dönülmez
     const isAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
     const onAbAc = isAbAc(destId) || (starts[0] && isAbAc(starts[0].id));
-    const noAbAc = (id) => !onAbAc && isAbAc(id);
+    // V ara yolu da yalnız elle seçilirse (ya da uçak zaten üzerindeyse) kullanılır
+    const isV = (id) => /TWY_V\d/.test(id);
+    const onV = isV(destId) || (starts[0] && starts[0].d <= 30 && isV(starts[0].id));
+    const noAbAc = (id) => (!onAbAc && isAbAc(id)) || (!onV && isV(id));
     const back = backtrack(x, y, hx, hy, destId);
     if (back) return back;
     // Çimden kestirme olmasın: rota yalnız uçağın bulunduğu pist / taksi hattındaki bir düğümden başlar
@@ -224,7 +240,11 @@
     for (const s of exit ? [] : starts) {
       // Taksi yolundaki uçak, başka yol varken piste girip dolaşmaz
       const noRwy = (id) => noAbAc(id) || MAP[id].category === 'runway';
-      const r = (onRwyY === undefined && MAP[destId].category !== 'runway' && dijkstra(s.id, destId, noRwy, inDir)) ||
+      // Kalkış için piste giriş: pist üzerinde yalnız aktif yönde ilerlenir (backtrack gerektirmeyen ara yol)
+      const D = MAP[destId];
+      const wrongWay = (a, b) => Math.abs(MAP[a].y - D.y) <= 8 && Math.abs(MAP[b].y - D.y) <= 8 && (MAP[b].x - MAP[a].x) * activeDir < 0;
+      const r = (onRwyY === undefined && D.category !== 'runway' && dijkstra(s.id, destId, noRwy, inDir)) ||
+        (onRwyY === undefined && D.category === 'runway' && dijkstra(s.id, destId, noAbAc, inDir, wrongWay)) ||
         dijkstra(s.id, destId, noAbAc, inDir);
       if (!r) continue;
       const w = MAP[s.id];
@@ -247,5 +267,5 @@
     return { ids: out, all: full, lengthM: Math.round(len) };
   }
 
-  return { findRoute, setTraffic, _adj: adj, _chains: EXTRA_CHAINS };
+  return { findRoute, setTraffic, setActive, _adj: adj, _chains: EXTRA_CHAINS };
 });

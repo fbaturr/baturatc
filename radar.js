@@ -684,6 +684,10 @@
     serverState = msg;
     // Taksi rotası dolu ara yoldan çıkmasın diye yerdeki trafiği bildir
     if (window.TAXI_ROUTE) window.TAXI_ROUTE.setTraffic(msg.aircraft.filter((a) => a.z < 3).map((a) => [a.x, a.y]));
+    if (window.TAXI_ROUTE) {
+      const wd = (((Number((msg.atis || {}).windDir) || 360) % 360) + 360) % 360;
+      window.TAXI_ROUTE.setActive(wd >= 300 || wd <= 120 ? 1 : -1);
+    }
 
     const activeIds = new Set();
     for (const ac of msg.aircraft) {
@@ -2423,7 +2427,7 @@
   // Kullanıcının işaretlediği, görünmesi gerekmeyen yer ara noktaları (sadece çizim/seçimden gizlenir; rota mantığı etkilenmez)
   const HIDDEN_GROUND_IDS = new Set([
     // AB / AC yeni ara noktaları
-    'A_C1__A_AC_1', 'A_C1__A_AC_2', 'A_AC__A_K2_1', 'A_AC__A_K2_2', 'A_AC__K2_MID_1', 'A_AC__K2_MID_2', 'K2_MID__AC_DON_1', 'K2_MID__AC_DON_2', 'AC_DON__PB22_1', 'AC_DON__PB22_2', 'B2_MID__PB3_1', 'B2_MID__PB3_2',
+    'A_C1__A_AC_1', 'A_C1__A_AC_2', 'A_AC__A_K2_1', 'A_AC__A_K2_2', 
     // Radar hareket noktaları: aşağıdakiler yalnızca görünmez/tıklanamaz; uçak fiziği ve rotalar etkilenmez
     'R03L_THR__R03L_TDZ_2', 'R03L_TDZ', 'R03L_TDZ__R03L_E_1',
     'R03L_E__R03L_D_1', 'R03L_D__R03L_C_1', 'R03L_C__R03L_B_1',
@@ -2458,8 +2462,6 @@
     'A_E_3__A_CRV_2',
     'A_K1__K1_MID_1',
     'A_K1__K1_MID_2',
-    'A_K2__K2_MID_1',
-    'A_K2__K2_MID_2',
     'A_V__TWY_V2_1',
     'A_V__TWY_V2_2',
     'B2R_MID__PB15_1',
@@ -2470,8 +2472,6 @@
     'E2_ENT__A_E1_2',
     'K1_MID__PB18_1',
     'K1_MID__PB18_2',
-    'K2_MID__B2_MID_1',
-    'K2_MID__B2_MID_2',
     'K2_MID__PB22_1',
     'K2_MID__PB22_2',
     'N5_1B__N5_1_1',
@@ -2659,7 +2659,7 @@
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return isAirDotCrowded(wp); // patern hava noktaları yalnızca birbirine çok yaklaşınca seyreltilir
     if (wp.type !== 'ground') return false;
-    if (dc.allow && (wp.category === 'stand' || wp.category === 'apron') && !dc.allow.has(wp.id)) return true;
+    if (dc.allow && (wp.category === 'stand' || wp.category === 'apron') && !dc.allow.has(wp.id) && !/K2_MID|B2_MID|AC_DON/.test(wp.id)) return true;
     if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
     // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
