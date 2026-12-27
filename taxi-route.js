@@ -155,6 +155,22 @@
     return null;
   }
 
+  // Aynı taksi yolunda hemen arkadaki noktaya (≤700 m) doğrudan 180° geri dönülür; pistte geçerli değil
+  function backtrack(x, y, hx, hy, destId) {
+    if ([0, -210].some((ry) => Math.abs(y - ry) <= 30)) return null;
+    const D = MAP[destId], dx = D.x - x, dy = D.y - y, len = Math.hypot(dx, dy);
+    const f = dx * hx + dy * hy;
+    if (len <= 12 || len > 700 || f >= 0 || Math.abs(dx * hy - dy * hx) > -f * 0.18) return null;
+    const onSeg = (id) => {
+      const t = Math.max(0, Math.min(1, ((MAP[id].x - x) * dx + (MAP[id].y - y) * dy) / (len * len)));
+      return Math.hypot(x + dx * t - MAP[id].x, y + dy * t - MAP[id].y) <= 12;
+    };
+    // Arada kesintisiz asfalt olmalı: yalnız bu doğru üzerindeki düğümlerle hedefe varılabilmeli
+    const from = nearestNodes(x, y, 250, 1000).find((n) => onSeg(n.id));
+    if (!from || !dijkstra(from.id, destId, (id) => !onSeg(id))) return null;
+    return { ids: [destId], all: [destId], lengthM: Math.round(len) };
+  }
+
   function nearestNodes(x, y, maxDist, count) {
     const list = [];
     for (const id of adj.keys()) {
@@ -182,6 +198,8 @@
     const isAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
     const onAbAc = isAbAc(destId) || (starts[0] && isAbAc(starts[0].id));
     const noAbAc = (id) => !onAbAc && isAbAc(id);
+    const back = backtrack(x, y, hx, hy, destId);
+    if (back) return back;
     // Çimden kestirme olmasın: rota yalnız uçağın bulunduğu pist / taksi hattındaki bir düğümden başlar
     const atStand = !!(starts[0] && MAP[starts[0].id].category === 'stand');
     const inDir = atStand ? null : [hx, hy];
@@ -204,7 +222,10 @@
     const exit = !atStand && onRwyY !== undefined && Math.abs(hx) > 0.7 ? runwayExit(x, y, hx, hy, onRwyY, destId, noAbAc) : null;
     if (exit) best = { r: { path: exit } };
     for (const s of exit ? [] : starts) {
-      const r = dijkstra(s.id, destId, noAbAc, inDir);
+      // Taksi yolundaki uçak, başka yol varken piste girip dolaşmaz
+      const noRwy = (id) => noAbAc(id) || MAP[id].category === 'runway';
+      const r = (onRwyY === undefined && MAP[destId].category !== 'runway' && dijkstra(s.id, destId, noRwy, inDir)) ||
+        dijkstra(s.id, destId, noAbAc, inDir);
       if (!r) continue;
       const w = MAP[s.id];
       // Uçaktan ilk düğüme ve oradan devama dönüş de sayılır
