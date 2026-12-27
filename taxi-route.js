@@ -106,9 +106,9 @@
       for (const [v, c] of adj.get(u)) {
         if (blocked && v !== to && blocked(v)) continue;
         if (edgeBlocked && edgeBlocked(u, v)) continue;
-        // B1'den A'ya inince sola (doğuya) keskin dönüş serbest
-        const b1Left = u === 'A_B1' && p.includes('TWY_B1_S') && v.includes('A_E_1');
-        const turn = dir && !b1Left && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
+        // Pist bağlantısından (C1, B1) A'ya inince iki yöne de dönülebilir
+        const mouth = ((u === 'A_C1' && p.includes('TWY_C1')) || (u === 'A_B1' && p.includes('TWY_B1_S'))) && MAP[v].y === 210;
+        const turn = dir && !mouth && sharp(dir[0], dir[1], MAP[v].x - U.x, MAP[v].y - U.y);
         const nd = cur.d + c + (turn ? SHARP_PENALTY : 0);
         const vk = u + '|' + v;
         if (nd < (dist.has(vk) ? dist.get(vk) : Infinity)) { dist.set(vk, nd); open.push({ id: v, d: nd, prev: cur }); }
