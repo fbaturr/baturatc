@@ -1728,7 +1728,8 @@
           if (ac.dest === 'LTAC' && st && Math.hypot(st.x - ac.x, st.y - ac.y) > 30) {
             fastDest = st.id;
           } else {
-            const holds = isWind03Active() ? ['TWY_A2_S__R03R_THR_1'] : ['TWY_A1_S2', 'R21L_THR__TWY_A1_N_2'];
+            const wd = (((Number((serverState.atis || {}).windDir) || 360) % 360) + 360) % 360;
+            const holds = (wd >= 300 || wd <= 120) ? ['TWY_A2_S__R03R_THR_1'] : ['TWY_A1_S2', 'R21L_THR__TWY_A1_N_2'];
             const len = (id) => { const r = find(id); return r.error ? Infinity : r.lengthM; };
             fastDest = holds.slice().sort((p, q) => len(p) - len(q))[0];
           }
