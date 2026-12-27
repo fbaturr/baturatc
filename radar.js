@@ -684,10 +684,6 @@
     serverState = msg;
     // Taksi rotası dolu ara yoldan çıkmasın diye yerdeki trafiği bildir
     if (window.TAXI_ROUTE) window.TAXI_ROUTE.setTraffic(msg.aircraft.filter((a) => a.z < 3).map((a) => [a.x, a.y]));
-    if (window.TAXI_ROUTE) {
-      const wd = (((Number((msg.atis || {}).windDir) || 360) % 360) + 360) % 360;
-      window.TAXI_ROUTE.setActive(wd >= 300 || wd <= 120 ? 1 : -1);
-    }
 
     const activeIds = new Set();
     for (const ac of msg.aircraft) {
@@ -2426,7 +2422,7 @@
   ]);
   // Kullanıcının işaretlediği, görünmesi gerekmeyen yer ara noktaları (sadece çizim/seçimden gizlenir; rota mantığı etkilenmez)
   const HIDDEN_GROUND_IDS = new Set([
-    'A_AC__K2_MID_1', 'A_AC__K2_MID_2', 'A_K2__K2_MID_1', 'A_K2__K2_MID_2', 'K2_MID__AC_DON_1', 'K2_MID__B2_MID_1', 'K2_MID__B2_MID_2', 'B2_MID__PB3_1', 'B2_MID__PB3_2', 'AC_DON__PB22_1', 'AC_DON__PB22_2',
+    'A_AC__K2_MID_1', 'A_AC__K2_MID_2', 'A_K2__K2_MID_1', 'A_K2__K2_MID_2', 'K2_MID__AC_DON_1', 'K2_MID__B2_MID_1', 'K2_MID__B2_MID_2', 'B2_MID__PB3_1', 'B2_MID__PB3_2', 'AC_DON__PB22_1', 'AC_DON__PB22_2', 'K2_MID__AC_DON_2',
     // AB / AC yeni ara noktaları
     'A_C1__A_AC_1', 'A_C1__A_AC_2', 'A_AC__A_K2_1', 'A_AC__A_K2_2', 
     // Radar hareket noktaları: aşağıdakiler yalnızca görünmez/tıklanamaz; uçak fiziği ve rotalar etkilenmez

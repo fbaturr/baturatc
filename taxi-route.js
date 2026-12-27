@@ -126,10 +126,6 @@
     return Math.hypot(A.x + dx * t - p[0], A.y + dy * t - p[1]) < 35;
   }
 
-  // Aktif pist yönü (radar.js rüzgara göre günceller): 1 = 03, -1 = 21
-  let activeDir = 1;
-  function setActive(dir) { activeDir = dir < 0 ? -1 : 1; }
-
   // Pistteki uçak en kısa yoldan çıkar; backtrack yalnız hedef olarak gerideki ara yol noktası seçilirse
   function runwayExit(x, y, hx, hy, rwyY, destId, noAbAc) {
     const onThis = (id) => Math.abs(MAP[id].y - rwyY) <= 8;
@@ -251,11 +247,14 @@
     for (const s of exit ? [] : starts) {
       // Taksi yolundaki uçak, başka yol varken piste girip dolaşmaz
       const noRwy = (id) => noAbAc(id) || MAP[id].category === 'runway';
-      // Kalkış için piste giriş: pist üzerinde yalnız aktif yönde ilerlenir (backtrack gerektirmeyen ara yol)
-      const D = MAP[destId];
-      const wrongWay = (a, b) => Math.abs(MAP[a].y - D.y) <= 8 && Math.abs(MAP[b].y - D.y) <= 8 && (MAP[b].x - MAP[a].x) * activeDir < 0;
-      const r = (onRwyY === undefined && D.category !== 'runway' && dijkstra(s.id, destId, noRwy, inDir)) ||
-        (onRwyY === undefined && D.category === 'runway' && dijkstra(s.id, destId, noAbAc, inDir, wrongWay)) ||
+      // Piste giderken aprondan dolaşılmaz (uçak ve hedef apron dışındaysa)
+      const isApron = (id) => /apron|pushback|stand/.test(MAP[id].category);
+      let direct = null;
+      if (onRwyY === undefined && MAP[destId].category === 'runway' && !isApron(s.id)) {
+        direct = dijkstra(s.id, destId, (id) => noAbAc(id) || isApron(id), inDir);
+        if (direct && direct.cost >= SHARP_PENALTY) direct = null;
+      }
+      const r = direct || (onRwyY === undefined && MAP[destId].category !== 'runway' && dijkstra(s.id, destId, noRwy, inDir)) ||
         dijkstra(s.id, destId, noAbAc, inDir);
       if (!r) continue;
       const w = MAP[s.id];
@@ -263,7 +262,9 @@
       const next = r.path[1] && MAP[r.path[1]];
       const back = !atStand && s.d > 12 && (sharp(hx, hy, w.x - x, w.y - y) ||
         (next && sharp(w.x - x, w.y - y, next.x - w.x, next.y - w.y)));
-      const score = s.d + r.cost + (back ? SHARP_PENALTY : 0);
+      const viaApron = onRwyY === undefined && MAP[destId].category === 'runway' && !/apron|pushback|stand/.test(MAP[s.id].category) &&
+        r.path.some((id) => /apron|pushback/.test(MAP[id].category));
+      const score = s.d + r.cost + (back ? SHARP_PENALTY : 0) + (viaApron ? SHARP_PENALTY : 0);
       if (!best || score < best.score) best = { score, r, startId: s.id };
     }
     if (!best) return { error: 'Bu hedefe taksi bağlantısı bulunamadı.' };
@@ -278,5 +279,5 @@
     return { ids: out, all: full, lengthM: Math.round(len) };
   }
 
-  return { findRoute, setTraffic, setActive, _adj: adj, _chains: EXTRA_CHAINS };
+  return { findRoute, setTraffic, _adj: adj, _chains: EXTRA_CHAINS };
 });
