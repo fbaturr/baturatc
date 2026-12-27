@@ -1719,13 +1719,21 @@
       }
 
       if (cmd === 'FASTTAXI') {
-        const fastDest = draftRoute[draftRoute.length - 1];
         if (!ac || !window.TAXI_ROUTE) return;
+        const find = (id) => window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, id, true);
+        let fastDest = draftRoute[draftRoute.length - 1];
         if (typeof fastDest !== 'string') {
-          showToast('Hızlı taksi için önce haritadan varış noktasına tıklayın!', true);
-          return;
+          // Nokta seçilmediyse: inen uçak standına, kalkacak uçak aktif pist başı bekleme noktasına
+          const st = AIRPORT.WAYPOINT_MAP[`S${String(ac.gate || '').toUpperCase()}`];
+          if (ac.dest === 'LTAC' && st && Math.hypot(st.x - ac.x, st.y - ac.y) > 30) {
+            fastDest = st.id;
+          } else {
+            const holds = isWind03Active() ? ['TWY_A2_S__R03R_THR_1'] : ['TWY_A1_S2', 'R21L_THR__TWY_A1_N_2'];
+            const len = (id) => { const r = find(id); return r.error ? Infinity : r.lengthM; };
+            fastDest = holds.slice().sort((p, q) => len(p) - len(q))[0];
+          }
         }
-        const fr = window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, fastDest, true);
+        const fr = find(fastDest);
         if (fr.error) { showToast(fr.error, true); return; }
         sendNet({
           type: 'ASSIGN_COMMAND',
