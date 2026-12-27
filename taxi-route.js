@@ -23,7 +23,8 @@
   // Apron 3 şeridi (AB, AA, B2 bağlantıları zaten zincirlerde; PB'leri birbirine bağla)
   EXTRA_CHAINS.push(ids('PB', [22, 21, 20, 19, 18, 17, 16, 15]));
   // Apron 4: A3 / E2 / D2 girişleri ve şeritleri
-  EXTRA_CHAINS.push(['A3_ENT', ...ids('PB', [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]), 'E2_ENT']);
+  // A3_ENT, PB101 ile PB102 arasında: öyle bağlanmazsa rota 101'e kadar gidip geri dönüyor
+  EXTRA_CHAINS.push(['PB101', 'A3_ENT', ...ids('PB', [102, 103, 104, 105, 106, 107, 108, 109]), 'E2_ENT', 'PB110']);
   EXTRA_CHAINS.push(['A_E1', 'AP4_E2_1', 'E2_ENT']);
   // 111–120 tek orta şeritte; 201–207 karşısındaki 114–120 ile aynı noktada (sıfır boylu bağlantı kurulmaz)
   EXTRA_CHAINS.push(['E2_ENT', ...ids('PB', [111, 112, 113]), 'AP4_D2_2', ...ids('PB', [114, 115, 116, 117, 118, 119, 120])]);
@@ -117,20 +118,19 @@
     if (!starts.length) return { error: 'Uçak taksi ağından uzakta; önce bir taksi noktasına ışınlayın.' };
     let best = null;
     const hx = Math.cos(headingRad || 0), hy = Math.sin(headingRad || 0);
-    // Hızlı taksi: AB/AC kullanılmaz; arkada kalan (geçilmiş) noktalara dönülmez
-    const noAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
+    // AB/AC hiçbir takside kullanılmaz (yalnız oradaki bir nokta elle seçilirse); geçilmiş noktalara dönülmez
+    const isAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
+    const onAbAc = isAbAc(destId) || (starts[0] && isAbAc(starts[0].id));
+    const noAbAc = (id) => !onAbAc && isAbAc(id);
     const passed = (id) => {
       const dx = MAP[id].x - x, dy = MAP[id].y - y, f = dx * hx + dy * hy;
       return f < -4 && f > -600 && Math.abs(dx * hy - dy * hx) < 25;
     };
-    let blocked = null;
-    if (fast) {
-      blocked = noAbAc;
-      if (!(starts[0] && MAP[starts[0].id].category === 'stand')) {
-        const fwd = nearestNodes(x, y, 600, 500).filter((n) => !noAbAc(n.id) && !passed(n.id) && (MAP[n.id].x - x) * hx + (MAP[n.id].y - y) * hy >= -4).slice(0, 4);
-        const strict = (id) => noAbAc(id) || passed(id);
-        if (fwd.some((s) => dijkstra(s.id, destId, strict))) { starts = fwd; blocked = strict; }
-      }
+    let blocked = noAbAc;
+    if (!(starts[0] && MAP[starts[0].id].category === 'stand')) {
+      const fwd = nearestNodes(x, y, 600, 500).filter((n) => !noAbAc(n.id) && !passed(n.id) && (MAP[n.id].x - x) * hx + (MAP[n.id].y - y) * hy >= -4).slice(0, 4);
+      const strict = (id) => noAbAc(id) || passed(id);
+      if (fwd.some((s) => dijkstra(s.id, destId, strict))) { starts = fwd; blocked = strict; }
     }
     for (const s of starts) {
       const r = dijkstra(s.id, destId, blocked);

@@ -2991,7 +2991,8 @@
       preferred = ac.lastDownwind || preferred;
       const side = quietDownwind(ac, preferred);
       const z = AIRPORT.PATTERN_ALT_M;
-      const ids = [d > 0 ? 'F21L_OUTER' : 'F03R_OUTER', `${side}P_${d > 0 ? 'E' : 'W'}_MID`,
+      const north = Math.abs(ac.y + 210) < 100; // 03L/21R hattındaysa o pistin üstünden
+      const ids = [d > 0 ? (north ? 'F21R_OUTER' : 'F21L_OUTER') : (north ? 'F03L_OUTER' : 'F03R_OUTER'), `${side}P_${d > 0 ? 'E' : 'W'}_MID`,
         `${side}DW_${d > 0 ? 9 : 1}`, `${side}DW_${d > 0 ? 8 : 2}`];
       ac.customSpeedKt = null;
       assignCommandCore(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
@@ -3006,15 +3007,13 @@
       const onFinal = Math.abs(ac.y) < 250 && Math.cos(ac.headingRad) * d > 0.7 && along < 900;
       const onBase = !onFinal && along < -2600 && Math.abs(ac.y) < 1260;
       const hc = Math.cos(ac.headingRad);
-      if (!touch && Math.abs(ac.y) < 250 && Math.abs(ac.x) < 2600 && Math.abs(hc) > 0.7) {
-        // Meydan üstünde: yön değiştirmeden pist üzerinden pas geç
+      // PAS: meydan üstünde ya da finaldeyse (patern içi) yön değiştirmeden öndeki pistin üstünden geçer
+      const passDir = hc > 0 ? 1 : -1;
+      const along0 = ac.x * passDir;
+      const onAxis = Math.abs(ac.y) < 250 || Math.abs(ac.y + 210) < 250;
+      if (!touch && onAxis && Math.abs(hc) > 0.7 && along0 > -3900 && along0 < 2600) {
         pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
-        joinQuietDownwind(ac, hc > 0 ? 1 : -1, side);
-        return { ok: true, targetLabel: 'PAS GEÇME' };
-      }
-      if (!touch && onFinal) {
-        pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
-        joinQuietDownwind(ac, d, side);
+        joinQuietDownwind(ac, passDir, side);
         return { ok: true, targetLabel: 'PAS GEÇME' };
       }
       const route = [];
