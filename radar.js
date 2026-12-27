@@ -5948,7 +5948,21 @@
   function expandAirRoute(ac) {
     const draft = draftRoute.slice();
     const t = typeof draft[0] === 'string' ? AIRPORT.WAYPOINT_MAP[draft[0]] : draft[0];
-    if (!t || !(ac.z > 3) || ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType)) return draft;
+    if (!t || ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType)) return draft;
+    // Pist üzerindeki (pist yönüne bakan) uçak patern noktasına giderken önce pisti sonuna kadar geçer
+    const overRwy = Math.abs(ac.x) <= 1860 && (Math.abs(ac.y) <= 30 || Math.abs(ac.y + 210) <= 30) &&
+      Math.abs(Math.cos(ac.headingRad)) > 0.9;
+    const tOnPattern = (Math.abs(Math.abs(t.y) - 1460) < 450 && Math.abs(t.x) < 3850) ||
+      (Math.abs(Math.abs(t.x) - 3404) < 450 && Math.abs(t.y) < 1900);
+    const viaUpwind = overRwy && t.type === 'air' && tOnPattern && !/_SHORT$/.test(String(t.id));
+    if (viaUpwind) {
+      const east = Math.cos(ac.headingRad) > 0;
+      const north = Math.abs(ac.y + 210) <= 30;
+      const up = `F${east ? (north ? '21R' : '21L') : (north ? '03L' : '03R')}_OUTER`;
+      const w = AIRPORT.WAYPOINT_MAP[up];
+      if (Math.hypot(t.x - w.x, t.y - w.y) > 300) draft.unshift(up);
+    }
+    if (!viaUpwind && !(ac.z > 3)) return draft;
     // Kısa yaklaşma noktası seçildiyse: downwind'deki uçak ikinci noktadan base dönmeden doğrudan gider (base'deki zaten doğrudan)
     if (/^F(03|21)[LR]_SHORT$/.test(String(draft[0]))) {
       const west = t.x < 0;
@@ -6030,7 +6044,7 @@
         });
         ctx.setLineDash([8, 5]);
         ctx.strokeStyle = (SIM.isGroundVehicleUnit(ac.unitType) ? null : commandColor(ac)) || selColor;
-        ctx.lineWidth = 1.73;
+        ctx.lineWidth = 0.87;
         ctx.stroke();
         ctx.setLineDash([]);
       }
