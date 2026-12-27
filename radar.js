@@ -5949,15 +5949,16 @@
     const draft = draftRoute.slice();
     const t = typeof draft[0] === 'string' ? AIRPORT.WAYPOINT_MAP[draft[0]] : draft[0];
     if (!t || ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType)) return draft;
-    // Pist üzerindeki (pist yönüne bakan) uçak patern noktasına giderken önce pisti sonuna kadar geçer
-    const overRwy = Math.abs(ac.x) <= 1860 && (Math.abs(ac.y) <= 30 || Math.abs(ac.y + 210) <= 30) &&
+    // Pistteki ya da patern içinde finaldeki uçak patern noktasına giderken önce pisti sonuna kadar geçer
+    const along = ac.x * Math.sign(Math.cos(ac.headingRad)); // gidiş yönünde pist ortasına göre konum
+    const overRwy = along >= -3900 && along <= 1860 && (Math.abs(ac.y) <= 100 || Math.abs(ac.y + 210) <= 100) &&
       Math.abs(Math.cos(ac.headingRad)) > 0.9;
     const tOnPattern = (Math.abs(Math.abs(t.y) - 1460) < 450 && Math.abs(t.x) < 3850) ||
       (Math.abs(Math.abs(t.x) - 3404) < 450 && Math.abs(t.y) < 1900);
     const viaUpwind = overRwy && t.type === 'air' && tOnPattern && !/_SHORT$/.test(String(t.id));
     if (viaUpwind) {
       const east = Math.cos(ac.headingRad) > 0;
-      const north = Math.abs(ac.y + 210) <= 30;
+      const north = Math.abs(ac.y + 210) <= 100;
       const up = `F${east ? (north ? '21R' : '21L') : (north ? '03L' : '03R')}_OUTER`;
       const w = AIRPORT.WAYPOINT_MAP[up];
       if (Math.hypot(t.x - w.x, t.y - w.y) > 300) draft.unshift(up);
@@ -5996,7 +5997,7 @@
     };
     const corners = [['NDW_1', 0], ['NDW_9', W], ['SDW_9', W + H], ['SDW_1', 2 * W + H]];
     const out = [];
-    let prev = pos(ac);
+    let prev = viaUpwind ? null : pos(ac);
     for (const item of draft) {
       const p = typeof item === 'string' ? AIRPORT.WAYPOINT_MAP[item] : item;
       const cur = p && p.type === 'air' ? pos(p) : null;
