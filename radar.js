@@ -5452,13 +5452,9 @@
   window.addEventListener('resize', positionRouteBox);
 
   let panelWall = null;
+  // Komut paneli etiketleri itmez: açılınca çağrı adları yerinden zıplamasın (panelin altında kalır)
   function readPanelWall() {
     panelWall = null;
-    if (!aircraftPanel || aircraftPanel.classList.contains('hidden')) return;
-    const pr = aircraftPanel.getBoundingClientRect();
-    if (pr.width < 2 || pr.height < 2) return;
-    const cr = canvas.getBoundingClientRect();
-    panelWall = { x: pr.left - cr.left, y: pr.top - cr.top, w: pr.width, h: pr.height };
   }
 
   // Etiketi panelin içine sokmaz; en yakın uygun kenara (sol / sağ / üst) kaydırır.
