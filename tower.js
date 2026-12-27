@@ -284,6 +284,14 @@
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Herkesin kayıtlı kule ayarları bir kez sıfırlanır
+  try {
+    if (!localStorage.getItem('baturatc_towerReset2')) {
+      ['Sens', 'Quality', 'ClockSize', 'AtisSize'].forEach((k) => localStorage.removeItem('baturatc_tower' + k));
+      localStorage.setItem('baturatc_towerReset2', '1');
+    }
+  } catch (_) { /* yoksay */ }
+
   // Fare bakış hassasiyeti (%), sol üstteki Ayarlar'dan değiştirilir
   let lookSens = 25;
   try { lookSens = Number(localStorage.getItem('baturatc_towerSens')) || lookSens; } catch (_) { /* yoksay */ }
@@ -322,7 +330,7 @@
   })();
 
   // Renk ayarları (çim + karlı dağlar): kaydedilmez, her açılışta bu varsayılanlara döner
-  const grassLook = { fade: 20, bright: 80, contrast: 85 };
+  const grassLook = { fade: 20, bright: 85, contrast: 85 };
   [['fade', 'Fade'], ['bright', 'Bright'], ['contrast', 'Contrast']].forEach(([key, id]) => {
     const inp = document.getElementById('inpGrass' + id);
     const lbl = document.getElementById('lblGrass' + id);
