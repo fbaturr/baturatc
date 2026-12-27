@@ -5101,6 +5101,14 @@
           orbitLabelAnchor.delete(u.id);
           continue;
         }
+        // Kenar ekran dışında (yakın zoom): ekranda görünen, alanın dışındaki en yakın boş yer
+        const spot = findLabelSpotOutsideApron(pt.sx, pt.sy, pt.sx - inf.w * 0.5, pt.sy + dy, inf.w, inf.h, W, H);
+        if (spot) {
+          u._tagAdj = true;
+          labelOffsets.set(u.id, { dx: spot.x - pt.sx, dy: spot.y - pt.sy, pinned: true });
+          orbitLabelAnchor.delete(u.id);
+          continue;
+        }
       }
       // Yerdeki ve yeni kalkan uçak: etiket uçağın altında, onunla birlikte hareket eder
       if (isPlane && !freeTagHold.has(u.id) && !tagHold.has(u.id) && (onGnd ? gndTagSnap : (tagSnap && tagAirFollow.has(u.id)))) {
