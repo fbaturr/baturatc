@@ -5926,25 +5926,56 @@
     const draft = draftRoute.slice();
     const t = typeof draft[0] === 'string' ? AIRPORT.WAYPOINT_MAP[draft[0]] : draft[0];
     if (!t || !(ac.z > 3) || ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType)) return draft;
-    if (Math.abs(ac.y) < 900 || Math.abs(ac.y) > 2200 || Math.abs(ac.x) > 4200) return draft;
-    const side = ac.y < 0 ? 'N' : 'S';
+    // Kısa yaklaşma noktası seçildiyse: downwind'deki uçak ikinci noktadan base dönmeden doğrudan gider (base'deki zaten doğrudan)
+    if (/^F(03|21)[LR]_SHORT$/.test(String(draft[0]))) {
+      const west = t.x < 0;
+      if (Math.abs(Math.abs(ac.y) - 1460) < 350 && (west ? ac.x > -2326 : ac.x < 2326)) {
+        draft.unshift(`${ac.y < 0 ? 'N' : 'S'}DW_${west ? 2 : 8}`);
+      }
+      return draft;
+    }
+    // Pist üstü nokta seçildiyse: paterni dolaşıp aktif pistin final noktasından gelir
     const onRwy = Math.abs(t.x) <= 1850 && (Math.abs(t.y) <= 30 || Math.abs(t.y + 210) <= 30);
-    if (onRwy) {
+    const onPattern = (Math.abs(Math.abs(ac.y) - 1460) < 450 && Math.abs(ac.x) < 3850) ||
+      (Math.abs(Math.abs(ac.x) - 3404) < 450 && Math.abs(ac.y) < 1900);
+    if (onRwy && onPattern && Math.abs(ac.y) > 300) {
       const wd = (((Number((serverState.atis || {}).windDir) || 360) % 360) + 360) % 360;
       const d = (wd >= 300 || wd <= 120) ? 1 : -1;
       const south = Math.abs(t.y) <= 30;
       const rw = d > 0 ? (south ? '03R' : '03L') : (south ? '21L' : '21R');
-      const n = ac.x * d < -2426 ? (d > 0 ? 1 : 9) : (d > 0 ? 2 : 8);
-      return [`${side}DW_${n}`, `F${rw}_SHORT`, ...draft];
+      draft.unshift(`F${rw}_OUTER`);
     }
-    if (t.type === 'air' && Math.abs(t.y) > 900 && (t.y < 0) !== (ac.y < 0)) {
-      const other = side === 'N' ? 'S' : 'N';
-      const cost = (x) => Math.abs(ac.x - x) + Math.abs(t.x - x);
-      const n = cost(-3404) <= cost(3404) ? 1 : 9;
-      const via = [`${side}DW_${n}`, `${other}DW_${n}`];
-      return via[1] === draft[0] ? [via[0], ...draft] : [...via, ...draft];
+    // Patern dikdörtgeni üzerinde bir noktadan diğerine: köşelerden dolaşarak (kısa yönden)
+    const X = 3404, Y = 1460, W = 2 * X, H = 2 * Y, L = 2 * (W + H);
+    const pos = (p) => { // dikdörtgen üzerindeki konum; uzaktaysa null
+      const x = Math.max(-X, Math.min(X, p.x)), y = Math.max(-Y, Math.min(Y, p.y));
+      const list = [
+        [Math.abs(p.y + Y), Math.abs(p.x - x), x + X],
+        [Math.abs(p.x - X), Math.abs(p.y - y), W + y + Y],
+        [Math.abs(p.y - Y), Math.abs(p.x - x), W + H + X - x],
+        [Math.abs(p.x + X), Math.abs(p.y - y), 2 * W + H + Y - y]
+      ].filter((e) => Math.hypot(e[0], e[1]) < 450).sort((a, b) => a[0] - b[0]);
+      return list.length ? list[0][2] : null;
+    };
+    const corners = [['NDW_1', 0], ['NDW_9', W], ['SDW_9', W + H], ['SDW_1', 2 * W + H]];
+    const out = [];
+    let prev = pos(ac);
+    for (const item of draft) {
+      const p = typeof item === 'string' ? AIRPORT.WAYPOINT_MAP[item] : item;
+      const cur = p && p.type === 'air' ? pos(p) : null;
+      if (prev !== null && cur !== null) {
+        const cw = (cur - prev + L) % L;
+        const dir = cw <= L - cw ? 1 : -1;
+        const len = dir > 0 ? cw : L - cw;
+        corners.map(([id, s]) => ({ id, d: (((s - prev) * dir) % L + L) % L }))
+          .filter((c) => c.d > 100 && c.d < len - 100)
+          .sort((a, b) => a.d - b.d)
+          .forEach((c) => out.push(c.id));
+      }
+      out.push(item);
+      prev = cur;
     }
-    return draft;
+    return out;
   }
 
   function drawSelectedAircraftRoute(ac) {
