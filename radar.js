@@ -5572,9 +5572,8 @@
   }
 
   function pushRectOutOfNoGo(it, W, H) {
-    // Meydan yasaklı bölgesi kaldırıldı: etiketler meydanın içinden geçebilir
-    return;
-    if (it.veh || !labelNoGoScreen) return;
+    // Yalnız yerdeki uçak etiketleri (elle çekilirken de) meydanın içine giremez
+    if (!it.gnd || it.veh || !labelNoGoScreen) return;
     if (!rectHitsNoGo(it.x, it.y, it.w, it.h)) return;
     const walls = labelWallRects();
     const x0 = it.x, y0 = it.y;
@@ -5749,6 +5748,7 @@
         h: info.h,
         pinned: !!off.pinned,
         veh: SIM.isGroundVehicleUnit(ac.unitType),
+        gnd: (ac.z || 0) <= 2.5,
         zone: ac._tagZone || null,
         edge: ac._patEdge || null,
         info
@@ -5818,7 +5818,7 @@
         rx = prev.x + (it.x - prev.x) * 0.38;
         ry = prev.y + (it.y - prev.y) * 0.38;
       }
-      const clamped = { sx: it.sx, sy: it.sy, x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, zone: it.zone, edge: it.edge };
+      const clamped = { sx: it.sx, sy: it.sy, x: rx, y: ry, w: it.w, h: it.h, veh: it.veh, gnd: it.gnd, zone: it.zone, edge: it.edge };
       pushRectOutOfCornerWalls(clamped, W, H);
       pushRectOutOfNoGo(clamped, W, H);
       applyPatternZone(clamped, patR);
