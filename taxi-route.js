@@ -130,12 +130,13 @@
   let activeDir = 1;
   function setActive(dir) { activeDir = dir < 0 ? -1 : 1; }
 
-  // Pistteki uçak pisti en kısa yoldan terk eder; gerekirse 180° dönüp geride kalan ara yoldan çıkar
+  // Pistteki uçak en kısa yoldan çıkar; backtrack yalnız hedef olarak gerideki ara yol noktası seçilirse
   function runwayExit(x, y, hx, hy, rwyY, destId, noAbAc) {
     const onThis = (id) => Math.abs(MAP[id].y - rwyY) <= 8;
     if (onThis(destId)) return null;
     const f = (id) => (MAP[id].x - x) * hx + (MAP[id].y - y) * hy;
     const nodes = [...adj.keys()].filter(onThis);
+    const turnBack = f(destId) < -4 && Math.abs(MAP[destId].y - rwyY) < 190;
     const others = traffic.filter((p) => Math.hypot(p[0] - x, p[1] - y) > 20);
     const busy = (ids) => {
       // Pistten paralel taksi yoluna (210 m açığa) kadar olan bölüm
@@ -151,6 +152,7 @@
       let best = null;
       for (const J of nodes) {
         const along = f(J), back = along < -4, dir = back ? -1 : 1;
+        if (back && !turnBack) continue;
         // Uçaktan J'ye kadar pist üzerinde geçilen noktalar
         const roll = nodes.filter((id) => (back ? f(id) <= -4 && f(id) >= along : f(id) >= -4 && f(id) <= along))
           .sort((a, b) => dir * (f(a) - f(b)));
