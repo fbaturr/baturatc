@@ -5091,7 +5091,7 @@
       if (isPlane && onGnd && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
         const inf = getUnitTagLines(u);
         const up = u.ry < -105;
-        const edge = airfieldLabelEdge(u.rx, inf.w * 0.5 / camera.scale, up, u.ry);
+        const edge = airfieldLabelEdge(u.rx, inf.w * 0.5 / camera.scale, up);
         const pt = worldToScreen(u.rx, u.ry);
         const dy = worldToScreen(u.rx, edge).sy - pt.sy + (up ? -inf.h - 6 : 6);
         const top = pt.sy + dy;
@@ -5503,7 +5503,10 @@
 
   // Havalimanı yasaklı bölgesi (dünya koordinatı): uçak etiketleri içine giremez.
   // Muaf: FOLLOW ME, İTFAİYE, TIR, PUSHBACK, İNSAN, AMBULANS (hepsi yer aracı birimi).
-  const LABEL_NOGO_WORLD = [[-1945,-320],[-1175,-350],[-465,-320],[320,-310],[735,-310],[815,-350],[815,-580],[855,-680],[965,-715],[1320,-695],[1385,-620],[1515,-575],[1760,-505],[1875,-410],[1895,-240],[1900,55],[1925,160],[1860,250],[1760,310],[1395,350],[980,340],[940,370],[935,470],[865,545],[610,560],[390,570],[345,615],[245,715],[120,815],[-100,1010],[-245,1130],[-345,1170],[-375,1105],[-415,985],[-475,925],[-685,920],[-760,875],[-955,800],[-1175,720],[-1395,630],[-1540,570],[-1760,570],[-1885,545],[-1945,470],[-1955,200],[-1975,-140]];
+  const LABEL_NOGO_WORLD = [
+    [-1945,-260],[190,-260],[190,-650],[1340,-650],[1340,-470],[1750,-445],[1855,-385],[1885,-260],[1945,-260],
+    [1945,280],[910,280],[910,520],[310,520],[318,590],[-340,1100],[-465,950],[-800,785],[-1160,575],[-1945,575]
+  ];
   let labelNoGoScreen = null;
   let labelNoGoBox = null;
 
@@ -5633,21 +5636,17 @@
   }
 
   // Yasak bölgenin etiket sütunundaki üst/alt kenarı (dünya y'si)
-  function airfieldLabelEdge(x, halfW, up, acY) {
-    const north = acY < -300; // Apron 5
-    let edge = up ? (north ? -560 : -240) : 240;
-    const polys = AIRPORT.APRONS.concat(AIRPORT.BUILDINGS || []);
-    for (let k = 0; k <= 4; k++) {
-      const sx = x - halfW + (halfW * k) / 2;
-      for (const ap of polys) {
-        const P = ap.polygon;
-        for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-          const [x1, y1] = P[j], [x2, y2] = P[i];
-          if (x1 === x2 || sx < Math.min(x1, x2) || sx > Math.max(x1, x2)) continue;
-          const y = y1 + ((y2 - y1) * (sx - x1)) / (x2 - x1);
-          if (up && north && y < -300) edge = Math.min(edge, y);
-          if (!up && y > -100) edge = Math.max(edge, y);
-        }
+  function airfieldLabelEdge(x, halfW, up) {
+    const P = LABEL_NOGO_WORLD;
+    const x1 = x - halfW, x2 = x + halfW;
+    let edge = up ? -260 : 280;
+    const take = (y) => { edge = up ? Math.min(edge, y) : Math.max(edge, y); };
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [ax, ay] = P[j], [bx, by] = P[i];
+      if (bx >= x1 && bx <= x2) take(by);
+      if (ax === bx) continue;
+      for (const sx of [x1, x2]) {
+        if (sx >= Math.min(ax, bx) && sx <= Math.max(ax, bx)) take(ay + ((by - ay) * (sx - ax)) / (bx - ax));
       }
     }
     return edge;
