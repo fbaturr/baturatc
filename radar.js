@@ -19,7 +19,7 @@
     const DEF = {
       baturatc_focus: '0', baturatc_stabil: '0', baturatc_tagSnap: '1', baturatc_autoStop: '1',
       baturatc_twyNames: '1', baturatc_hide03L21R: '1', baturatc_gridBg: '0', baturatc_ils: '1',
-      baturatc_rings: '1', baturatc_gndTagSnap: '1', baturatc_selBox: '0', baturatc_selColor: '#ff69b4'
+      baturatc_rings: '1', baturatc_gndTagSnap: '1', baturatc_selBox: '0', baturatc_selColor: '#b57bff'
     };
     const own = () => Object.keys(real).filter((k) => k.indexOf(P) === 0).map((k) => k.slice(P.length));
     return {
@@ -95,6 +95,7 @@
   let selectedAircraftId = null;
   let draftRoute = [];
   const seenAirborne = new Set(); // havada görülmüş uçaklar = inen trafik
+  const seenGround = new Set(), seenDeparted = new Set(); // yerden kalkanlar
   let autoRouteMode = false; // OTO ROTA: sıradaki hedef tıklaması en kısa taksi rotasını çizer
   let hoveredWaypoint = null;
   let hoveredAircraftId = null;
@@ -124,7 +125,7 @@
   var gndTagSnap = true; // ayar: yerdeki etiket geri yapışsın
   const freeTagHold = new Map(); // elle çekilen kalkış / yer etiketleri
   var tagSnap = true; // ayar: sürüklenen etiket uçağa geri yapışsın
-  var selColor = '#cbd5e1'; // ayar: seçili uçak rengi
+  var selColor = '#b57bff'; // ayar: seçili uçak rengi
   var selBox = true; // ayar: seçili uçağın çağrı adı kutusu
   try { selBox = localStorage.getItem('baturatc_selBox') !== '0'; } catch (_) { /* yoksay */ }
   // ekran ayar modu: boyut (%) ve konum (px)
@@ -3432,7 +3433,7 @@
     cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pick(e); });
     cv.addEventListener('pointermove', (e) => { if (e.buttons) pick(e); });
     colorWheel.appendChild(cv);
-    [['Varsayılan', () => apply('#cbd5e1')], ['Kapat', toggleColorWheel]].forEach(([txt, fn]) => {
+    [['Varsayılan', () => apply('#b57bff')], ['Kapat', toggleColorWheel]].forEach(([txt, fn]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = txt;
@@ -5002,7 +5003,11 @@
       u._tagAdj = false;
       const isPlane = !SIM.isGroundVehicleUnit(u.unitType);
       const onGnd = (u.z || 0) <= 2.5;
-      if (!onGnd) seenAirborne.add(u.id);
+      if (onGnd) seenGround.add(u.id);
+      else {
+        seenAirborne.add(u.id);
+        if (seenGround.has(u.id)) seenDeparted.add(u.id);
+      }
       if (isPlane && onGnd) { tagWasOnGround.add(u.id); tagAirFollow.delete(u.id); }
       else if (isPlane && tagWasOnGround.delete(u.id)) {
         // Teker keser kesmez: bekleme/sabit konum silinir, etiket uçağa yapışır
@@ -6006,8 +6011,8 @@
           else ctx.lineTo(p.sx, p.sy);
         });
         ctx.setLineDash([8, 5]);
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = (SIM.isGroundVehicleUnit(ac.unitType) ? null : commandColor(ac)) || selColor;
+        ctx.lineWidth = 1.73;
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -6067,12 +6072,14 @@
     const cmdCol = isVeh ? null : commandColor(ac);
     const color = cmdCol ? cmdCol : isSelected
       ? selColor
-      : ac.isLocal
-      ? '#fb923c'
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
-      : ac.z > 4 // havadaki uçak: çağrı adıyla aynı açık pembe
-      ? '#ffb6d9'
+      : ac.z > 4 // havadaki: yerden kalkan açık mavi, havadan gelen açık pembe
+      ? (seenDeparted.has(ac.id) ? '#7dd3fc' : '#ffb6d9')
+      : seenAirborne.has(ac.id) // yeni inmiş: cırtlak yeşil
+      ? '#adff2f'
+      : ac.isLocal
+      ? '#4ade80'
       : ac.isHeli
       ? '#f87171'
       : ac.rules === 'VFR'
@@ -6281,7 +6288,7 @@
     }
 
     // Yerden 4 metreden yüksekteki uçakların etiketi açık pembe
-    const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? '#ffb6d9' : null;
+    const pink = !isSelected && !SIM.isGroundVehicleUnit(ac.unitType) && ac.z > 4 ? color : null;
     ctx.fillStyle = cmdCol || (isSelected ? selColor : ac.isLocal ? color : isVeh ? VEH_RED : (pink || color));
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';

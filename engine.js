@@ -3507,11 +3507,10 @@
           let outbound = false;
           if (mSf && lastEw.type === 'air') {
             const s = Math.sign(lastEw.x);
-            const depRw = DEPARTURE_RUNWAYS[ac.linedUpRunway || ac.departureRunway];
             const onAxis = !effectiveWaypoints.some((w) => Math.abs(w.y - lastEw.y) > 200);
-            outbound = onAxis && (isCurrentlyAirborne
-              ? Math.abs(ac.y - lastEw.y) <= 200 && Math.cos(ac.headingRad) * s > 0.7 && ac.x * s < lastEw.x * s
-              : !!depRw && depRw.dirX === s);
+            // Yerdeki uçak geri dönüp inmez; düz kalkıp gider (kısa yaklaşma yalnızca havadaki uçak için)
+            outbound = !isCurrentlyAirborne || (onAxis &&
+              Math.abs(ac.y - lastEw.y) <= 200 && Math.cos(ac.headingRad) * s > 0.7 && ac.x * s < lastEw.x * s);
           }
           if (outbound) {
             const climb = [`F${mSf[1]}_OUTER`, `IFR_${mSf[1]}_3NM`].map((id) => AIRPORT.WAYPOINT_MAP[id]).filter(Boolean);
