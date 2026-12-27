@@ -3107,6 +3107,12 @@
       const isCurrentlyAirborne = ac.z > 3.0;
       const env = getEnvelope(ac);
 
+      // Yerdeki uçak pist üzerinde değilse ve LINE UP almadıysa FLY kabul edilmez (helikopter hariç)
+      if (cmd === 'FLY' && !env.isHeli && !env.isVehicle && !isCurrentlyAirborne && ac.activeCommand !== 'LINEUP' &&
+          !(Math.abs(ac.x) <= 1850 && (Math.abs(ac.y) <= 30 || Math.abs(ac.y + 210) <= 30))) {
+        return { ok: false, error: `${ac.callsign} pistte değil; önce LINE UP verin.` };
+      }
+
       const isOrbitCmd = cmd === 'ORBIT' || cmd === 'ORBIT_R' || cmd === 'ORBIT_L';
       const orbitDir = cmd === 'ORBIT_L' ? -1 : 1;
 

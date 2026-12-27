@@ -1504,7 +1504,7 @@
 
     // HIZLI TAKSİ yalnızca yerdeki uçaklarda görünür
     if (btnFastTaxiCmd) {
-      const showFast = !isVeh && !ac.crashed && ac.z <= 2.5;
+      const showFast = !isVeh && !ac.crashed && ac.z <= 0.2;
       btnFastTaxiCmd.style.display = showFast ? '' : 'none';
       if (taxiSplitBox) taxiSplitBox.classList.toggle('fast-off', !showFast);
     }
@@ -1720,6 +1720,7 @@
 
       if (cmd === 'FASTTAXI') {
         if (!ac || !window.TAXI_ROUTE) return;
+        if (ac.z > 0.2) { showToast('Uçak henüz yere inmedi!', true); return; }
         const find = (id) => window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, id, true);
         let fastDest = draftRoute[draftRoute.length - 1];
         if (typeof fastDest !== 'string') {
@@ -1769,6 +1770,12 @@
       let routeToSend = cmd === 'HOLD' ? [] : draftRoute.slice();
       if (routeToSend.length === 0 && ac && (cmd === 'TAXI' || cmd === 'FLY') && ac.activeRoute && ac.routeIndex < ac.activeRoute.length) {
         routeToSend = ac.activeRoute.slice(ac.routeIndex);
+      }
+      // Elle seçilen taksi noktaları: aralar taksi yolu / apron / pist ağından doldurulur
+      if (cmd === 'TAXI' && draftRoute.length && ac && ac.z <= 2.5) {
+        const ex = expandTaxiRoute(ac);
+        if (ex.error) { showToast(ex.error, true); return; }
+        routeToSend = ex.route;
       }
       sendNet({
         type: 'ASSIGN_COMMAND',
@@ -5847,6 +5854,30 @@
     return c;
   }
 
+  let expandKey = '', expandRes = null;
+  function expandTaxiRoute(ac) {
+    const key = `${ac.id}|${Math.round(ac.x / 5)}|${Math.round(ac.y / 5)}|${JSON.stringify(draftRoute)}`;
+    if (key === expandKey) return expandRes;
+    expandKey = key;
+    let x = ac.x, y = ac.y, h = ac.headingRad;
+    const route = [];
+    for (const p of draftRoute) {
+      const w = typeof p === 'string' ? AIRPORT.WAYPOINT_MAP[p] : p;
+      if (!w) continue;
+      if (typeof p === 'string' && window.TAXI_ROUTE) {
+        const r = window.TAXI_ROUTE.findRoute(x, y, h, p);
+        if (r.error === 'Uçak zaten bu noktada.') continue;
+        if (r.error) return (expandRes = { error: r.error, route: draftRoute.slice() });
+        route.push(...r.ids);
+      } else {
+        route.push(p);
+      }
+      h = Math.atan2(w.y - y, w.x - x);
+      x = w.x; y = w.y;
+    }
+    return (expandRes = { route });
+  }
+
   function drawSelectedAircraftRoute(ac) {
     ctx.save();
     const acScreen = worldToScreen(ac.rx, ac.ry);
@@ -5856,9 +5887,12 @@
       const isVeh = SIM.isGroundVehicleUnit(ac.unitType);
       const isAllGround = isVeh || (resolvedDraft.every((w) => w.type === 'ground') && ac.z < 3);
       const env = SIM.getEnvelope(ac);
+      // Yerde önizleme de taksi yollarını izler
+      const pathPts = ac.z <= 2.5 && resolvedDraft.every((w) => w.type !== 'air')
+        ? expandTaxiRoute(ac).route.map(resolveRouteItem).filter(Boolean) : resolvedDraft;
       const draftSpline = SIM.buildFilletPath(
         { x: ac.rx, y: ac.ry, z: ac.z, type: ac.z > 3 ? 'air' : 'ground' },
-        resolvedDraft,
+        pathPts,
         isAllGround,
         env
       );
