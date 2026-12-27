@@ -1328,8 +1328,24 @@
     showToast(`🧭 Rota hazır: ${res.ids.length} nokta, yaklaşık ${res.lengthM} m. Şimdi TAXI verin.`);
   }
 
+  const btnGateTp = document.getElementById('btnGateTp');
+  let gateTpId = null;
+  if (btnGateTp) {
+    document.getElementById('inpGate').addEventListener('input', (e) => {
+      const id = `S${e.target.value.trim().toUpperCase()}`;
+      gateTpId = AIRPORT.WAYPOINT_MAP[id] ? id : null;
+      btnGateTp.hidden = !gateTpId;
+    });
+    btnGateTp.addEventListener('click', () => {
+      if (!gateTpId || !selectedAircraftId) return;
+      sendNet({ type: 'ASSIGN_COMMAND', id: selectedAircraftId, command: 'TELEPORT', route: [gateTpId] });
+      btnGateTp.hidden = true;
+    });
+  }
+
   function selectAircraft(acId) {
     const isNewSelection = selectedAircraftId !== acId;
+    if (isNewSelection && btnGateTp) btnGateTp.hidden = true;
     selectedAircraftId = acId;
     if (isNewSelection) {
       draftRoute = [];
@@ -1709,7 +1725,7 @@
           showToast('Hızlı taksi için önce haritadan varış noktasına tıklayın!', true);
           return;
         }
-        const fr = window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, fastDest);
+        const fr = window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, fastDest, true);
         if (fr.error) { showToast(fr.error, true); return; }
         sendNet({
           type: 'ASSIGN_COMMAND',
@@ -2509,13 +2525,31 @@
     'R03L_F__R21R_TDZ_1'
   ]);
   PATTERN_ZOOM_KEEP_IDS_UPPER.forEach((id) => PATTERN_ZOOM_KEEP_IDS.add(id));
+  let onlyMyStand = true;
+  try { onlyMyStand = localStorage.getItem('baturatc_onlyMyStand') !== '0'; } catch (_) { /* yoksay */ }
+  let allowKey = '', allowSet = null;
+  function apronAllow(sel) {
+    if (!onlyMyStand || !sel || !sel.gate || SIM.isGroundVehicleUnit(sel.unitType)) return null;
+    const key = `${sel.id}|${sel.gate}|${Math.round(sel.x / 20)}|${Math.round(sel.y / 20)}|${sel.z > 2.5}`;
+    if (key === allowKey) return allowSet;
+    allowKey = key;
+    const st = AIRPORT.WAYPOINT_MAP[`S${String(sel.gate).toUpperCase()}`];
+    if (!st) return (allowSet = null);
+    allowSet = new Set([st.id, st.pbId]);
+    if (!(sel.z > 2.5) && window.TAXI_ROUTE) {
+      const r = window.TAXI_ROUTE.findRoute(sel.x, sel.y, sel.headingRad, st.id);
+      if (r.all) r.all.forEach((id) => allowSet.add(id));
+    }
+    return allowSet;
+  }
   // Her karede bir kez hesaplanır: seçili uçak havada mı, zoom patern uzaklığında mı?
   function dotContext() {
     const sel = selectedAircraftId ? renderAcMap.get(selectedAircraftId) : null;
     return {
       airSel: !!(sel && sel.z > 2.5 && !SIM.isGroundVehicleUnit(sel.unitType)),
       pattern: camera.scale <= (cssW || window.innerWidth) / 7000,
-      apronNear: camera.scale >= 0.6
+      apronNear: camera.scale >= 0.6,
+      allow: apronAllow(sel)
     };
   }
   // 5 NM görünümünün zoom değeri (area5 ön ayarıyla aynı); bundan uzakta sarı pist noktaları gizlenir
@@ -2587,6 +2621,7 @@
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return isAirDotCrowded(wp); // patern hava noktaları yalnızca birbirine çok yaklaşınca seyreltilir
     if (wp.type !== 'ground') return false;
+    if (dc.allow && (wp.category === 'stand' || wp.category === 'apron') && !dc.allow.has(wp.id)) return true;
     if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
     // aprona yaklaşınca (apronNear) yalnızca park pozisyonu noktaları da açılır.
@@ -3315,6 +3350,15 @@
   })();
 
   (function initHide03L21R() {
+    const mine = document.getElementById('chkOnlyMyStand');
+    if (mine) {
+      mine.checked = onlyMyStand;
+      mine.addEventListener('change', () => {
+        onlyMyStand = mine.checked;
+        allowKey = '';
+        try { localStorage.setItem('baturatc_onlyMyStand', onlyMyStand ? '1' : '0'); } catch (_) { /* yoksay */ }
+      });
+    }
     const chk = document.getElementById('chkHide03L21R');
     if (!chk) return;
     chk.checked = hide03L21R;

@@ -2996,6 +2996,7 @@
       ac.customSpeedKt = null;
       assignCommandCore(ac, 'FLY', ids.map((id) => circuitAirPt(id, z)));
       ac.joinSide = { d, side };
+      ac.autoLoop = true;
     }
     function startCircuit(ac, touch, full) { // full: OTG (tam iniş)
       const d = isWind03Active() ? 1 : -1; // iniş yönü
@@ -3004,6 +3005,13 @@
       const side = ac.y < 0 ? 'N' : 'S';
       const onFinal = Math.abs(ac.y) < 250 && Math.cos(ac.headingRad) * d > 0.7 && along < 900;
       const onBase = !onFinal && along < -2600 && Math.abs(ac.y) < 1260;
+      const hc = Math.cos(ac.headingRad);
+      if (!touch && Math.abs(ac.y) < 250 && Math.abs(ac.x) < 2600 && Math.abs(hc) > 0.7) {
+        // Meydan üstünde: yön değiştirmeden pist üzerinden pas geç
+        pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
+        joinQuietDownwind(ac, hc > 0 ? 1 : -1, side);
+        return { ok: true, targetLabel: 'PAS GEÇME' };
+      }
       if (!touch && onFinal) {
         pushAlert('pas', ac.callsign, `${ac.callsign} GO AROUND!`);
         joinQuietDownwind(ac, d, side);
@@ -3118,6 +3126,7 @@
 
       if (cmd !== 'TOUCHGO') ac.touchGo = null;
       ac.goAround = null;
+      ac.autoLoop = false;
       ac.joinSide = null;
       ac.extd = false;
 
@@ -4731,7 +4740,7 @@
             ac.waitHold = false;
             ac.targetAirZ = Math.max(90, finalRouteTargetZ || ac.z);
             ac.isLandingPhase = false;
-          } else if (ac.activeCommand === 'FLY' && !env.isVehicle && ac.z > 4 && startPatternLoop(ac, finalRouteWpId, env)) {
+          } else if (ac.activeCommand === 'FLY' && !env.isVehicle && ac.z > 4 && ac.autoLoop && startPatternLoop(ac, finalRouteWpId, env)) {
             // Downwind'de biten rota: uçak aktif piste göre paterni sınırsız dolanır
           } else {
             ac.targetAirZ = Math.max(90, finalRouteTargetZ || ac.z);
@@ -5717,6 +5726,14 @@
           for (const ac of aircraftMap.values()) {
             stepAircraft(ac, dt);
             syncGateToStand(ac);
+            // İnişe gelen uçağın pisti aktif pist yönüne çekilir
+            if (ac.unitType === 'AIRCRAFT' && ac.z > 4 && ac.dest === 'LTAC') {
+              const w03 = isWind03Active();
+              if (/^03/.test(ac.departureRunway || '') !== w03) {
+                const rec = { '03R': '21L', '21L': '03R', '03L': '21R', '21R': '03L' };
+                ac.departureRunway = rec[ac.departureRunway] || (w03 ? '03R' : '21L');
+              }
+            }
           }
           checkAllCollisions(prevPos);
           checkAirAlerts();

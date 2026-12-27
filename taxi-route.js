@@ -70,7 +70,7 @@
   (AIRPORT.GROUND_CHAINS || []).forEach(expandChain);
   EXTRA_CHAINS.forEach(expandChain);
 
-  function dijkstra(from, to) {
+  function dijkstra(from, to, blocked) {
     if (!adj.has(from) || !adj.has(to)) return null;
     const dist = new Map([[from, 0]]);
     const prev = new Map();
@@ -83,7 +83,7 @@
       if (u === to) break;
       done.add(u);
       for (const [v, c] of adj.get(u)) {
-        if (done.has(v)) continue;
+        if (done.has(v) || (blocked && v !== to && blocked(v))) continue;
         const nd = best + c;
         if (nd < (dist.has(v) ? dist.get(v) : Infinity)) { dist.set(v, nd); prev.set(v, u); open.add(v); }
       }
@@ -109,7 +109,7 @@
    * Uçağın (x, y, headingRad) bulunduğu yerden hedef noktaya en kısa taksi rotası.
    * Dönüş: { ids: [...waypointId], lengthM } veya { error: '...' }
    */
-  function findRoute(x, y, headingRad, destId) {
+  function findRoute(x, y, headingRad, destId, fast) {
     if (!adj.has(destId)) return { error: 'Bu nokta taksi ağına bağlı değil (hedef olarak stand, taksi veya pist noktası seçin).' };
     // Uçak bir stand'ın üzerindeyse (≤30 m) rota o stand'dan (pushback noktası üzerinden) başlasın
     let starts = nearestNodes(x, y, 30, 6).filter((n) => MAP[n.id].category === 'stand').slice(0, 1);
@@ -117,8 +117,23 @@
     if (!starts.length) return { error: 'Uçak taksi ağından uzakta; önce bir taksi noktasına ışınlayın.' };
     let best = null;
     const hx = Math.cos(headingRad || 0), hy = Math.sin(headingRad || 0);
+    // Hızlı taksi: AB/AC kullanılmaz; arkada kalan (geçilmiş) noktalara dönülmez
+    const noAbAc = (id) => /K2_MID|B2_MID|AC_DON/.test(id);
+    const passed = (id) => {
+      const dx = MAP[id].x - x, dy = MAP[id].y - y, f = dx * hx + dy * hy;
+      return f < -4 && f > -600 && Math.abs(dx * hy - dy * hx) < 25;
+    };
+    let blocked = null;
+    if (fast) {
+      blocked = noAbAc;
+      if (!(starts[0] && MAP[starts[0].id].category === 'stand')) {
+        const fwd = nearestNodes(x, y, 600, 500).filter((n) => !noAbAc(n.id) && !passed(n.id) && (MAP[n.id].x - x) * hx + (MAP[n.id].y - y) * hy >= -4).slice(0, 4);
+        const strict = (id) => noAbAc(id) || passed(id);
+        if (fwd.some((s) => dijkstra(s.id, destId, strict))) { starts = fwd; blocked = strict; }
+      }
+    }
     for (const s of starts) {
-      const r = dijkstra(s.id, destId);
+      const r = dijkstra(s.id, destId, blocked);
       if (!r) continue;
       const w = MAP[s.id];
       const behind = (w.x - x) * hx + (w.y - y) * hy < -4;
@@ -134,7 +149,7 @@
     // Uçak zaten başlangıç düğümündeyse (≤12 m) onu rotaya katma
     if (out.length > 1 && Math.hypot(MAP[out[0]].x - x, MAP[out[0]].y - y) <= 12) out.shift();
     if (!out.length || (out.length === 1 && Math.hypot(MAP[out[0]].x - x, MAP[out[0]].y - y) <= 12)) return { error: 'Uçak zaten bu noktada.' };
-    return { ids: out, lengthM: Math.round(len) };
+    return { ids: out, all: full, lengthM: Math.round(len) };
   }
 
   return { findRoute, _adj: adj, _chains: EXTRA_CHAINS };
