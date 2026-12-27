@@ -94,6 +94,7 @@
 
   let selectedAircraftId = null;
   let draftRoute = [];
+  const seenAirborne = new Set(); // havada görülmüş uçaklar = inen trafik
   let autoRouteMode = false; // OTO ROTA: sıradaki hedef tıklaması en kısa taksi rotasını çizer
   let hoveredWaypoint = null;
   let hoveredAircraftId = null;
@@ -1726,7 +1727,11 @@
         if (typeof fastDest !== 'string') {
           // Nokta seçilmediyse: inen uçak standına, kalkacak uçak aktif pist başı bekleme noktasına
           const st = AIRPORT.WAYPOINT_MAP[`S${String(ac.gate || '').toUpperCase()}`];
-          if (ac.dest === 'LTAC' && st && Math.hypot(st.x - ac.x, st.y - ac.y) > 30) {
+          const onRwy = Math.abs(ac.y) <= 30 || Math.abs(ac.y + 210) <= 30;
+          const atStand = st && Math.hypot(st.x - ac.x, st.y - ac.y) <= 30;
+          const arriving = !atStand && (onRwy || seenAirborne.has(ac.id) || ac.dest === 'LTAC');
+          if (arriving && !st) { showToast('Önce geçerli bir Stand Number yazın!', true); return; }
+          if (arriving) {
             fastDest = st.id;
           } else {
             const wd = (((Number((serverState.atis || {}).windDir) || 360) % 360) + 360) % 360;
@@ -4996,6 +5001,7 @@
       u._tagAdj = false;
       const isPlane = !SIM.isGroundVehicleUnit(u.unitType);
       const onGnd = (u.z || 0) <= 2.5;
+      if (!onGnd) seenAirborne.add(u.id);
       if (isPlane && onGnd) { tagWasOnGround.add(u.id); tagAirFollow.delete(u.id); }
       else if (isPlane && tagWasOnGround.delete(u.id)) {
         // Teker keser kesmez: bekleme/sabit konum silinir, etiket uçağa yapışır
