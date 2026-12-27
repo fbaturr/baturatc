@@ -169,6 +169,7 @@
   const TAG_HOLD_INBOUND_MS = 5000; // 10 NM -> 5 NM -> downwind/final
   let draggingTag = null;
   const tagWasOnGround = new Set(); // yerde görülen uçaklar
+  const airfieldStick = new Set(); // havada meydana giren uçaklar: inene kadar etiket yapışık
   const tagAirFollow = new Set();   // kalkan uçaklar: etiket uçakla gider
   const gndTagSig = new Map();      // yeni komutta 5 sn sayacı baştan başlar
   let scrubbingReplay = false;
@@ -5008,6 +5009,9 @@
         seenAirborne.add(u.id);
         if (seenGround.has(u.id)) seenDeparted.add(u.id);
       }
+      // Havada meydana giren uçak: tam iniş yapana kadar yapışık (pas geçme / touch and go dahil)
+      if (isPlane && !onGnd && noGoPolyContains(LABEL_NOGO_WORLD, u.rx, u.ry)) airfieldStick.add(u.id);
+      else if (onGnd && !u.touchGo) airfieldStick.delete(u.id);
       if (isPlane && onGnd) { tagWasOnGround.add(u.id); tagAirFollow.delete(u.id); }
       else if (isPlane && tagWasOnGround.delete(u.id)) {
         // Teker keser kesmez: bekleme/sabit konum silinir, etiket uçağa yapışır
@@ -5042,7 +5046,7 @@
       if (freeTagHold.has(u.id)) {
         const nowT = Date.now();
         if (freeTagHold.get(u.id) === null) freeTagHold.set(u.id, nowT);
-        const snapOn = !onGnd ? (tagSnap && (tagAirFollow.has(u.id) || acFlightDir(u) === 'DEP')) : (gndTagSnap && u.speedKt > 0); // yerde yalnızca hareket ederken yapışır
+        const snapOn = !onGnd ? (tagSnap && (airfieldStick.has(u.id) || tagAirFollow.has(u.id) || acFlightDir(u) === 'DEP')) : (gndTagSnap && u.speedKt > 0); // yerde yalnızca hareket ederken yapışır
         const sigNow = tagCmdSig(u);
         if (gndTagSig.has(u.id) && gndTagSig.get(u.id) !== sigNow) freeTagHold.set(u.id, nowT);
         gndTagSig.set(u.id, sigNow);
@@ -5087,6 +5091,13 @@
         orbitLabelAnchor.delete(u.id);
         continue;
       }
+      if (airfieldStick.has(u.id) && !freeTagHold.has(u.id) && !tagHold.has(u.id)) {
+        u._tagAdj = true;
+        const inf = getUnitTagLines(u);
+        labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy: 13, pinned: true });
+        orbitLabelAnchor.delete(u.id);
+        continue;
+      }
       // Yerdeki uçak: etiket apron / taksi yolu / pist alanının dışında (Apron 5 ve 03L: üstte, diğerleri: altta)
       if (isPlane && onGnd && !freeTagHold.has(u.id) && !tagHold.has(u.id) && Math.abs(u.rx) < 2000 && u.ry > -700 && u.ry < 900) {
         const inf = getUnitTagLines(u);
@@ -5096,7 +5107,7 @@
         const dy = worldToScreen(u.rx, edge).sy - pt.sy + (up ? -inf.h - 6 : 6);
         const top = pt.sy + dy;
         if (top > 0 && top + inf.h < H) {
-          u._tagAdj = true;
+          u._tagAdj = false; // meydan dışı etiket: ip çizilir
           labelOffsets.set(u.id, { dx: -inf.w * 0.5, dy, pinned: true });
           orbitLabelAnchor.delete(u.id);
           continue;
@@ -5104,7 +5115,7 @@
         // Kenar ekran dışında (yakın zoom): ekranda görünen, alanın dışındaki en yakın boş yer
         const spot = findLabelSpotOutsideApron(pt.sx, pt.sy, pt.sx - inf.w * 0.5, pt.sy + dy, inf.w, inf.h, W, H);
         if (spot) {
-          u._tagAdj = true;
+          u._tagAdj = false;
           labelOffsets.set(u.id, { dx: spot.x - pt.sx, dy: spot.y - pt.sy, pinned: true });
           orbitLabelAnchor.delete(u.id);
           continue;
@@ -5748,7 +5759,7 @@
         h: info.h,
         pinned: !!off.pinned,
         veh: SIM.isGroundVehicleUnit(ac.unitType),
-        gnd: (ac.z || 0) <= 2.5,
+        gnd: (ac.z || 0) <= 2.5 && !airfieldStick.has(ac.id),
         zone: ac._tagZone || null,
         edge: ac._patEdge || null,
         info
