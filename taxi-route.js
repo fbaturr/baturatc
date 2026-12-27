@@ -132,7 +132,7 @@
     if (onThis(destId)) return null;
     const f = (id) => (MAP[id].x - x) * hx + (MAP[id].y - y) * hy;
     const nodes = [...adj.keys()].filter(onThis);
-    const turnBack = f(destId) < -4 && Math.abs(MAP[destId].y - rwyY) < 190;
+    const turnBack = f(destId) < -4 && Math.abs(MAP[destId].y - rwyY) <= 218;
     const others = traffic.filter((p) => Math.hypot(p[0] - x, p[1] - y) > 20);
     const busy = (ids) => {
       // Pistten paralel taksi yoluna (210 m açığa) kadar olan bölüm
@@ -220,7 +220,11 @@
     // V ara yolu da yalnız elle seçilirse (ya da uçak zaten üzerindeyse) kullanılır
     const isV = (id) => /TWY_V\d/.test(id);
     const onV = isV(destId) || (starts[0] && starts[0].d <= 30 && isV(starts[0].id));
-    const noAbAc = (id) => (!onAbAc && isAbAc(id)) || (!onV && isV(id));
+    // "03L/21R noktalarını gizle" açıkken kuzey pisti ve B-C-D-E-F bağlantıları hiç kullanılmaz (uçak ya da hedef orada değilse)
+    let northOff = true;
+    try { northOff = localStorage.getItem('baturatc_hide03L21R') !== '0'; } catch (_) { /* yoksay */ }
+    const useNorth = !northOff || y < -15 || MAP[destId].y < -15;
+    const noAbAc = (id) => (!onAbAc && isAbAc(id)) || (!onV && isV(id)) || (!useNorth && MAP[id].y < -15);
     const back = backtrack(x, y, hx, hy, destId);
     if (back) return back;
     // Çimden kestirme olmasın: rota yalnız uçağın bulunduğu pist / taksi hattındaki bir düğümden başlar
