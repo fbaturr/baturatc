@@ -130,12 +130,12 @@
   let activeDir = 1;
   function setActive(dir) { activeDir = dir < 0 ? -1 : 1; }
 
-  // Pistteki uçak: geri dönmeden, önündeki ilk boş ara yoldan çıkar
+  // Pistteki uçak pisti en kısa yoldan terk eder; gerekirse 180° dönüp geride kalan ara yoldan çıkar
   function runwayExit(x, y, hx, hy, rwyY, destId, noAbAc) {
     const onThis = (id) => Math.abs(MAP[id].y - rwyY) <= 8;
     if (onThis(destId)) return null;
     const f = (id) => (MAP[id].x - x) * hx + (MAP[id].y - y) * hy;
-    const ahead = [...adj.keys()].filter((id) => onThis(id) && f(id) >= -4).sort((a, b) => f(a) - f(b));
+    const nodes = [...adj.keys()].filter(onThis);
     const others = traffic.filter((p) => Math.hypot(p[0] - x, p[1] - y) > 20);
     const busy = (ids) => {
       // Pistten paralel taksi yoluna (210 m açığa) kadar olan bölüm
@@ -146,20 +146,26 @@
       }
       return false;
     };
-    for (const [checkTraffic, allowSharp] of [[true, false], [true, true], [false, false], [false, true]]) {
-      for (let i = 0; i < ahead.length; i++) {
-        const J = ahead[i];
-        let best = null;
+    // Puan: pistte gidilen yol 3 kat sayılır (pist meşgul kalmasın) + rota + geri dönüş / keskin çıkış payı
+    for (const checkTraffic of [true, false]) {
+      let best = null;
+      for (const J of nodes) {
+        const along = f(J), back = along < -4, dir = back ? -1 : 1;
+        // Uçaktan J'ye kadar pist üzerinde geçilen noktalar
+        const roll = nodes.filter((id) => (back ? f(id) <= -4 && f(id) >= along : f(id) >= -4 && f(id) <= along))
+          .sort((a, b) => dir * (f(a) - f(b)));
         for (const v of adj.get(J).keys()) {
           const dx = MAP[v].x - MAP[J].x, dy = MAP[v].y - MAP[J].y;
-          if (onThis(v) || noAbAc(v) || sharp(hx, hy, dx, dy)) continue;
-          // Pist sonradan yalnız karşıya geçilebilir, üzerinde geri gidilemez
+          if (onThis(v) || noAbAc(v)) continue;
+          // Pist sonradan yalnız karşıya geçilebilir, üzerinde tekrar gidilemez
           const r = dijkstra(v, destId, noAbAc, [dx, dy], (a, b) => onThis(a) && onThis(b));
-          if (!r || (!allowSharp && r.cost >= SHARP_PENALTY) || (checkTraffic && busy([J, ...r.path]))) continue;
-          if (!best || r.cost < best.cost) best = r;
+          if (!r || (checkTraffic && busy([J, ...r.path]))) continue;
+          const score = 3 * Math.abs(along) + Math.hypot(dx, dy) + r.cost +
+            (back ? 300 : 0) + (sharp(dir * hx, dir * hy, dx, dy) ? 400 : 0);
+          if (!best || score < best.score) best = { score, path: roll.concat(r.path) };
         }
-        if (best) return ahead.slice(0, i + 1).concat(best.path);
       }
+      if (best) return best.path;
     }
     return null;
   }
