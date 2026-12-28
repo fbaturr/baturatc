@@ -30,7 +30,7 @@
   #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
   #authPanel table{border-collapse:collapse;width:100%}
   #authPanel td{border-bottom:1px solid #E6DDCE;padding:6px 10px}
-  #authPanel table tr>:nth-child(2),#authPanel table tr>:nth-child(3),#authPanel table tr>:nth-child(4),#authPanel table tr>:nth-child(6){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #authPanel table tr>:nth-child(1),#authPanel table tr>:nth-child(2),#authPanel table tr>:nth-child(3),#authPanel table tr>:nth-child(5),#authPanel table tr>:nth-child(6),#authPanel table tr>:nth-child(7){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   #authPanel button{float:right}
   #authPanel button,.batur-btn{padding:7px 14px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
   #authPanel button:hover,.batur-btn:hover{background:#C7E6E6}
@@ -167,13 +167,15 @@
           };
           const box = document.createElement('div');
           box.id = 'authPanel';
+          // Kullanıcı adı / takma ad kutuları düzenlenebilir kalır ama kopyalanamaz
+          ['copy', 'cut', 'dragstart'].forEach((ev) => box.addEventListener(ev, (e) => { if (e.target.tagName === 'INPUT') e.preventDefault(); }));
           const close = document.createElement('button');
           close.textContent = 'Kapat'; close.onclick = () => box.remove();
           const head = document.createElement('h2');
           head.textContent = `Üye: ${rows.length} · Aktif: ${rows.filter(on).length}`;
           const table = document.createElement('table');
-          [['Durum', 'Saat', 'Onay', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
-            on(r) ? '🟢' : '⚪', when(r), r.onayli === true ? '✔' : 'Onaylanmadı', `${r.ad || ''} ${r.soyad || ''}`, r.email || '',
+          [['Durum', 'Saat', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
+            on(r) ? '🟢' : '⚪', when(r), `${r.ad || ''} ${r.soyad || ''}${r.onayli === true ? '' : ' · Onaylanmadı'}`, r.email || '',
             on(r) ? `${r.sayfa || ''} ${r.oda || ''}` : ''
           ])].forEach((cells) => {
             const tr = table.insertRow();
