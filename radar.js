@@ -3819,12 +3819,38 @@
         b.setAttribute('aria-label', title);
         b.innerHTML = html;
         b.style.cssText = square;
-        b.addEventListener('click', openSolo(page));
+        if (page) b.addEventListener('click', openSolo(page));
         return b;
       };
       const FLOPPY = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h14l4 4v14H3z"/><path fill="#132536" d="M8 3h8v5H8zM7 13h10v8H7z"/><path stroke="currentColor" stroke-width="1" d="M8.5 15.5h7M8.5 17.5h7M8.5 19.5h7"/></svg>';
       keyBtn.before(bar);
-      bar.append(tool('<b>!</b>', 'Uyarılar', 'alerts'), keyBtn, tool(FLOPPY, 'Ayar yedekleme', 'backup'));
+      // ? : kısayolların ne yaptığı (atanmış güncel tuşlarla)
+      const help = document.createElement('div');
+      help.className = 'keybind-list hidden';
+      const helpBtn = tool('<b>?</b>', 'Kısayol yardımı', null);
+      helpBtn.onclick = () => {
+        help.textContent = '';
+        const rows = Object.keys(KEY_ACTIONS).map((a) => [KEY_ACTIONS[a], keyLabel(keyBinds[a])]).concat([
+          ['Seçili uçağın burnunu çevirip durdur', 'W A S D / Oklar'],
+          ['Seçimi bırak', 'Esc'],
+          ['Son rota noktasını sil', 'Backspace'],
+          ['Son komutu geri al', 'Ctrl+Z'],
+          ['Serbest yer noktası ekle', 'Shift+Sol tık']
+        ]);
+        rows.forEach(([name, key]) => {
+          const r = document.createElement('div');
+          r.className = 'keybind-row';
+          const s = document.createElement('span');
+          s.textContent = name;
+          const k = document.createElement('b');
+          k.textContent = key;
+          r.append(s, k);
+          help.appendChild(r);
+        });
+        help.classList.toggle('hidden');
+      };
+      bar.append(tool('<b>!</b>', 'Uyarılar', 'alerts'), helpBtn, keyBtn, tool(FLOPPY, 'Ayar yedekleme', 'backup'));
+      bar.after(help);
     }
     // Panel saydamlığı satırı Ayarlar'da gösterilmez
     const alphaInp = document.getElementById('inpPanelAlpha');

@@ -1495,3 +1495,6 @@ body.phone-land #settingsDrawer { left: 68px; }
 @media (max-width: 1100px) { .cmd-main-grid .cmd-otg { padding: 0; } }
 
 .ac-id-block { display: none !important; }
+
+/* Rota penceresindeki Geri / Temizle kaldırıldı */
+#draftMiniActions { display: none !important; }
