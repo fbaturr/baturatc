@@ -6,31 +6,131 @@
 <title>ATC Terimleri Sözlüğü - Hava Trafik Kontrol | BATURATC</title>
 <meta name="description" content="Hava trafik kontrol (ATC / HTK) terimleri: meydan kontrol, ATC radar, ATIS, QNH, ILS, trafik paterni ve daha fazlası.">
 <link rel="icon" type="image/png" href="icon-192.png">
-<style>body{margin:0 auto;max-width:640px;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;background:#F4EDE1;color:#2F4144}a{color:#2A7F80}dt{font-weight:700;margin-top:16px}dd{margin:0}</style>
+<style>body{margin:0 auto;max-width:640px;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;background:#F4EDE1;color:#2F4144}a{color:#2A7F80}dt{font-weight:700;margin-top:16px}dd{margin:0}input{width:100%;box-sizing:border-box;padding:12px;font:inherit;border:1px solid #D8CCB8;border-radius:10px;background:#FBF8F2;color:inherit}h2{margin-top:28px;border-bottom:1px solid #E6DDCE;font-size:19px}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}nav a{padding:5px 12px;border:1px solid #8CCFCF;border-radius:8px;background:#D9EEEE;text-decoration:none;font-size:13px;font-weight:600}</style>
 </head>
 <body>
 <h1>ATC terimleri sözlüğü</h1>
 <p><a href="./">BATURATC hava trafik kontrol simülasyonunu aç</a></p>
-<dl>
-<dt>ATC / HTK</dt><dd>Hava trafik kontrol (Air Traffic Control): uçakların güvenli ve düzenli hareketini sağlayan hizmet.</dd>
-<dt>Meydan kontrol</dt><dd>Kuleden pisti, taksi yollarını ve meydan çevresindeki trafiği yöneten birim.</dd>
-<dt>Yaklaşma kontrol</dt><dd>Gelen ve giden uçakları meydan çevresindeki hava sahasında sıralayan birim.</dd>
-<dt>ATC radar</dt><dd>Uçakların konumunu ve hareketini kontrolöre gösteren sistem.</dd>
-<dt>ATIS</dt><dd>Meydanın hava durumu ve kullanılan pist bilgisini sürekli yayınlayan kayıtlı yayın.</dd>
-<dt>QNH</dt><dd>Altimetrenin meydanda yükseltiyi göstermesi için ayarlanan basınç değeri.</dd>
-<dt>VFR</dt><dd>Görerek uçuş kuralları.</dd>
-<dt>IFR</dt><dd>Aletli uçuş kuralları.</dd>
-<dt>ILS</dt><dd>Aletli iniş sistemi: piste yaklaşırken yön ve süzülüş bilgisi verir.</dd>
-<dt>Trafik paterni</dt><dd>Pist çevresinde uçulan dikdörtgen biçimli standart rota.</dd>
-<dt>Downwind</dt><dd>Paternde pistin iniş yönüne ters, pistle paralel bacak.</dd>
-<dt>Base</dt><dd>Downwind ile final arasındaki dönüş bacağı.</dd>
-<dt>Final</dt><dd>İniş öncesi pist doğrultusundaki son bacak.</dd>
-<dt>Touch and go</dt><dd>Tekerlek koyup durmadan tekrar kalkış.</dd>
-<dt>Pas geçme (go-around)</dt><dd>İnişten vazgeçip tekrar tırmanma.</dd>
-<dt>Holding</dt><dd>Uçağın belirli bir noktada tur atarak beklemesi.</dd>
-<dt>Taxi</dt><dd>Uçağın yerde kendi gücüyle ilerlemesi.</dd>
-<dt>NM</dt><dd>Deniz mili, 1.852 metre.</dd>
-<dt>Knot (kt)</dt><dd>Saatte bir deniz mili hız.</dd>
-</dl>
+<input id="q" type="search" placeholder="Terim ara" aria-label="Terim ara">
+<nav><a href="#k1">Birimler</a><a href="#k2">Meydan</a><a href="#k3">Uçuş ve patern</a><a href="#k4">Seyrüsefer ve hava</a><a href="#k5">Telsiz</a><a href="#k6">İrtifa ve hız</a><a href="#k7">Acil durum ve güvenlik</a><a href="#k8">Telsiz ifadeleri</a><a href="#k9">Fonetik alfabe</a></nav>
+<section><h2 id="k1">Birimler</h2><dl>
+<div><dt>ATC / HTK</dt><dd>Hava trafik kontrol (Air Traffic Control): uçakların güvenli ve düzenli hareketini sağlayan hizmet.</dd></div>
+<div><dt>Meydan kontrol</dt><dd>Kuleden pisti, taksi yollarını ve meydan çevresindeki trafiği yöneten birim.</dd></div>
+<div><dt>Yaklaşma kontrol</dt><dd>Gelen ve giden uçakları meydan çevresindeki hava sahasında sıralayan birim.</dd></div>
+<div><dt>Yer kontrol (Ground)</dt><dd>Taksi yolları ve apron çevresindeki yer trafiğini yöneten pozisyon.</dd></div>
+<div><dt>Saha kontrol (ACC)</dt><dd>Seyir halindeki uçakları geniş hava sahasında yöneten birim.</dd></div>
+<div><dt>CTR</dt><dd>Meydanı çevreleyen, yerden başlayan kontrollü hava sahası.</dd></div>
+<div><dt>TMA</dt><dd>Meydanların üzerinde yer alan terminal kontrol sahası.</dd></div>
+</dl></section>
+<section><h2 id="k2">Meydan</h2><dl>
+<div><dt>Pist</dt><dd>Uçakların kalkış ve iniş yaptığı şerit.</dd></div>
+<div><dt>Pist eşiği</dt><dd>Pistin inişe ayrılan kısmının başlangıcı.</dd></div>
+<div><dt>Pist numarası</dt><dd>Pistin manyetik yönünün onda biri; örneğin 03, yaklaşık 030 derece.</dd></div>
+<div><dt>Apron</dt><dd>Uçakların park edip yolcu ve yük aldığı alan.</dd></div>
+<div><dt>Taksi yolu</dt><dd>Pist ile apron arasındaki bağlantı yolu.</dd></div>
+<div><dt>Bekleme noktası</dt><dd>Piste girmeden önce izin beklenen yer.</dd></div>
+<div><dt>Taxi</dt><dd>Uçağın yerde kendi gücüyle ilerlemesi.</dd></div>
+</dl></section>
+<section><h2 id="k3">Uçuş ve patern</h2><dl>
+<div><dt>VFR</dt><dd>Görerek uçuş kuralları.</dd></div>
+<div><dt>IFR</dt><dd>Aletli uçuş kuralları.</dd></div>
+<div><dt>Trafik paterni</dt><dd>Pist çevresinde uçulan dikdörtgen biçimli standart rota.</dd></div>
+<div><dt>Downwind</dt><dd>Paternde pistin iniş yönüne ters, pistle paralel bacak.</dd></div>
+<div><dt>Base</dt><dd>Downwind ile final arasındaki dönüş bacağı.</dd></div>
+<div><dt>Final</dt><dd>İniş öncesi pist doğrultusundaki son bacak.</dd></div>
+<div><dt>Touch and go</dt><dd>Tekerlek koyup durmadan tekrar kalkış.</dd></div>
+<div><dt>Pas geçme (go-around)</dt><dd>İnişten vazgeçip tekrar tırmanma.</dd></div>
+<div><dt>Holding</dt><dd>Uçağın belirli bir noktada tur atarak beklemesi.</dd></div>
+<div><dt>Upwind</dt><dd>Kalkıştan sonra pist doğrultusunda, iniş yönüyle aynı yöne uçulan bacak.</dd></div>
+<div><dt>Crosswind</dt><dd>Upwind ile downwind arasındaki dönüş bacağı.</dd></div>
+<div><dt>Orbit</dt><dd>Uçağın bulunduğu yerde 360 derecelik dönüş yapması.</dd></div>
+<div><dt>SID</dt><dd>Aletli kalkış için yayımlanmış standart rota.</dd></div>
+<div><dt>STAR</dt><dd>Aletli varış için yayımlanmış standart rota.</dd></div>
+</dl></section>
+<section><h2 id="k4">Seyrüsefer ve hava</h2><dl>
+<div><dt>ATC radar</dt><dd>Uçakların konumunu ve hareketini kontrolöre gösteren sistem.</dd></div>
+<div><dt>ILS</dt><dd>Aletli iniş sistemi: piste yaklaşırken yön ve süzülüş bilgisi verir.</dd></div>
+<div><dt>ATIS</dt><dd>Meydanın hava durumu ve kullanılan pist bilgisini sürekli yayınlayan kayıtlı yayın.</dd></div>
+<div><dt>QNH</dt><dd>Altimetrenin meydanda yükseltiyi göstermesi için ayarlanan basınç değeri.</dd></div>
+<div><dt>NM</dt><dd>Deniz mili, 1.852 metre.</dd></div>
+<div><dt>Knot (kt)</dt><dd>Saatte bir deniz mili hız.</dd></div>
+<div><dt>Heading</dt><dd>Uçağın burnunun gösterdiği yön, derece olarak.</dd></div>
+<div><dt>VOR</dt><dd>Uçağa istasyona göre yönünü bildiren radyo seyrüsefer yardımcısı.</dd></div>
+<div><dt>DME</dt><dd>İstasyona olan mesafeyi ölçen sistem.</dd></div>
+<div><dt>METAR</dt><dd>Meydanın düzenli hava gözlem raporu.</dd></div>
+<div><dt>TAF</dt><dd>Meydan için hava tahmin raporu.</dd></div>
+<div><dt>Yan rüzgâr</dt><dd>Pist doğrultusuna dik esen rüzgâr bileşeni.</dd></div>
+</dl></section>
+<section><h2 id="k5">Telsiz</h2><dl>
+<div><dt>Çağrı adı</dt><dd>Uçağı telsizde tanımlayan ad veya tescil.</dd></div>
+<div><dt>Squawk</dt><dd>Transpondere girilen dört haneli kod.</dd></div>
+<div><dt>Readback</dt><dd>Pilotun aldığı talimatı doğrulamak için tekrar etmesi.</dd></div>
+<div><dt>Roger</dt><dd>Mesajın alındığını bildirir.</dd></div>
+<div><dt>Wilco</dt><dd>Talimat anlaşıldı, uygulanacak.</dd></div>
+<div><dt>Affirm</dt><dd>Evet.</dd></div>
+<div><dt>Negative</dt><dd>Hayır.</dd></div>
+<div><dt>Standby</dt><dd>Bekle, seni arayacağım.</dd></div>
+<div><dt>Mayday</dt><dd>Acil ve ciddi tehlike çağrısı.</dd></div>
+<div><dt>Pan-pan</dt><dd>Aciliyet bildiren, mayday kadar kritik olmayan çağrı.</dd></div>
+</dl></section>
+<section><h2 id="k6">İrtifa ve hız</h2><dl>
+<div><dt>Altitude</dt><dd>Ortalama deniz seviyesinden yükseklik.</dd></div>
+<div><dt>Height</dt><dd>Belirli bir noktadan, genelde meydandan yükseklik.</dd></div>
+<div><dt>Flight Level (FL)</dt><dd>Standart basınca (1013,25 hPa) göre uçuş seviyesi; FL100 yaklaşık 10.000 ft.</dd></div>
+<div><dt>Feet (ft)</dt><dd>Havacılıkta irtifa birimi, 0,3048 metre.</dd></div>
+<div><dt>IAS</dt><dd>Hız göstergesinde okunan hız.</dd></div>
+<div><dt>Ground speed</dt><dd>Uçağın yere göre hızı.</dd></div>
+</dl></section>
+<section><h2 id="k7">Acil durum ve güvenlik</h2><dl>
+<div><dt>Squawk 7500</dt><dd>Uçağa yasadışı müdahale kodu.</dd></div>
+<div><dt>Squawk 7600</dt><dd>Telsiz arızası kodu.</dd></div>
+<div><dt>Squawk 7700</dt><dd>Acil durum kodu.</dd></div>
+<div><dt>Runway incursion</dt><dd>Pist sahasında izinsiz uçak, araç ya da kişi bulunması.</dd></div>
+<div><dt>Wake turbulence</dt><dd>Uçağın arkasında bıraktığı kanat ucu girdabı.</dd></div>
+<div><dt>Ayırma</dt><dd>Uçaklar arasında korunması gereken en az mesafe.</dd></div>
+</dl></section>
+<section><h2 id="k8">Telsiz ifadeleri</h2><dl>
+<div><dt>Cleared for take-off</dt><dd>Kalkış serbest.</dd></div>
+<div><dt>Cleared to land</dt><dd>İniş serbest.</dd></div>
+<div><dt>Line up and wait</dt><dd>Piste gir ve bekle.</dd></div>
+<div><dt>Hold short</dt><dd>Belirtilen noktanın gerisinde bekle.</dd></div>
+<div><dt>Hold position</dt><dd>Olduğun yerde dur.</dd></div>
+<div><dt>Report final</dt><dd>Finale girince bildir.</dd></div>
+<div><dt>Go around</dt><dd>Pas geç.</dd></div>
+<div><dt>Say again</dt><dd>Tekrar et.</dd></div>
+</dl></section>
+<section><h2 id="k9">Fonetik alfabe</h2><dl>
+<div><dt>A</dt><dd>Alfa</dd></div>
+<div><dt>B</dt><dd>Bravo</dd></div>
+<div><dt>C</dt><dd>Charlie</dd></div>
+<div><dt>D</dt><dd>Delta</dd></div>
+<div><dt>E</dt><dd>Echo</dd></div>
+<div><dt>F</dt><dd>Foxtrot</dd></div>
+<div><dt>G</dt><dd>Golf</dd></div>
+<div><dt>H</dt><dd>Hotel</dd></div>
+<div><dt>I</dt><dd>India</dd></div>
+<div><dt>J</dt><dd>Juliett</dd></div>
+<div><dt>K</dt><dd>Kilo</dd></div>
+<div><dt>L</dt><dd>Lima</dd></div>
+<div><dt>M</dt><dd>Mike</dd></div>
+<div><dt>N</dt><dd>November</dd></div>
+<div><dt>O</dt><dd>Oscar</dd></div>
+<div><dt>P</dt><dd>Papa</dd></div>
+<div><dt>Q</dt><dd>Quebec</dd></div>
+<div><dt>R</dt><dd>Romeo</dd></div>
+<div><dt>S</dt><dd>Sierra</dd></div>
+<div><dt>T</dt><dd>Tango</dd></div>
+<div><dt>U</dt><dd>Uniform</dd></div>
+<div><dt>V</dt><dd>Victor</dd></div>
+<div><dt>W</dt><dd>Whiskey</dd></div>
+<div><dt>X</dt><dd>X-ray</dd></div>
+<div><dt>Y</dt><dd>Yankee</dd></div>
+<div><dt>Z</dt><dd>Zulu</dd></div>
+</dl></section>
+<script>
+var q=document.getElementById('q');
+q.oninput=function(){var k=q.value.toLocaleLowerCase('tr');
+document.querySelectorAll('section').forEach(function(s){var n=0;s.querySelectorAll('dl>div').forEach(function(d){var ok=d.textContent.toLocaleLowerCase('tr').includes(k);d.hidden=!ok;if(ok)n++});s.hidden=!n})};
+</script>
 </body>
 </html>
