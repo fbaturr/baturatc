@@ -1512,3 +1512,14 @@ body.phone-land #settingsDrawer { left: 68px; }
 .cmd-main-grid.in-air .cmd-orbit-r { grid-area: 1 / 5; }
 .cmd-main-grid.in-air .cmd-orbit-l { grid-area: 2 / 5; }
 .cmd-main-grid.in-air .cmd-pas, .cmd-main-grid.in-air .cmd-tag, .cmd-main-grid.in-air .cmd-otg { flex-direction: row; gap: 0; }
+
+/* Yerdeki uçak kısayol yerleşimi: IŞINLA/FLY | TAXI-HIZLI/HOLD | PUSHBACK/LINE UP */
+.cmd-main-grid:not(.in-air) { grid-template-columns: repeat(3, minmax(62px, 1fr)); }
+.cmd-main-grid:not(.in-air) .cmd-pas, .cmd-main-grid:not(.in-air) .cmd-tag, .cmd-main-grid:not(.in-air) .cmd-extd,
+.cmd-main-grid:not(.in-air) .cmd-otg, .cmd-main-grid:not(.in-air) .cmd-orbit-r, .cmd-main-grid:not(.in-air) .cmd-orbit-l { display: none; }
+.cmd-main-grid:not(.in-air) .cmd-tp { grid-area: 1 / 1; }
+.cmd-main-grid:not(.in-air) .cmd-fly { grid-area: 2 / 1; }
+.cmd-main-grid:not(.in-air) .cmd-taxi-split { grid-area: 1 / 2; }
+.cmd-main-grid:not(.in-air) .cmd-hold { grid-area: 2 / 2; }
+.cmd-main-grid:not(.in-air) .cmd-pushback { grid-area: 1 / 3; }
+.cmd-main-grid:not(.in-air) .cmd-lineup { grid-area: 2 / 3; }
