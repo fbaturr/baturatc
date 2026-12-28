@@ -4944,10 +4944,10 @@
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#7e9795' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#ead4c0' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#2f3d3c' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#5c4a3d' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
