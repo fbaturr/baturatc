@@ -1738,6 +1738,10 @@
       if (cmd === 'FASTTAXI') {
         if (!ac || !window.TAXI_ROUTE) return;
         if (ac.z > 0.2) { showToast('Uçak henüz yere inmedi!', true); return; }
+        if (isManualRouteUnit(ac) && draftRoute.length) {
+          sendNet({ type: 'ASSIGN_COMMAND', id: selectedAircraftId, command: 'TAXI', route: draftRoute.slice() });
+          return;
+        }
         const find = (id) => window.TAXI_ROUTE.findRoute(ac.x, ac.y, ac.headingRad, id, true);
         let fastDest = draftRoute[draftRoute.length - 1];
         if (typeof fastDest !== 'string') {
@@ -5887,7 +5891,11 @@
   }
 
   let expandKey = '', expandRes = null;
+  // Follow Me, itfaiye, ambulans, pushback, insan, tır ve helikopter: yalnızca elle seçilen noktalar
+  const isManualRouteUnit = (ac) => !!ac && (ac.isHeli || SIM.isGroundVehicleUnit(ac.unitType));
+
   function expandTaxiRoute(ac) {
+    if (isManualRouteUnit(ac)) return { route: draftRoute.slice() };
     const key = `${ac.id}|${(serverState.aircraft || []).map((a) => `${Math.round(a.x / 20)},${Math.round(a.y / 20)}`).join(';')}|${Math.round(ac.x / 5)}|${Math.round(ac.y / 5)}|${JSON.stringify(draftRoute)}`;
     if (key === expandKey) return expandRes;
     expandKey = key;
