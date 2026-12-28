@@ -30,7 +30,7 @@
   #authPanel{position:fixed;inset:5%;z-index:60;overflow:auto;background:#FBF8F2;color:#2F4144;border:1px solid #D8CCB8;border-radius:14px;padding:18px;box-shadow:0 18px 44px rgba(86,110,112,.3)}
   #authPanel table{border-collapse:collapse;width:100%}
   #authPanel td{border-bottom:1px solid #E6DDCE;padding:6px 10px}
-  #authPanel table tr>:nth-child(6){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #authPanel table tr>:nth-child(2),#authPanel table tr>:nth-child(3),#authPanel table tr>:nth-child(4),#authPanel table tr>:nth-child(6){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   #authPanel button{float:right}
   #authPanel button,.batur-btn{padding:7px 14px;border-radius:8px;border:1px solid #8CCFCF;background:#D9EEEE;color:#1F6B6E;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
   #authPanel button:hover,.batur-btn:hover{background:#C7E6E6}
