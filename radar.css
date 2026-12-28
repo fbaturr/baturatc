@@ -1498,3 +1498,17 @@ body.phone-land #settingsDrawer { left: 68px; }
 
 /* Rota penceresindeki Geri / Temizle kaldırıldı */
 #draftMiniActions { display: none !important; }
+
+/* Havadaki uçak kısayol yerleşimi: EXTD | IŞINLA/FLY | OTG/HOLD | PAS/TAG | SAĞA/SOLA ORBİT */
+.cmd-main-grid.in-air { grid-template-columns: 19px repeat(4, minmax(62px, 1fr)); }
+.cmd-main-grid.in-air .cmd-taxi-split, .cmd-main-grid.in-air .cmd-pushback, .cmd-main-grid.in-air .cmd-lineup { display: none !important; }
+.cmd-main-grid.in-air .cmd-extd { grid-area: 1 / 1 / 3 / 2; }
+.cmd-main-grid.in-air .cmd-tp { grid-area: 1 / 2; }
+.cmd-main-grid.in-air .cmd-fly { grid-area: 2 / 2; }
+.cmd-main-grid.in-air .cmd-otg { grid-area: 1 / 3; }
+.cmd-main-grid.in-air .cmd-hold { grid-area: 2 / 3; }
+.cmd-main-grid.in-air .cmd-pas { grid-area: 1 / 4; }
+.cmd-main-grid.in-air .cmd-tag { grid-area: 2 / 4; }
+.cmd-main-grid.in-air .cmd-orbit-r { grid-area: 1 / 5; }
+.cmd-main-grid.in-air .cmd-orbit-l { grid-area: 2 / 5; }
+.cmd-main-grid.in-air .cmd-pas, .cmd-main-grid.in-air .cmd-tag, .cmd-main-grid.in-air .cmd-otg { flex-direction: row; gap: 0; }

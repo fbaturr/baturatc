@@ -1528,6 +1528,7 @@
 
     // Havada yer komutları, yerde hava komutları gizli
     const inAir = !isVeh && ac.z > 2.5;
+    document.querySelector('.cmd-main-grid').classList.toggle('in-air', inAir);
     document.querySelectorAll('.cmd-btn[data-cmd]').forEach((btn) => {
       const c = btn.dataset.cmd;
       const hide = inAir ? ['TAXI', 'FASTTAXI', 'PUSHBACK', 'LINEUP'].includes(c)
