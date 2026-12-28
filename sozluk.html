@@ -6,13 +6,43 @@
 <title>ATC Terimleri Sözlüğü - Hava Trafik Kontrol | BATURATC</title>
 <meta name="description" content="Hava trafik kontrol (ATC / HTK) terimleri: meydan kontrol, ATC radar, ATIS, QNH, ILS, trafik paterni ve daha fazlası.">
 <link rel="icon" type="image/png" href="icon-192.png">
-<style>body{margin:0 auto;max-width:640px;padding:28px 18px;font:16px/1.6 system-ui,sans-serif;background:#F4EDE1;color:#2F4144}a{color:#2A7F80}dt{font-weight:700;margin-top:16px}dd{margin:0}input{width:100%;box-sizing:border-box;padding:12px;font:inherit;border:1px solid #D8CCB8;border-radius:10px;background:#FBF8F2;color:inherit}h2{margin-top:28px;border-bottom:1px solid #E6DDCE;font-size:19px}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}nav a{padding:5px 12px;border:1px solid #8CCFCF;border-radius:8px;background:#D9EEEE;text-decoration:none;font-size:13px;font-weight:600}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#F4EDE1;--glow:#FCF8F0;--panel:#FBF8F2;--line:#E6DDCE;--strong:#D8CCB8;--text:#2F4144;--soft:#566E70;--accent:#2A7F80}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:var(--bg);scroll-behavior:smooth}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% -10%,var(--glow),var(--bg) 70%) fixed;color:var(--text);font:14px/1.5 'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;padding:24px 18px}
+main{max-width:1280px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:32px;box-shadow:0 18px 44px rgba(86,110,112,.13)}
+a{color:var(--accent);font-weight:600;text-decoration:none}
+a:hover{text-decoration:underline}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(22px,3vw,30px);font-weight:600}
+input{width:min(320px,100%);padding:10px 12px;font:inherit;border:1px solid var(--strong);border-radius:10px;background:var(--panel);color:inherit}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;padding:12px 0;border-block:1px solid var(--line)}
+.list{columns:3 300px;column-gap:36px;margin-top:8px}
+h2{font-size:16px;font-weight:600;margin-top:22px;padding-bottom:4px;border-bottom:1px solid var(--line);break-after:avoid}
+dl>div{margin-top:10px;break-inside:avoid}
+dt{font-weight:600}
+dd{color:var(--soft)}
+#abc{width:min(420px,100%);margin:32px 0 0 auto;padding:4px 18px 16px;border:1px solid var(--strong);border-radius:14px}
+#abc h2{margin-top:10px}
+#abc dl{columns:3;column-gap:16px}
+#abc dl>div{display:flex;gap:8px;margin:0;padding-top:6px}
+#abc dt{width:14px}
+</style>
 </head>
 <body>
+<main>
+<header>
+<div>
 <h1>ATC terimleri sözlüğü</h1>
 <p><a href="./">BATURATC hava trafik kontrol simülasyonunu aç</a></p>
+</div>
 <input id="q" type="search" placeholder="Terim ara" aria-label="Terim ara">
-<nav><a href="#k1">Birimler</a><a href="#k2">Meydan</a><a href="#k3">Uçuş ve patern</a><a href="#k4">Seyrüsefer ve hava</a><a href="#k5">Telsiz</a><a href="#k6">İrtifa ve hız</a><a href="#k7">Acil durum ve güvenlik</a><a href="#k8">Telsiz ifadeleri</a><a href="#k9">Fonetik alfabe</a></nav>
+</header>
+<nav><a href="#k1">Birimler</a><a href="#k2">Meydan</a><a href="#k3">Uçuş ve patern</a><a href="#k4">Seyrüsefer ve hava</a><a href="#k5">Telsiz</a><a href="#k6">İrtifa ve hız</a><a href="#k7">Acil durum ve güvenlik</a><a href="#k8">Telsiz ifadeleri</a></nav>
+<div class="list">
 <section><h2 id="k1">Birimler</h2><dl>
 <div><dt>ATC / HTK</dt><dd>Hava trafik kontrol (Air Traffic Control): uçakların güvenli ve düzenli hareketini sağlayan hizmet.</dd></div>
 <div><dt>Meydan kontrol</dt><dd>Kuleden pisti, taksi yollarını ve meydan çevresindeki trafiği yöneten birim.</dd></div>
@@ -99,7 +129,8 @@
 <div><dt>Go around</dt><dd>Pas geç.</dd></div>
 <div><dt>Say again</dt><dd>Tekrar et.</dd></div>
 </dl></section>
-<section><h2 id="k9">Fonetik alfabe</h2><dl>
+</div>
+<section id="abc"><h2 id="k9">Fonetik alfabe</h2><dl>
 <div><dt>A</dt><dd>Alfa</dd></div>
 <div><dt>B</dt><dd>Bravo</dd></div>
 <div><dt>C</dt><dd>Charlie</dd></div>
@@ -127,6 +158,7 @@
 <div><dt>Y</dt><dd>Yankee</dd></div>
 <div><dt>Z</dt><dd>Zulu</dd></div>
 </dl></section>
+</main>
 <script>
 var q=document.getElementById('q');
 q.oninput=function(){var k=q.value.toLocaleLowerCase('tr');
