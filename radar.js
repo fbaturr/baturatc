@@ -1526,6 +1526,15 @@
       if (taxiSplitBox) taxiSplitBox.classList.toggle('fast-off', !showFast);
     }
 
+    // Havada yer komutları, yerde hava komutları gizli
+    const inAir = !isVeh && ac.z > 2.5;
+    document.querySelectorAll('.cmd-btn[data-cmd]').forEach((btn) => {
+      const c = btn.dataset.cmd;
+      const hide = inAir ? ['TAXI', 'FASTTAXI', 'PUSHBACK', 'LINEUP'].includes(c)
+        : ['GOAROUND', 'TOUCHGO', 'EXTEND', 'OTG', 'ORBIT_R', 'ORBIT_L'].includes(c);
+      btn.style.visibility = hide ? 'hidden' : '';
+    });
+
     document.querySelectorAll('.strip-cat-btn[data-strip-cat]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.stripCat === (ac.stripCategory || ''));
     });
@@ -1791,7 +1800,22 @@
         return;
       }
 
-      // HOLD her zaman dur/devam: seçili rota noktaları gönderilmez
+      // HOLD + seçili nokta: o noktaya git ve orada dur (yerde taksi zaten rota sonunda durur)
+      if (cmd === 'HOLD' && draftRoute.length && ac) {
+        const onGround = ac.z <= 2.5;
+        let route = draftRoute.slice();
+        if (onGround) {
+          const ex = expandTaxiRoute(ac);
+          if (ex.error) { showToast(ex.error, true); return; }
+          route = ex.route;
+        } else {
+          route = expandAirRoute(ac);
+        }
+        sendNet({ type: 'ASSIGN_COMMAND', id: selectedAircraftId, command: onGround ? 'TAXI' : 'FLY', route, holdAtEnd: !onGround });
+        return;
+      }
+
+      // Noktasız HOLD: dur/devam
       let routeToSend = cmd === 'HOLD' ? [] : draftRoute.slice();
       if (routeToSend.length === 0 && ac && (cmd === 'TAXI' || cmd === 'FLY') && ac.activeRoute && ac.routeIndex < ac.activeRoute.length) {
         routeToSend = ac.activeRoute.slice(ac.routeIndex);
@@ -3065,7 +3089,7 @@
       const keyCmd = Object.keys(CMD_KEY_ACTION).find((c) => matchKey(e, CMD_KEY_ACTION[c]));
       if (keyCmd) {
         const btn = document.querySelector('.cmd-btn[data-cmd="' + keyCmd + '"]');
-        if (btn && !btn.disabled && btn.offsetParent !== null) {
+        if (btn && !btn.disabled && btn.offsetParent !== null && btn.style.visibility !== 'hidden') {
           e.preventDefault();
           btn.click();
         }

@@ -4041,6 +4041,13 @@
         return;
       }
 
+      // HOLD + seçili nokta: noktaya varınca orada dur (HOLD/CONTINUE ile devam)
+      if (ac.stopAt && !ac.paused && Math.hypot(ac.x - ac.stopAt.x, ac.y - ac.stopAt.y) <= Math.max(25, ac.speedKt * KT_TO_MPS * dt * 2)) {
+        ac.paused = true;
+        ac.pausedSpeedKt = ac.speedKt;
+        ac.stopAt = null;
+      }
+
       // Hız çubuğu 0: uçak olduğu yerde anında durur
       if (ac.paused || ac.manualStop || ac.customSpeedKt === 0) {
         ac.speedKt = 0;
@@ -5015,7 +5022,7 @@
       }
       // Havada 4 uçak: 10 NM dışındaki kuzey, güney, batı, doğu noktalarında orbit
       [['N_11NM', Math.PI / 2], ['S_11NM', -Math.PI / 2], ['W_03R_10NM', 0], ['E_21L_10NM', Math.PI]].forEach(([waypointId, headingRad]) => {
-        const dac = spawn({ rules: 'IFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
+        const dac = spawn({ rules: 'VFR', origin: arrivalOrigin[waypointId], dest: 'LTAC', waypointId, headingRad });
         assignCommandCore(dac, 'ORBIT_R', []);
         if (dac.orbitCenter) dac.orbitCenter.noAlert = true; // varsayılan 10 NM orbitleri için bitiş uyarısı verme
       });
@@ -5249,7 +5256,7 @@
           const rad = { UP: -Math.PI / 2, DOWN: Math.PI / 2, LEFT: Math.PI, RIGHT: 0 }[msg.dir];
           if (!ac || ac.crashed || rad === undefined) return { ok: false };
           Object.assign(ac, {
-            activeCommand: 'IDLE', activeRoute: [], routeIndex: 0, spline: null, splineS: 0, aligningToSpline: false,
+            activeCommand: 'IDLE', stopAt: null, activeRoute: [], routeIndex: 0, spline: null, splineS: 0, aligningToSpline: false,
             isLandingPhase: false, landingSettleActive: false, orbitCenter: null, holdAnchor: null, touchGo: null, goAround: null, joinSide: null, lastDownwind: null,
             linedUpRunway: null, lineupTargetRunway: null, lineupFinalHeading: null, lastActionState: null,
             axisArrival: null, axisFive: null, fiveTimer: null, waitHold: false, paused: false,
@@ -5313,6 +5320,8 @@
           ac.manualStop = false;
           const res = assignCommand(ac, rawCmd, msg.route);
           if (!res.ok) return { ok: false, reply: { type: 'COMMAND_ERROR', id: ac.id, message: res.error } };
+          const stopWp = msg.holdAtEnd && ac.activeRoute && ac.activeRoute[ac.activeRoute.length - 1];
+          ac.stopAt = stopWp ? { x: stopWp.x, y: stopWp.y } : null;
           commandUndoStack.push({ id: ac.id, snap: undoSnap });
           if (commandUndoStack.length > 30) commandUndoStack.shift();
           if (rawCmd !== 'TELEPORT' && rawCmd !== 'TELEPORT_RESUME') {
