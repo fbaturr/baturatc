@@ -763,7 +763,7 @@
       b.classList.toggle('active', !msg.simPaused && Number(b.dataset.speed) === msg.simSpeed);
     });
     const spdInp = document.getElementById('inpSimSpeed');
-    if (!spdInp.matches(':active')) spdInp.value = String(Math.max(1, msg.simSpeed));
+    if (!spdInp.matches(':active')) spdInp.value = String(Math.max(2, msg.simSpeed));
     document.getElementById('lblSimSpeed').textContent = `${msg.simSpeed}x`;
     if (typeof msg.autoTaxiYield === 'boolean') {
       if (!autoStopSynced) {
@@ -2905,14 +2905,14 @@
 
   // ---------- TUŞ ATAMA ----------
   const KEY_ACTIONS = {
-    pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed3: 'Hız 3x', speed4: 'Hız 4x', speed5: 'Hız 5x',
-    speed6: 'Hız 6x', speed7: 'Hız 7x', speed8: 'Hız 8x', speed9: 'Hız 9x',
+    pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x', 
+    speed6: 'Hız 6x', speed8: 'Hız 8x', 
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
     pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
-    pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed3: 'Digit3', speed4: 'Digit4', speed5: 'Digit5',
-    speed6: 'Digit6', speed7: 'Digit7', speed8: 'Digit8', speed9: 'Digit9',
+    pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4', 
+    speed6: 'Digit6', speed8: 'Digit8', 
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
     undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
@@ -3060,10 +3060,10 @@
       // SPACE: simülasyonu duraklat / devam ettir
       e.preventDefault();
       document.getElementById('btnPause').click();
-    } else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && [1, 2, 3, 4, 5, 6, 7, 8, 9].some((n) => matchKey(e, 'speed' + n))) {
-      // 1–9: simülasyon hızı
+    } else if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && [1, 2, 4, 6, 8].some((n) => matchKey(e, 'speed' + n))) {
+      // 1, 2, 4, 6, 8: simülasyon hızı
       e.preventDefault();
-      setSimSpeed([1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => matchKey(e, 'speed' + n)));
+      setSimSpeed([1, 2, 4, 6, 8].find((n) => matchKey(e, 'speed' + n)));
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === 'KeyZ') {
       // CTRL+Z: verilen son komutu geri al
       e.preventDefault();

@@ -1467,8 +1467,8 @@ body.phone-land #phRail .sim-speed-group { display: contents; }
 body.phone-land #phRail .sim-speed-group > span { display: none !important; }
 body.phone-land #phTrack { order: 1; }
 body.phone-land #lblSimSpeed { order: 2; color: #e2edf7; font-size: 7px !important; }
-body.phone-land #phRail [data-speed="0.5"] { order: 3; }
-body.phone-land #phRail [data-speed="0.25"] { order: 4; }
+body.phone-land #phRail [data-speed="0.5"] { order: 4; }
+body.phone-land #phRail [data-speed="1"] { order: 3; }
 body.phone-land #btnPause { order: 5; }
 body.phone-land #phRail .spd-btn { flex: 0 0 auto; width: 24px; min-width: 0; height: 14px; padding: 0; font-size: 7px; }
 body.phone-land #linkOpenTower { order: 6; flex: 0 0 auto; width: 24px; height: 17px; justify-content: center; padding: 0;

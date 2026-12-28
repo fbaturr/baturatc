@@ -5512,7 +5512,7 @@
 
         case 'SIM_CONTROL': {
           if (typeof msg.simSpeed === 'number') {
-            simSpeed = Math.max(0.25, Math.min(9, msg.simSpeed));
+            simSpeed = Math.max(0.25, Math.min(10, msg.simSpeed));
           }
           if (typeof msg.simPaused === 'boolean') {
             simPaused = msg.simPaused;
