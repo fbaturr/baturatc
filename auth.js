@@ -155,7 +155,15 @@
           const rows = (await db.collection('users').get()).docs.map((d) => Object.assign({ uid: d.id }, d.data()));
           (await db.collection('nicks').get()).forEach((d) => { nicks[d.id] = d.data().takma; unames[d.id] = d.data().ad; });
           const on = (r) => r.sonGorulme && Date.now() - r.sonGorulme.toMillis() < 150000;
-          rows.sort((a, b) => on(b) - on(a));
+          const seen = (r) => r.sonGorulme ? r.sonGorulme.toMillis() : 0;
+          rows.sort((a, b) => seen(b) - seen(a));
+          // Bugünse yalnızca saat, değilse tarih + saat
+          const when = (r) => {
+            if (!r.sonGorulme) return '—';
+            const d = r.sonGorulme.toDate();
+            const saat = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            return d.toDateString() === new Date().toDateString() ? saat : `${d.toLocaleDateString('tr-TR')} ${saat}`;
+          };
           const box = document.createElement('div');
           box.id = 'authPanel';
           const close = document.createElement('button');
@@ -163,9 +171,8 @@
           const head = document.createElement('h2');
           head.textContent = `Üye: ${rows.length} · Aktif: ${rows.filter(on).length}`;
           const table = document.createElement('table');
-          [['Durum', 'Onay', 'İsim', 'E-posta', 'Sayfa / oda'], ...rows.map((r) => [
-            on(r) ? '🟢' : '⚪', r.onayli === true ? '✔' : 'Onaylanmadı', `${r.ad || ''} ${r.soyad || ''}`, r.email || '',
-            on(r) ? `${r.sayfa || ''} ${r.oda || ''}` : ''
+          [['Durum', 'Saat', 'Onay', 'İsim', 'E-posta'], ...rows.map((r) => [
+            on(r) ? '🟢' : '⚪', when(r), r.onayli === true ? '✔' : 'Onaylanmadı', `${r.ad || ''} ${r.soyad || ''}`, r.email || ''
           ])].forEach((cells) => {
             const tr = table.insertRow();
             cells.forEach((c) => { tr.insertCell().textContent = c; });
