@@ -4944,10 +4944,10 @@
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#e8ff00' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#7e9795' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#4d5200' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#2f3d3c' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
@@ -5865,7 +5865,7 @@
   function drawFaintRoute(ac) {
     if (!ac || ac.crashed) return;
     const cmd = ac.activeCommand;
-    const col = cmd === 'PUSHBACK' ? '#fb923c' : cmd === 'LINEUP' ? '#38bdf8' : cmd === 'TAXI' ? '#eab308' : '#22c55e';
+    const col = routeColor(ac);
     ctx.save();
     ctx.globalAlpha = 1;
     if (ac.splinePreview && ac.splinePreview.length > 1) {
@@ -5885,7 +5885,7 @@
           ctx.lineTo(p.sx, p.sy);
         });
         ctx.strokeStyle = col;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 0.93;
         ctx.stroke();
         const last = rest[rest.length - 1];
         const lp = worldToScreen(last[0], last[1]);
@@ -5899,7 +5899,7 @@
         ctx.fillText(String(ac.callsign || '') + ' ' + String(cmd || ''), lp.sx + 6, lp.sy - 5);
       }
     } else if ((cmd === 'ORBIT_L' || cmd === 'ORBIT_R' || cmd === 'ORBIT') && ac.orbitCenter) {
-      drawOrbitRing(ac, 1.2);
+      drawOrbitRing(ac, 0.8);
     }
     ctx.restore();
   }
@@ -5925,7 +5925,7 @@
       ctx.beginPath();
       ctx.arc(c.sx, c.sy, R, a0, a0 + dir * remaining, dir === -1);
       ctx.setLineDash([6, 5]);
-      ctx.strokeStyle = '#60a5fa';
+      ctx.strokeStyle = routeColor(ac);
       ctx.lineWidth = lineW;
       ctx.stroke();
       ctx.setLineDash([]);
@@ -6106,11 +6106,11 @@
         const p = worldToScreen(wx, wy);
         ctx.lineTo(p.sx, p.sy);
       });
-      ctx.strokeStyle = ac.activeCommand === 'PUSHBACK' ? '#fb923c' : ac.activeCommand === 'LINEUP' ? '#38bdf8' : ac.activeCommand === 'TAXI' ? '#eab308' : '#22c55e';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = routeColor(ac);
+      ctx.lineWidth = 1.67;
       ctx.stroke();
     } else if ((ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && ac.orbitCenter) {
-      drawOrbitRing(ac, 2);
+      drawOrbitRing(ac, 1.33);
     }
     ctx.restore();
   }
@@ -6505,6 +6505,12 @@
     if (!t) return null;
     const fixed = { TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
     return fixed[t] || shortcutColors(t, { bg: null }).bg || null;
+  }
+  // Uçuş izi rengi: süren talimatın kısayol düğmesiyle aynı
+  function routeColor(a) {
+    const t = a.extd ? 'EXTEND' : a.cmdTag || a.activeCommand;
+    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
+    return fixed[t] || shortcutColors(t, { bd: '#22c55e' }).bd;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
   function drawExtdLines() {
