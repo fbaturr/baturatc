@@ -1573,3 +1573,10 @@ body.phone-land #settingsDrawer { left: 68px; }
   /* Orbit yazıları iki satır: düğme boyutu değişmeden sığar */
   #aircraftPanel .cmd-main-grid .cmd-orbit-r, #aircraftPanel .cmd-main-grid .cmd-orbit-l { white-space: normal; line-height: 1; text-overflow: clip; }
 }
+
+/* Kaydırma çubukları: ince ve sade */
+#inpSimSpeed, #inpSpeedSlider { -webkit-appearance: none; appearance: none; background: transparent; height: 14px; cursor: pointer; accent-color: #8aa4bd; }
+#inpSimSpeed::-webkit-slider-runnable-track, #inpSpeedSlider::-webkit-slider-runnable-track { height: 2px; background: #3b5368; border-radius: 0; }
+#inpSimSpeed::-webkit-slider-thumb, #inpSpeedSlider::-webkit-slider-thumb { -webkit-appearance: none; width: 5px; height: 12px; margin-top: -5px; background: #cbd8e4; border: 0; border-radius: 1px; }
+#inpSimSpeed::-moz-range-track, #inpSpeedSlider::-moz-range-track { height: 2px; background: #3b5368; }
+#inpSimSpeed::-moz-range-thumb, #inpSpeedSlider::-moz-range-thumb { width: 5px; height: 12px; background: #cbd8e4; border: 0; border-radius: 1px; }
