@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <script src="pwa.js?v=20261231" defer></script>
-  <link rel="stylesheet" href="radar.css?v=20261437" />
+  <link rel="stylesheet" href="radar.css?v=20261438" />
 <style>
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
@@ -131,11 +131,12 @@
 
     <!-- BOTTOM-CENTER SELECTED AIRCRAFT / VEHICLE CONTROL BAR -->
     <section id="aircraftPanel" class="aircraft-panel hidden" aria-label="Seçili Unsur Yönetim Paneli">
-      <button type="button" class="strip-fold-btn ac-fold-arrow" id="btnToggleEvents" title="Olay saatlerini aç / kapat" aria-controls="acEvents" aria-expanded="false">‹</button>
-      <div class="ac-events hidden" id="acEvents"><div class="ev-row"><span>AIRBORNE</span><b data-ev="air"></b></div><div class="ev-row"><span>ON THE GROUND</span><b data-ev="ground"></b></div><div class="ev-row"><span>OUT OF CONTROL</span><b data-ev="ooc"></b></div><div class="ev-row"><span>PASS</span><b data-ev="pas"></b></div></div>
+      <div class="ac-left">
       <div class="atc-toggle-col off" id="atcToggleCol">
         <button type="button" class="atc-toggle" data-atc="APP" aria-pressed="false" aria-label="APP"><span>A</span><span>P</span><span>P</span></button>
         <button type="button" class="atc-toggle" data-atc="FIC" aria-pressed="false" aria-label="FIC"><span>F</span><span>I</span><span>C</span></button>
+      </div>
+      <div class="ac-events" id="acEvents"><div class="ev-row"><span>AIRBORNE</span><b data-ev="air"></b></div><div class="ev-row"><span>ON THE GROUND</span><b data-ev="ground"></b></div><div class="ev-row"><span>OUT OF CONTROL</span><b data-ev="ooc"></b></div><div class="ev-row"><span>PASS</span><b data-ev="pas"></b></div></div>
       </div>
 
       <!-- FLIGHT STRIP INFO FIELDS (5 sütun x 2 satır) -->
@@ -587,6 +588,6 @@
 
   <script src="engine.js?v=20261452"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261465"></script>
+  <script src="radar.js?v=20261466"></script>
 </body>
 </html>

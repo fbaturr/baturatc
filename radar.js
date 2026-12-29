@@ -310,12 +310,6 @@
   const acEventTimes = new Map(); // id -> { air, ground, ooc, pas }
   const rwyEntry = new Map(); // id -> pist üstüne girdiği an (null: pist üstünde değil)
   const acEvents = document.getElementById('acEvents');
-  const btnToggleEvents = document.getElementById('btnToggleEvents');
-  btnToggleEvents.addEventListener('click', () => {
-    const open = !acEvents.classList.toggle('hidden');
-    btnToggleEvents.textContent = open ? '›' : '‹';
-    btnToggleEvents.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
   function nowHm() {
     const z = serverState && serverState.zTime;
     return z && z.hhmm ? String(z.hhmm).replace(':', '.') : '';

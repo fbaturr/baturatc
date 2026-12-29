@@ -2007,18 +2007,6 @@
       worldLightsBuilder.addBox(x, 0.45, rwy.y - hw, 1.1, 0.7, 1.1, [1.0, 0.96, 0.84, 1]);
       worldLightsBuilder.addBox(x, 0.45, rwy.y + hw, 1.1, 0.7, 1.1, [1.0, 0.96, 0.84, 1]);
     }
-    for (let z = rwy.y - hw + 2; z <= rwy.y + hw - 2; z += 4.5) {
-      worldLightsBuilder.addBox(rwy.xStart + 2, 0.45, z, 1.2, 0.6, 1.2, [0.15, 0.95, 0.35, 1]);
-      worldLightsBuilder.addBox(rwy.xEnd - 2, 0.45, z, 1.2, 0.6, 1.2, [0.15, 0.95, 0.35, 1]);
-    }
-    // Eşik ışık çizgisi: kuleden uçağın eşiği geçtiği anlaşılsın
-    [rwy.xStart + 2, rwy.xEnd - 2].forEach((x) => {
-      const green = [0.1, 1.0, 0.35, 1];
-      worldLightsBuilder.addBox(x, 0.5, rwy.y, 5, 0.6, rwy.width + 36, green); // boydan boya çizgi, pist dışına 18 m taşar
-      [-1, 1].forEach((side) => [8, 13, 18].forEach((off) => {
-        worldLightsBuilder.addBox(x, 1.6, rwy.y + side * (rwy.width * 0.5 + off), 2.4, 2.4, 2.4, green);
-      }));
-    });
     const papiZ = rwy.y - hw - 12;
     [0, 4, 8, 12].forEach((off, idx) => {
       const col = idx < 2 ? [1.0, 0.98, 0.92, 1] : [1.0, 0.16, 0.16, 1];
@@ -2030,6 +2018,24 @@
       worldLightsBuilder.addBox(rwy.xEnd + d, 0.7, rwy.y, 1.2, 0.7, 9, [1.0, 0.95, 0.80, 1]);
     }
   });
+
+  // Eşik ışıkları: pist boşken yeşil, meşgulken kırmızı
+  const thresholdLights = AIRPORT.RUNWAYS.map((rwy) => {
+    const build = (col) => {
+      const mb = new MeshBuilder();
+      const hw = rwy.width * 0.5 + 1.5;
+      [rwy.xStart + 2, rwy.xEnd - 2].forEach((x) => {
+        for (let z = rwy.y - hw + 2; z <= rwy.y + hw - 2; z += 4.5) mb.addBox(x, 0.45, z, 1.2, 0.6, 1.2, col);
+        mb.addBox(x, 0.5, rwy.y, 5, 0.6, rwy.width + 36, col);
+        [-1, 1].forEach((side) => [8, 13, 18].forEach((off) => mb.addBox(x, 1.6, rwy.y + side * (rwy.width * 0.5 + off), 2.4, 2.4, 2.4, col)));
+      });
+      return mb.upload();
+    };
+    return { rwy, free: build([0.1, 1.0, 0.35, 1]), busy: build([1.0, 0.1, 0.1, 1]) };
+  });
+  // Pist meşgul: eşikler arasında, yerde ya da 40 m altında bir araç/uçak var
+  const isRunwayBusy = (rwy) => Array.from(acRenderMap.values()).some((a) =>
+    Math.abs(a.ry - rwy.y) <= 30 && a.rx >= rwy.xStart - 30 && a.rx <= rwy.xEnd + 30 && a.rz < 40);
 
   // --- TERMINAL BUILDINGS, ELEVATED 3D PASSENGER JETBRIDGES (Clearance for buses underneath!) & FLOODLIGHTS ---
   // Modern terminal mimarisi: dalgalı koyu metal çatı, sıcak ışıklı yüksek cam cephe, oval ışıklıklar
@@ -4028,6 +4034,7 @@
       // 1. Static Buildings, Jetbridges, Floodlight Masts, Runway Lights & Windsock
       bindAndDrawMesh(meshBuildingsLit, wrapM(identity), baseOpts);
       bindAndDrawMesh(meshWorldLights, wrapM(identity), { unlit: true, reflectPass: isReflect });
+      thresholdLights.forEach((t) => bindAndDrawMesh(isRunwayBusy(t.rwy) ? t.busy : t.free, wrapM(identity), { unlit: true, reflectPass: isReflect }));
       {
         const blowToVec = AIRPORT.magHeadingToVector((displayWindDir + 180) % 360);
         const sockAngle = Math.atan2(blowToVec.dy, blowToVec.dx);

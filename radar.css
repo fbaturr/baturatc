@@ -1524,9 +1524,10 @@ body.phone-land #settingsDrawer { left: 68px; }
 .cmd-main-grid:not(.in-air) .cmd-pushback { grid-area: 1 / 3; }
 .cmd-main-grid:not(.in-air) .cmd-lineup { grid-area: 2 / 3; }
 
-/* APP / FIC aç-kapa düğmeleri: panelin boyutunu asla değiştirmez (yeri hep ayrılı, yüksekliğe katkısı yok) */
-.atc-toggle-col { align-self: stretch; flex: 0 0 16px; width: 16px; contain: size; display: flex; flex-direction: column; gap: 3px; }
-.atc-toggle-col.off { visibility: hidden; }
+/* Panelin solu: APP/FIC + olay saatleri. Genişliği sabit, APP/FIC yokken saatler yerini doldurur */
+.ac-left { flex: 0 0 166px; width: 166px; display: flex; align-items: stretch; gap: 8px; }
+.atc-toggle-col { flex: 0 0 16px; width: 16px; contain: size; display: flex; flex-direction: column; gap: 3px; }
+.atc-toggle-col.off { display: none; }
 .atc-toggle {
   flex: 1 1 0; min-height: 0; width: 100%; padding: 0; overflow: hidden; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -1534,16 +1535,15 @@ body.phone-land #settingsDrawer { left: 68px; }
   background: #4b5563; border: 1px solid #9ca3af; color: #f3f4f6;
 }
 .atc-toggle.on { background: #16a34a; border-color: #4ade80; color: #fff; }
-/* dar ekran: düğmeler çağrı adı satırında yan yana */
-@media (max-width: 1100px) {
-  .atc-toggle-col { flex: 0 0 64px; width: 64px; height: 16px; align-self: center; flex-direction: row; }
-  .atc-toggle { flex-direction: row; gap: 0; }
-}
-
-/* Olay saatleri: panelin yüksekliğine katkısı yok, kutucuksuz */
-.ac-events { flex: 0 0 136px; width: 136px; align-self: stretch; contain: size; display: flex; flex-direction: column; justify-content: space-evenly; overflow: hidden; }
-.ev-row { display: flex; justify-content: space-between; gap: 6px; font-size: 9.5px; letter-spacing: 0.35px; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
+.ac-events { flex: 1 1 0; min-width: 0; contain: size; display: flex; flex-direction: column; justify-content: space-evenly; overflow: hidden; }
+.ev-row { display: flex; justify-content: flex-start; gap: 5px; font-size: 9.5px; letter-spacing: 0.35px; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
 .ev-row b { color: #fff; font-weight: 700; user-select: none; }
+
+/* Komut bölümü havada ve yerde aynı boyutta: panel büyüyüp küçülmez */
+@media (min-width: 1101px) {
+  .ac-ctrl-block { flex: 0 0 490px; width: 490px; }
+  .cmd-main-grid { height: 72px; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 1100px) {
-  .ac-events { flex: 1 1 100%; width: auto; height: 58px; order: 1; }
+  .ac-left { flex: 1 1 100%; width: auto; height: 58px; order: 1; }
 }
