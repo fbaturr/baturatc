@@ -4986,10 +4986,10 @@
         const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#f6f0e6' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
+        ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#c1fdc2' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#5c4a3d' : '#450a0a';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#3f6b40' : '#450a0a';
         ctx.stroke();
 
         // Crisp stand number label when zoomed in on apron
@@ -6552,7 +6552,7 @@
   // Uçuş izi rengi: süren talimatın kısayol düğmesiyle aynı
   function routeColor(a) {
     const t = a.extd ? 'EXTEND' : a.cmdTag || a.activeCommand;
-    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#14235c', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
+    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#2f6bff', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
     return fixed[t] || shortcutColors(t, { bd: '#22c55e' }).bd;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
