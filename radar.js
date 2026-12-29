@@ -5018,14 +5018,14 @@
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
-        const baseR = wp.isSubNode ? 2.8 : isOuterNm ? 4.6 : 4;
+        const baseR = wp.isSubNode ? 2 : isOuterNm ? 3.4 : 3;
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 5.6 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#38bdf8' : isOuterNm ? '#38bdf8' : '#0ea5e9';
+        ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#4f86a8' : isOuterNm ? '#4f86a8' : '#4f86a8';
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#e0f2fe';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#7fa8c2';
         ctx.stroke();
       }
 
@@ -6447,16 +6447,16 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.setLineDash([]);
-    ctx.fillStyle = '#f3f4f6'; ctx.fillRect(-75, -75, 150, 150);
-    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fillStyle = '#d7dbdf'; ctx.fill();
-    ctx.fillStyle = '#111827'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let d = 30; d <= 360; d += 30) { ctx.fillText(String(d).padStart(3, '0'), ...at(d, 63)); line(at(d, 47), at(d, 52), '#000', 2); }
-    line(at(213, 42), at(33, 42), '#111827', 4);
+    ctx.fillStyle = '#151b23'; ctx.fillRect(-75, -75, 150, 150);
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fillStyle = '#222b36'; ctx.fill();
+    ctx.fillStyle = '#e6edf5'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let d = 30; d <= 360; d += 30) { ctx.fillText(String(d).padStart(3, '0'), ...at(d, 63)); line(at(d, 47), at(d, 52), '#e6edf5', 2); }
+    line(at(213, 42), at(33, 42), '#e6edf5', 4);
     line([0, 0], at(deg, 46), '#16a34a', 2);
     ctx.beginPath(); ctx.moveTo(...at(deg, 52)); ctx.lineTo(...at(deg - 5, 42)); ctx.lineTo(...at(deg + 5, 42)); ctx.closePath(); ctx.fillStyle = '#16a34a'; ctx.fill();
     const gust = a.windGustOn ? ` G${a.windGustSpeed}` : '';
-    ctx.fillStyle = '#fff'; ctx.fillRect(-25, -9, 50, 18);
-    ctx.fillStyle = '#111827'; ctx.fillText(`${Math.round(kt)}${gust} kt`, 0, 0);
+    ctx.fillStyle = '#0f141b'; ctx.fillRect(-25, -9, 50, 18);
+    ctx.fillStyle = '#e6edf5'; ctx.fillText(`${Math.round(kt)}${gust} kt`, 0, 0);
     ctx.restore();
   }
 
@@ -6551,13 +6551,13 @@
     if (a.extd) return '#a78bfa';
     const t = cmdColorOn && a.cmdTag;
     if (!t) return null;
-    const fixed = { TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
+    const fixed = { TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#f59e0b', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
     return fixed[t] || shortcutColors(t, { bg: null }).bg || null;
   }
   // Uçuş izi rengi: süren talimatın kısayol düğmesiyle aynı
   function routeColor(a) {
     const t = a.extd ? 'EXTEND' : a.cmdTag || a.activeCommand;
-    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#2f6bff', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
+    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#2f6bff', GOAROUND: '#ef4444', OTG: '#f59e0b', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
     return fixed[t] || shortcutColors(t, { bd: '#22c55e' }).bd;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
@@ -6657,24 +6657,24 @@
 
     // Yağmur kısayolu: basılı (yağmur yağıyor) iken mavi ve çerçeveli
     const r = lay.rain;
-    ctx.fillStyle = raining ? '#0ea5e9' : '#f3f4f6';
+    ctx.fillStyle = raining ? '#0ea5e9' : '#151b23';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.lineWidth = raining ? 2.5 : 1;
-    ctx.strokeStyle = raining ? '#075985' : '#9ca3af';
+    ctx.strokeStyle = raining ? '#075985' : '#313c4a';
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.font = '16px Arial, "Segoe UI Emoji", sans-serif';
-    ctx.fillStyle = '#111827';
+    ctx.fillStyle = '#e6edf5';
     ctx.fillText('🌧', r.x + r.w / 2, r.y + r.h / 2 + 1);
 
     // QNH ve saat kutuları
     const q = lay.qnh, t = lay.time;
     [[q, `QNH ${a.qnh ?? '----'}`], [t, `${(serverState.zTime && serverState.zTime.hhmmss) || '--:--:--'}`]].forEach(([b, txt]) => {
-      ctx.fillStyle = '#f3f4f6';
+      ctx.fillStyle = '#151b23';
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = '#9ca3af';
+      ctx.strokeStyle = '#313c4a';
       ctx.strokeRect(b.x, b.y, b.w, b.h);
-      ctx.fillStyle = '#111827';
+      ctx.fillStyle = '#e6edf5';
       ctx.font = 'bold 12px Arial';
       ctx.fillText(txt, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
     });
