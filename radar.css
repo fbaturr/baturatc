@@ -1560,3 +1560,8 @@ body.phone-land #settingsDrawer { left: 68px; }
   #aircraftPanel .cmd-main-grid .cmd-btn { font-size: 8.5px; min-width: 0; padding-top: 0; padding-bottom: 0; }
 }
 @media (min-width: 1101px) { #aircraftPanel .cmd-main-grid .cmd-orbit-r, #aircraftPanel .cmd-main-grid .cmd-orbit-l { font-size: 7.5px; letter-spacing: -0.2px; padding: 0; } }
+
+/* Uzun havalimanı adı alt satıra kayar (panel büyümez) */
+@media (min-width: 1101px) {
+  #aircraftPanel .ac-fields-grid.ac-fields-grid .field-item .field-city { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; max-height: 2em; overflow: hidden; font-size: 8px; line-height: 1; }
+}

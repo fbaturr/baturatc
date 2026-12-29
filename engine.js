@@ -1399,6 +1399,7 @@
   };
   function getEnvelope(ac) {
     const env = getEnvelopeBase(ac);
+    if (!env.isVehicle) env.sliderMaxKt = 300; // tüm uçaklarda elle hız 300 KT'ye kadar
     if (env.isVehicle || env.isHeli) {
       env.accelMul = 1; env.decelMul = 1; env.rollMul = 1;
       return env;
@@ -4486,7 +4487,8 @@
           } else {
             const manualRaw = Math.max(0, ac.customSpeedKt);
             snapSpeed = true;
-            desiredKt = Math.min(manualRaw, upcomingTurnLimitKt, captureSpeedLimitKt);
+            // havada elle verilen hız viraj sınırına takılmadan uygulanır
+            desiredKt = !isTaxiLike && ac.z > 2.5 ? manualRaw : Math.min(manualRaw, upcomingTurnLimitKt, captureSpeedLimitKt);
             if (isTaxiLike && remTotal < 18 && desiredKt > 6) {
               desiredKt = 6;
             }

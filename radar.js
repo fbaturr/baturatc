@@ -1447,6 +1447,7 @@
     if (!draggingSpeedSlider) {
       inpSpeedSlider.value = String(ac.customSpeedKt !== null && ac.customSpeedKt !== undefined ? ac.customSpeedKt : ac.speedKt);
     }
+    lblSpeedReadout.style.color = ac.customSpeedKt !== null && ac.customSpeedKt !== undefined ? '#fff' : ''; // elle hız: beyaz
     if (ac.customSpeedKt !== null && ac.customSpeedKt !== undefined) {
       lblSpeedReadout.textContent = `${ac.speedKt} KT`;
       btnAutoSpeed.classList.remove('active');
@@ -1660,6 +1661,7 @@
     if (!selectedAircraftId) return;
     const val = Number(inpSpeedSlider.value);
     lblSpeedReadout.textContent = `${val} KT`;
+    lblSpeedReadout.style.color = '#fff';
     btnAutoSpeed.classList.remove('active');
     sendNet({ type: 'SET_UNIT_SPEED', id: selectedAircraftId, speedKt: val });
   });
