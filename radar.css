@@ -1539,11 +1539,24 @@ body.phone-land #settingsDrawer { left: 68px; }
 .ev-row { display: flex; justify-content: flex-start; gap: 5px; font-size: 9.5px; letter-spacing: 0.35px; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
 .ev-row b { color: #fff; font-weight: 700; user-select: none; }
 
-/* Komut bölümü havada ve yerde aynı boyutta: panel büyüyüp küçülmez */
-@media (min-width: 1101px) {
-  .ac-ctrl-block { flex: 0 0 490px; width: 490px; }
-  .cmd-main-grid { height: 72px; grid-template-rows: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 1100px) {
   .ac-left { flex: 1 1 100%; width: auto; height: 58px; order: 1; }
 }
+
+/* Panel ilk boyutunda sabit (824 x 89): yeni eklenenler yazılar küçültülerek içine sığdırılır */
+@media (min-width: 1101px) {
+  #aircraftPanel { box-sizing: border-box; width: 824px; height: 89px; }
+  #aircraftPanel .ac-left { flex: 0 0 118px; width: 118px; gap: 4px; }
+  #aircraftPanel .ev-row { font-size: 8px; letter-spacing: 0; gap: 3px; }
+  #aircraftPanel .ac-fields-grid { flex: 0 0 354px; width: 354px; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px; }
+  #aircraftPanel .ac-fields-grid .field-item { min-width: 0; }
+  #aircraftPanel .ac-fields-grid .field-item label { font-size: 7.5px; }
+  #aircraftPanel .ac-fields-grid .field-item input,
+  #aircraftPanel .ac-fields-grid .field-item select { font-size: 10px; padding: 1px 3px; }
+  #aircraftPanel .ac-ctrl-block { flex: 0 0 318px; width: 318px; min-width: 0; }
+  #aircraftPanel .cmd-main-grid { height: 52px; min-width: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  #aircraftPanel .cmd-main-grid.in-air { grid-template-columns: 19px repeat(4, minmax(0, 1fr)); }
+  #aircraftPanel .cmd-main-grid:not(.in-air) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #aircraftPanel .cmd-main-grid .cmd-btn { font-size: 8.5px; min-width: 0; padding-top: 0; padding-bottom: 0; }
+}
+@media (min-width: 1101px) { #aircraftPanel .cmd-main-grid .cmd-orbit-r, #aircraftPanel .cmd-main-grid .cmd-orbit-l { font-size: 7.5px; letter-spacing: -0.2px; padding: 0; } }
