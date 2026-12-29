@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <script src="pwa.js?v=20261231" defer></script>
-  <link rel="stylesheet" href="radar.css?v=20261434" />
+  <link rel="stylesheet" href="radar.css?v=20261435" />
 <style>
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
@@ -131,7 +131,10 @@
 
     <!-- BOTTOM-CENTER SELECTED AIRCRAFT / VEHICLE CONTROL BAR -->
     <section id="aircraftPanel" class="aircraft-panel hidden" aria-label="Seçili Unsur Yönetim Paneli">
-      <button type="button" class="strip-fold-btn ac-fold-arrow" id="btnToggleStripFields" title="Bilgi alanlarını aç / kapat" aria-controls="acFieldsGrid">›</button>
+      <div class="atc-toggle-col hidden" id="atcToggleCol">
+        <button type="button" class="atc-toggle" data-atc="APP" aria-pressed="false" aria-label="APP"><span>A</span><span>P</span><span>P</span></button>
+        <button type="button" class="atc-toggle" data-atc="FIC" aria-pressed="false" aria-label="FIC"><span>F</span><span>I</span><span>C</span></button>
+      </div>
 
       <!-- FLIGHT STRIP INFO FIELDS (5 sütun x 2 satır) -->
       <div class="ac-fields-grid" id="acFieldsGrid">
@@ -582,6 +585,6 @@
 
   <script src="engine.js?v=20261452"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261462"></script>
+  <script src="radar.js?v=20261463"></script>
 </body>
 </html>

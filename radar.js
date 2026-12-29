@@ -207,7 +207,6 @@
   const pickBannerText = document.getElementById('pickBannerText');
   const aircraftPanel = document.getElementById('aircraftPanel');
   const acFieldsGrid = document.getElementById('acFieldsGrid');
-  const btnToggleStripFields = document.getElementById('btnToggleStripFields');
 
   const acHeaderCallsign = document.getElementById('acHeaderCallsign');
   const inpSpeedSlider = document.getElementById('inpSpeedSlider');
@@ -307,15 +306,17 @@
     });
   }
 
-  function applyStripFoldState() {
-    acFieldsGrid.classList.toggle('hidden', stripFolded);
-    btnToggleStripFields.textContent = stripFolded ? '‹' : '›';
-    btnToggleStripFields.setAttribute('aria-expanded', stripFolded ? 'false' : 'true');
-  }
-  applyStripFoldState();
-  btnToggleStripFields.addEventListener('click', () => {
-    stripFolded = !stripFolded;
-    applyStripFoldState();
+  // APP / FIC aç-kapa düğmeleri (uçak başına)
+  const atcToggles = new Map(); // id -> Set('APP', 'FIC')
+  const atcToggleCol = document.getElementById('atcToggleCol');
+  atcToggleCol.querySelectorAll('.atc-toggle').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!selectedAircraftId) return;
+      const set = atcToggles.get(selectedAircraftId) || new Set();
+      if (!set.delete(btn.dataset.atc)) set.add(btn.dataset.atc);
+      atcToggles.set(selectedAircraftId, set);
+      syncSelectedAircraftPanel(true);
+    });
   });
 
   // ============================================================================
@@ -1528,6 +1529,13 @@
 
     // Havada yer komutları, yerde hava komutları gizli
     const inAir = !isVeh && ac.z > 2.5;
+    // APP / FIC: yalnızca kalkmış veya inmiş uçakta
+    atcToggleCol.classList.toggle('hidden', isVeh || !(inAir || seenAirborne.has(ac.id)));
+    atcToggleCol.querySelectorAll('.atc-toggle').forEach((btn) => {
+      const on = !!(atcToggles.get(ac.id) && atcToggles.get(ac.id).has(btn.dataset.atc));
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     document.querySelector('.cmd-main-grid').classList.toggle('in-air', inAir);
     document.querySelectorAll('.cmd-btn[data-cmd]').forEach((btn) => {
       const c = btn.dataset.cmd;
@@ -3087,7 +3095,9 @@
         document.getElementById('btnKillAc').click();
         return;
       }
-      const keyCmd = Object.keys(CMD_KEY_ACTION).find((c) => matchKey(e, CMD_KEY_ACTION[c]));
+      let keyCmd = Object.keys(CMD_KEY_ACTION).find((c) => matchKey(e, CMD_KEY_ACTION[c]));
+      const selAc = renderAcMap.get(selectedAircraftId);
+      if (keyCmd === 'TAXI' && selAc && !SIM.isGroundVehicleUnit(selAc.unitType) && selAc.z > 2.5) keyCmd = 'TOUCHGO';
       if (keyCmd) {
         const btn = document.querySelector('.cmd-btn[data-cmd="' + keyCmd + '"]');
         if (btn && !btn.disabled && btn.offsetParent !== null && btn.style.visibility !== 'hidden') {
@@ -6138,7 +6148,7 @@
       : ac.z > 4 // havadaki: yerden kalkan açık mavi, havadan gelen açık pembe
       ? (seenDeparted.has(ac.id) ? '#7dd3fc' : '#ffb6d9')
       : seenAirborne.has(ac.id) // yeni inmiş: cırtlak yeşil
-      ? '#adff2f'
+      ? '#b1d67f'
       : ac.isLocal
       ? '#4ade80'
       : ac.isHeli
@@ -6146,6 +6156,7 @@
       : ac.rules === 'VFR'
       ? '#4ade80'
       : '#38bdf8';
+    ac._tagColor = color;
 
     // Draw attached Pushback Tug & Towbar right in front of aircraft nose when pushing back!
     if (ac.pushbackActive && ac.tugPos) {
@@ -6509,7 +6520,7 @@
   // Uçuş izi rengi: süren talimatın kısayol düğmesiyle aynı
   function routeColor(a) {
     const t = a.extd ? 'EXTEND' : a.cmdTag || a.activeCommand;
-    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
+    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#14235c', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
     return fixed[t] || shortcutColors(t, { bd: '#22c55e' }).bd;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
@@ -6542,7 +6553,7 @@
       ctx.globalAlpha = 0.2 + 0.8 * pulse;
       ctx.beginPath();
       ctx.arc(p.sx, p.sy, ui.ringR, 0, Math.PI * 2);
-      ctx.strokeStyle = alertRingColor(r.kind);
+      ctx.strokeStyle = ac._tagColor || alertRingColor(r.kind);
       ctx.lineWidth = ui.ringW;
       ctx.stroke();
       ctx.restore();
