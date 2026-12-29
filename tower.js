@@ -2011,6 +2011,14 @@
       worldLightsBuilder.addBox(rwy.xStart + 2, 0.45, z, 1.2, 0.6, 1.2, [0.15, 0.95, 0.35, 1]);
       worldLightsBuilder.addBox(rwy.xEnd - 2, 0.45, z, 1.2, 0.6, 1.2, [0.15, 0.95, 0.35, 1]);
     }
+    // Eşik ışık çizgisi: kuleden uçağın eşiği geçtiği anlaşılsın
+    [rwy.xStart + 2, rwy.xEnd - 2].forEach((x) => {
+      const green = [0.1, 1.0, 0.35, 1];
+      worldLightsBuilder.addBox(x, 0.5, rwy.y, 5, 0.6, rwy.width + 36, green); // boydan boya çizgi, pist dışına 18 m taşar
+      [-1, 1].forEach((side) => [8, 13, 18].forEach((off) => {
+        worldLightsBuilder.addBox(x, 1.6, rwy.y + side * (rwy.width * 0.5 + off), 2.4, 2.4, 2.4, green);
+      }));
+    });
     const papiZ = rwy.y - hw - 12;
     [0, 4, 8, 12].forEach((off, idx) => {
       const col = idx < 2 ? [1.0, 0.98, 0.92, 1] : [1.0, 0.16, 0.16, 1];

@@ -1530,7 +1530,7 @@
     // Havada yer komutları, yerde hava komutları gizli
     const inAir = !isVeh && ac.z > 2.5;
     // APP / FIC: yalnızca kalkmış veya inmiş uçakta
-    atcToggleCol.classList.toggle('hidden', isVeh || !(inAir || seenAirborne.has(ac.id)));
+    atcToggleCol.classList.toggle('off', isVeh || !(inAir || seenAirborne.has(ac.id)));
     atcToggleCol.querySelectorAll('.atc-toggle').forEach((btn) => {
       const on = !!(atcToggles.get(ac.id) && atcToggles.get(ac.id).has(btn.dataset.atc));
       btn.classList.toggle('on', on);
