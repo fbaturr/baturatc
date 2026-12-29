@@ -1,0 +1,23 @@
+/* Sade tema: yalnızca görünüm. Kaldırmak için radar.html'deki tema.css satırını sil. */
+:root {
+  --bg-radar: #0b0f14;
+  --bg-panel: rgba(21, 27, 35, var(--panel-a));
+  --bg-input: #0f141b;
+  --bg-topbar: #141a22;
+  --bg-btn: #1d2530;
+  --bg-btn-hover: #28323f;
+  --border-slate: #27303c;
+  --border-btn: #313c4a;
+  --text-muted: #a3afbd;
+}
+.radar-topbar { background: var(--bg-topbar); box-shadow: none; }
+.radar-topbar :is(.hub-back-btn, .cam-preset-btn, .spd-btn, .drawer-toggle-btn, .perm-toggle-btn, .open-tower-link) {
+  border-radius: 6px; letter-spacing: .02em; font-size: 11px;
+}
+#aircraftPanel, .side-drawer, .help-panel {
+  border-color: var(--border-slate) !important; box-shadow: none !important;
+}
+#aircraftPanel, .help-panel { border-radius: 8px !important; }
+#aircraftPanel :is(input, select), .side-drawer :is(input, select, button) { border-radius: 6px; }
+/* Komut düğmeleri: renkler aynı, yalnızca şekil */
+#aircraftPanel .cmd-btn { border-radius: 6px; box-shadow: none; font-family: var(--font-ui); font-weight: 700; }
