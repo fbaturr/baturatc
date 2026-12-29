@@ -306,6 +306,34 @@
     });
   }
 
+  // Olay saatleri (uçak başına, yalnızca okunur)
+  const acEventTimes = new Map(); // id -> { air, ground, ooc, pas }
+  const rwyEntry = new Map(); // id -> pist üstüne girdiği an (null: pist üstünde değil)
+  const acEvents = document.getElementById('acEvents');
+  const btnToggleEvents = document.getElementById('btnToggleEvents');
+  btnToggleEvents.addEventListener('click', () => {
+    const open = !acEvents.classList.toggle('hidden');
+    btnToggleEvents.textContent = open ? '›' : '‹';
+    btnToggleEvents.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  function nowHm() {
+    const z = serverState && serverState.zTime;
+    return z && z.hhmm ? String(z.hhmm).replace(':', '.') : '';
+  }
+  function setEventTime(id, key, time) {
+    const t = acEventTimes.get(id) || {};
+    t[key] = time;
+    acEventTimes.set(id, t);
+  }
+  // PASS: PAS talimatlı uçağın pist eşiğine ilk vardığı saat
+  function trackPass(a) {
+    const over = a.z > 2.5 && Math.abs(a.x) <= 1875 && (Math.abs(a.y) <= 30 || Math.abs(a.y + 210) <= 30)
+      && Math.abs(Math.sin(a.headingRad)) < 0.35;
+    if (!over) { rwyEntry.delete(a.id); return; }
+    if (!rwyEntry.has(a.id)) rwyEntry.set(a.id, nowHm());
+    if (a.cmdTag === 'GOAROUND') setEventTime(a.id, 'pas', rwyEntry.get(a.id));
+  }
+
   // APP / FIC aç-kapa düğmeleri (uçak başına)
   const atcToggles = new Map(); // id -> Set('APP', 'FIC')
   const atcToggleCol = document.getElementById('atcToggleCol');
@@ -689,6 +717,7 @@
     const activeIds = new Set();
     for (const ac of msg.aircraft) {
       activeIds.add(ac.id);
+      trackPass(ac);
       const existing = renderAcMap.get(ac.id);
       if (!existing) {
         renderAcMap.set(ac.id, { ...ac, rx: ac.x, ry: ac.y, rHeading: ac.headingRad });
@@ -706,6 +735,8 @@
       if (!activeIds.has(oldId)) {
         renderAcMap.delete(oldId);
         levelPlanned.delete(oldId);
+        acEventTimes.delete(oldId);
+        rwyEntry.delete(oldId);
         etaPlanned.delete(oldId);
         if (etaLocal.delete(oldId)) saveEtaLocal();
       }
@@ -812,6 +843,10 @@
         if (al.id > seenAlertId) {
           seenAlertId = al.id;
           showRadarAlert(al.text, al.kind, al.callsign);
+          if (al.kind === 'air' || al.kind === 'ground' || al.kind === 'ooc') {
+            const hit = msg.aircraft.find((a) => a.callsign === al.callsign);
+            if (hit) setEventTime(hit.id, al.kind, nowHm());
+          }
         }
       });
     }
@@ -1529,6 +1564,9 @@
 
     // Havada yer komutları, yerde hava komutları gizli
     const inAir = !isVeh && ac.z > 2.5;
+    acEvents.querySelectorAll('b[data-ev]').forEach((el) => {
+      el.textContent = (acEventTimes.get(ac.id) || {})[el.dataset.ev] || '';
+    });
     // APP / FIC: yalnızca kalkmış veya inmiş uçakta
     atcToggleCol.classList.toggle('off', isVeh || !(inAir || seenAirborne.has(ac.id)));
     atcToggleCol.querySelectorAll('.atc-toggle').forEach((btn) => {

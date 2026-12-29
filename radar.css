@@ -1539,3 +1539,11 @@ body.phone-land #settingsDrawer { left: 68px; }
   .atc-toggle-col { flex: 0 0 64px; width: 64px; height: 16px; align-self: center; flex-direction: row; }
   .atc-toggle { flex-direction: row; gap: 0; }
 }
+
+/* Olay saatleri: panelin yüksekliğine katkısı yok, kutucuksuz */
+.ac-events { flex: 0 0 136px; width: 136px; align-self: stretch; contain: size; display: flex; flex-direction: column; justify-content: space-evenly; overflow: hidden; }
+.ev-row { display: flex; justify-content: space-between; gap: 6px; font-size: 9.5px; letter-spacing: 0.35px; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
+.ev-row b { color: #fff; font-weight: 700; user-select: none; }
+@media (max-width: 1100px) {
+  .ac-events { flex: 1 1 100%; width: auto; height: 58px; order: 1; }
+}
