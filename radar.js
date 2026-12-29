@@ -4481,7 +4481,7 @@
       }
     }
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-    ctx.fillStyle = '#050b12';
+    ctx.fillStyle = '#0d1013';
     ctx.fillRect(0, 0, W, H);
 
     // Kareli defter zemini (haritayla birlikte kayar; kapatılabilir)
@@ -4934,10 +4934,10 @@
       ctx.save();
       ctx.beginPath();
       ctx.arc(tp.sx, tp.sy, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#0ea5e9';
+      ctx.fillStyle = '#8b949e';
       ctx.fill();
       ctx.lineWidth = 0.9;
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = '#c9d1d9';
       ctx.stroke();
       if (camera.scale > 0.12) {
         ctx.fillStyle = '#bae6fd';
@@ -5018,14 +5018,14 @@
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
-        const baseR = wp.isSubNode ? 2.8 : isOuterNm ? 4.6 : 4;
+        const baseR = wp.isSubNode ? 2 : isOuterNm ? 3.2 : 2.6;
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 5.6 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#38bdf8' : isOuterNm ? '#38bdf8' : '#0ea5e9';
+        ctx.fillStyle = isHovered ? '#e6edf3' : '#6e7681';
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#e0f2fe';
+        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#8b949e';
         ctx.stroke();
       }
 
@@ -6447,16 +6447,16 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.setLineDash([]);
-    ctx.fillStyle = '#f3f4f6'; ctx.fillRect(-75, -75, 150, 150);
+    ctx.fillStyle = '#161b20'; ctx.fillRect(-75, -75, 150, 150);
     ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fillStyle = '#d7dbdf'; ctx.fill();
-    ctx.fillStyle = '#111827'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let d = 30; d <= 360; d += 30) { ctx.fillText(String(d).padStart(3, '0'), ...at(d, 63)); line(at(d, 47), at(d, 52), '#000', 2); }
-    line(at(213, 42), at(33, 42), '#111827', 4);
-    line([0, 0], at(deg, 46), '#16a34a', 2);
-    ctx.beginPath(); ctx.moveTo(...at(deg, 52)); ctx.lineTo(...at(deg - 5, 42)); ctx.lineTo(...at(deg + 5, 42)); ctx.closePath(); ctx.fillStyle = '#16a34a'; ctx.fill();
+    ctx.fillStyle = '#d7dde3'; ctx.font = 'bold 10px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let d = 30; d <= 360; d += 30) { ctx.fillText(String(d).padStart(3, '0'), ...at(d, 63)); line(at(d, 47), at(d, 52), '#d7dde3', 2); }
+    line(at(213, 42), at(33, 42), '#d7dde3', 4);
+    line([0, 0], at(deg, 46), '#3fb27f', 2);
+    ctx.beginPath(); ctx.moveTo(...at(deg, 52)); ctx.lineTo(...at(deg - 5, 42)); ctx.lineTo(...at(deg + 5, 42)); ctx.closePath(); ctx.fillStyle = '#3fb27f'; ctx.fill();
     const gust = a.windGustOn ? ` G${a.windGustSpeed}` : '';
-    ctx.fillStyle = '#fff'; ctx.fillRect(-25, -9, 50, 18);
-    ctx.fillStyle = '#111827'; ctx.fillText(`${Math.round(kt)}${gust} kt`, 0, 0);
+    ctx.fillStyle = '#161b20'; ctx.fillRect(-25, -9, 50, 18);
+    ctx.fillStyle = '#d7dde3'; ctx.fillText(`${Math.round(kt)}${gust} kt`, 0, 0);
     ctx.restore();
   }
 
@@ -6642,7 +6642,7 @@
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 15px Arial';
     ctx.fillText('⚠ PİST İHLALİ', W / 2, by + 16);
-    ctx.font = 'bold 13px Arial';
+    ctx.font = 'bold 13px Segoe UI, Arial';
     lines.forEach((l, i) => ctx.fillText(l, W / 2, by + 36 + i * 18));
     ctx.restore();
   }
@@ -6657,25 +6657,25 @@
 
     // Yağmur kısayolu: basılı (yağmur yağıyor) iken mavi ve çerçeveli
     const r = lay.rain;
-    ctx.fillStyle = raining ? '#0ea5e9' : '#f3f4f6';
+    ctx.fillStyle = raining ? '#0ea5e9' : '#161b20';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.lineWidth = raining ? 2.5 : 1;
-    ctx.strokeStyle = raining ? '#075985' : '#9ca3af';
+    ctx.strokeStyle = raining ? '#075985' : '#30363d';
     ctx.strokeRect(r.x, r.y, r.w, r.h);
-    ctx.font = '16px Arial, "Segoe UI Emoji", sans-serif';
-    ctx.fillStyle = '#111827';
+    ctx.font = '16px Segoe UI, Arial, "Segoe UI Emoji", sans-serif';
+    ctx.fillStyle = '#d7dde3';
     ctx.fillText('🌧', r.x + r.w / 2, r.y + r.h / 2 + 1);
 
     // QNH ve saat kutuları
     const q = lay.qnh, t = lay.time;
     [[q, `QNH ${a.qnh ?? '----'}`], [t, `${(serverState.zTime && serverState.zTime.hhmmss) || '--:--:--'}`]].forEach(([b, txt]) => {
-      ctx.fillStyle = '#f3f4f6';
+      ctx.fillStyle = '#161b20';
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = '#9ca3af';
+      ctx.strokeStyle = '#30363d';
       ctx.strokeRect(b.x, b.y, b.w, b.h);
-      ctx.fillStyle = '#111827';
-      ctx.font = 'bold 12px Arial';
+      ctx.fillStyle = '#d7dde3';
+      ctx.font = 'bold 12px Segoe UI, Arial';
       ctx.fillText(txt, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
     });
 
