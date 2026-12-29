@@ -4181,7 +4181,9 @@
           if (!isReflect && ac.rz < 180) {
             const altFade = Math.max(0, 1 - ac.rz / 180);
             const shAlpha = 0.42 * altFade * altFade + 0.06 * altFade;
-            drawExactPlanarShadow(entry.mesh, modelMat, shAlpha, entry.isHeli ? entry.rotor : entry.tailMesh, entry.isHeli ? rotMat : modelMat);
+            // uçak gölgesi 1,6 kat büyük çizilir (konum değişmez)
+            const big = (m) => m && m.map((v, i) => (i < 12 && i % 4 < 3 ? v * 1.6 : v));
+            drawExactPlanarShadow(entry.mesh, big(modelMat), shAlpha, entry.isHeli ? entry.rotor : entry.tailMesh, big(entry.isHeli ? rotMat : modelMat));
           }
 
           bindAndDrawMesh(entry.mesh, wrapM(modelMat), baseOpts);
