@@ -1601,3 +1601,19 @@ body.phone-land #settingsDrawer { left: 68px; }
 .aircraft-panel :is(.cmd-fly,.cmd-tp,.cmd-orbit-l,.cmd-orbit-r,.cmd-hold){background:#22344a;border-color:#4d6f96;color:#d3e4f7;}
 /* Bildirimler: sağ üstte, küçük */
 .toast-container{left:auto;right:10px;transform:none;align-items:flex-end;font-size:11px;}
+
+/* ===== Sade arayüz: köşe, kutucuk, yazı tipi ===== */
+:root{--font-ui:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;--font-mono:var(--font-ui);}
+body,button,input,select{font-family:var(--font-ui)!important;font-variant-numeric:tabular-nums;}
+button,input[type=text],input[type=number],select,.side-drawer,.aircraft-panel,.hud-chip{border-radius:2px!important;text-shadow:none;}
+button{box-shadow:none!important;}
+.side-drawer button{background:transparent;border:1px solid var(--border-btn);color:var(--text-main);font-weight:500;}
+.side-drawer button:hover{background:var(--bg-btn-hover);}
+.side-drawer button.active{background:#22344a;border-color:var(--accent-cyan);}
+.side-drawer .icon-close-btn{border-color:transparent;color:var(--text-muted);}
+.drawer-header h3{font-size:12px;font-weight:600;}
+.drawer-sub-title{font-size:11px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border-slate);padding-bottom:3px;}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:13px;height:13px;flex:none;border:1px solid #5a6570;border-radius:2px;background:transparent;display:inline-grid;place-content:center;cursor:pointer;}
+input[type=checkbox]:checked{background:var(--accent-cyan);border-color:var(--accent-cyan);}
+input[type=checkbox]:checked::after{content:"";width:3px;height:7px;border:solid #0d1013;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg);}
+input[type=checkbox]:focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px;}

@@ -434,7 +434,7 @@
       ctx.arc(p.sx, p.sy, 15 + n * 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.font = 'bold 10px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(s.label, p.sx, p.sy + 27 + n * 14);
       ctx.restore();
@@ -767,11 +767,11 @@
     const btnRefl = document.getElementById('btnToggleReflections');
     if (btnWet) {
       btnWet.classList.toggle('active', isWet);
-      btnWet.textContent = isWet ? '💧 Yer Islak: AÇIK' : '☀ Yer Islak: Kapalı';
+      btnWet.textContent = isWet ? 'Yer Islak: AÇIK' : 'Yer Islak: Kapalı';
     }
     if (btnRefl) {
       btnRefl.classList.toggle('active', reflOn);
-      btnRefl.textContent = reflOn ? '✨ Yansıma: AÇIK' : '🚫 Yansıma: Kapalı';
+      btnRefl.textContent = reflOn ? 'Yansıma: AÇIK' : 'Yansıma: Kapalı';
     }
 
     renderPeople(msg);
@@ -825,7 +825,7 @@
       seenCrashEventId = msg.lastCrashEvent.id;
       const cs = msg.lastCrashEvent.callsigns || [];
       const why = msg.lastCrashEvent.reason ? ` (${msg.lastCrashEvent.reason})` : '';
-      showToast(`💥 KAZA-KIRIM${why}! ${cs[0] || '?'} ↔ ${cs[1] || '?'} çarpıştı ve yanıyor!`, false, true);
+      showToast(`KAZA-KIRIM${why}! ${cs[0] || '?'} ↔ ${cs[1] || '?'} çarpıştı ve yanıyor!`, false, true);
     }
 
     if (Array.isArray(msg.alerts)) {
@@ -1033,8 +1033,8 @@
       const next = !cur;
       sendNet({ type: 'SET_TOWER_PERMISSIONS', allowPovHeight: next });
       showToast(next
-        ? '🔓 Kule POV & Kuşbakışı yükseklik ayar çubuğu AKTİF edildi.'
-        : '🔒 Kule POV & Kuşbakışı yükseklik ayar çubuğu KİLİTLENDİ.');
+        ? 'Kule POV & Kuşbakışı yükseklik ayar çubuğu AKTİF edildi.'
+        : 'Kule POV & Kuşbakışı yükseklik ayar çubuğu KİLİTLENDİ.');
     });
   }
 
@@ -1044,8 +1044,8 @@
       const next = !cur;
       sendNet({ type: 'SET_TOWER_PERMISSIONS', allowBirdsEye: next });
       showToast(next
-        ? '🔓 Kule ekranında Kuşbakışı görüşü AKTİF edildi.'
-        : '🔒 Kule ekranında Kuşbakışı görüşü KİLİTLENDİ.');
+        ? 'Kule ekranında Kuşbakışı görüşü AKTİF edildi.'
+        : 'Kule ekranında Kuşbakışı görüşü KİLİTLENDİ.');
     });
   }
 
@@ -1207,7 +1207,7 @@
             t.classList.toggle('active', t.dataset.sfilter === 'ALL');
           });
         }
-        showToast(`📋 ${ac.callsign} ➔ ${STRIP_CAT_META[nextCat].title} strip listesine eklendi.`);
+        showToast(`${ac.callsign} ➔ ${STRIP_CAT_META[nextCat].title} strip listesine eklendi.`);
       } else {
         showToast(`${ac.callsign} strip listesinden çıkarıldı.`);
       }
@@ -1360,7 +1360,7 @@
     const b = document.getElementById('btnAutoRoute');
     if (b) {
       b.classList.toggle('active', autoRouteMode);
-      b.textContent = autoRouteMode ? '🧭 HEDEFE TIKLA…' : '🧭 OTO ROTA';
+      b.textContent = autoRouteMode ? 'HEDEFE TIKLA…' : 'OTO ROTA';
     }
   }
 
@@ -1372,7 +1372,7 @@
     if (res.error) { showToast(res.error, true); return; }
     draftRoute = res.ids.slice();
     syncSelectedAircraftPanel(true);
-    showToast(`🧭 Rota hazır: ${res.ids.length} nokta, yaklaşık ${res.lengthM} m. Şimdi TAXI verin.`);
+    showToast(`Rota hazır: ${res.ids.length} nokta, yaklaşık ${res.lengthM} m. Şimdi TAXI verin.`);
   }
 
   const btnGateTp = document.getElementById('btnGateTp');
@@ -1528,7 +1528,7 @@
       const luRev = canUseLineup && !!ac.lineupReverse;
       let luText;
       if (ac.linedUpRunway) {
-        luText = `✓ ${ac.linedUpRunway} HİZALI`;
+        luText = `${ac.linedUpRunway} HİZALI`;
         btnLineupCmd.title = `${ac.linedUpRunway} pistinde kalkışa hazır! FLY butonuna basarak kalkış verebilirsiniz.`;
       } else if (canUseLineup && ac.lineupReady) {
         luText = `LINE UP ${depRwy}`;
@@ -2023,7 +2023,7 @@
     const raining = !!(serverState.weather && serverState.weather.precip === 'RAIN');
     const next = raining ? 'NONE' : 'RAIN';
     sendNet({ type: 'SET_WEATHER', precip: next });
-    showToast(next === 'RAIN' ? '🌧 Yağmur başlatıldı.' : '☀ Yağış durduruldu.');
+    showToast(next === 'RAIN' ? 'Yağmur başlatıldı.' : 'Yağış durduruldu.');
   }
 
   function windWidgetHit(mx, my) {
@@ -2769,12 +2769,12 @@
     if (VIEW_ONLY) return;
     if (placingConstrMode) {
       canvas.style.cursor = 'copy';
-      hoverNodeBadge.textContent = '🚧 İnşaat Sahası Modu: Kapatmak istediğiniz pist/taksiyolu/apron bölgesine tıklayın';
+      hoverNodeBadge.textContent = 'İnşaat Sahası Modu: Kapatmak istediğiniz pist/taksiyolu/apron bölgesine tıklayın';
       return;
     }
     if (placingPuddleMode) {
       canvas.style.cursor = 'copy';
-      hoverNodeBadge.textContent = '💧 Su Birikintisi Ekleme Modu: Pist veya taksi yolunda istediğiniz yere tıklayın';
+      hoverNodeBadge.textContent = 'Su Birikintisi Ekleme Modu: Pist veya taksi yolunda istediğiniz yere tıklayın';
       return;
     }
     hoveredAircraftId = findHitAircraft(mx, my, false);
@@ -2806,14 +2806,14 @@
       const wid = Number(szParts[1]) || 44;
       const ang = Number(document.getElementById('selConstrAngle').value) || 0;
       sendNet({ type: 'ADD_CONSTRUCTION_ZONE', x: w.wx, y: w.wy, length: len, width: wid, angleRad: ang });
-      showToast(`🚧 İnşaat sahası kapatıldı (${len}×${wid}m) — Kamyon, buldozer ve kepçe çalışıyor!`);
+      showToast(`İnşaat sahası kapatıldı (${len}×${wid}m) — Kamyon, buldozer ve kepçe çalışıyor!`);
       return;
     }
     if (placingPuddleMode) {
       const w = screenToWorld(mx, my);
       const radius = Number(document.getElementById('selPuddleRadius').value) || 32;
       sendNet({ type: 'ADD_PUDDLE', x: w.wx, y: w.wy, radius });
-      showToast('💧 Su birikintisi eklendi.');
+      showToast('Su birikintisi eklendi.');
       return;
     }
 
@@ -3386,21 +3386,21 @@
     btn.addEventListener('click', () => {
       const wx = btn.dataset.wx;
       sendNet({ type: 'SET_WEATHER', precip: wx });
-      showToast(wx === 'RAIN' ? '🌧 Yağmur başlatıldı.' : wx === 'SNOW' ? '❄ Kar yağışı başlatıldı.' : '☀ Yağış durduruldu.');
+      showToast(wx === 'RAIN' ? 'Yağmur başlatıldı.' : wx === 'SNOW' ? 'Kar yağışı başlatıldı.' : 'Yağış durduruldu.');
     });
   });
 
   document.getElementById('btnToggleWetGround').addEventListener('click', () => {
     const nextWet = !(serverState.weather && serverState.weather.wetGround);
     sendNet({ type: 'SET_WEATHER', wetGround: nextWet });
-    showToast(nextWet ? '💧 Zemin ISLAK yapıldı (3D Kulede fiziksel ıslaklık aktif).' : '☀ Zemin KURU yapıldı.');
+    showToast(nextWet ? 'Zemin ISLAK yapıldı (3D Kulede fiziksel ıslaklık aktif).' : 'Zemin KURU yapıldı.');
   });
 
   document.getElementById('btnToggleReflections').addEventListener('click', () => {
     const curRefl = serverState.weather && typeof serverState.weather.reflectionsOn === 'boolean' ? serverState.weather.reflectionsOn : true;
     const nextRefl = !curRefl;
     sendNet({ type: 'SET_WEATHER', reflectionsOn: nextRefl });
-    showToast(nextRefl ? '✨ Islak zemin yansımaları AÇILDI.' : '🚫 Islak zemin yansımaları KAPATILDI.');
+    showToast(nextRefl ? 'Islak zemin yansımaları AÇILDI.' : 'Islak zemin yansımaları KAPATILDI.');
   });
 
   document.getElementById('btnPlaceConstrMode').addEventListener('click', function () {
@@ -3411,7 +3411,7 @@
     this.classList.toggle('active', placingConstrMode);
     if (placingConstrMode) {
       atisDrawer.classList.add('hidden');
-      pickBannerText.textContent = '🚧 İnşaat Sahası Modu: Kapatmak istediğiniz pist, taksiyolu veya aprona tıklayın';
+      pickBannerText.textContent = 'İnşaat Sahası Modu: Kapatmak istediğiniz pist, taksiyolu veya aprona tıklayın';
       spawnPickBanner.classList.remove('hidden');
     } else {
       spawnPickBanner.classList.add('hidden');
@@ -3802,8 +3802,8 @@
     }
     if (page === 'backup') {
       head('Yedek');
-      button('📋 Ayarları kopyala', exportSettings, true);
-      button('📥 Ayarları yükle', importSettings, true);
+      button('Ayarları kopyala', exportSettings, true);
+      button('Ayarları yükle', importSettings, true);
     }
     document.body.appendChild(uiPanel);
     if (kind) showUiPreview(kind);
@@ -3862,8 +3862,8 @@
       b.addEventListener('click', (e) => { e.preventDefault(); fn(); });
       return b;
     };
-    const RULER = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-45 12 12)"><rect x="1" y="8" width="22" height="8" rx="1" fill="#f7a823" stroke="#333" stroke-width="1.6"/><path d="M5 8v4M8 8v2.5M11 8v4M14 8v2.5M17 8v4M20 8v2.5" stroke="#333" stroke-width="1.4"/></g></svg>';
-    const WHEEL = '<span style="width:16px;height:16px;border-radius:50%;background:conic-gradient(#f5e532,#f68a26,#e52d2d,#9c2163,#5450a3,#2a9fc9,#5fb446,#f5e532);-webkit-mask:radial-gradient(circle,transparent 35%,#000 40%);mask:radial-gradient(circle,transparent 35%,#000 40%)"></span>';
+    const RULER = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#a0abb6" stroke-width="1.3" aria-hidden="true"><path d="M1.5 5.5h13v5h-13zM4.5 5.5v2.5M8 5.5v3M11.5 5.5v2.5"/></svg>';
+    const WHEEL = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#a0abb6" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2" fill="#a0abb6"/></svg>';
     const openSolo = (page) => () => { drawer.classList.add('hidden'); openUiMode(page); };
     row.append(iconBtn(RULER, 'Havadaki çağrı adı boyutu', openSolo('airtag')));
     gndRow.append(iconBtn(RULER, 'Yerdeki çağrı adı boyutu', openSolo('gndtag')));
@@ -3873,7 +3873,7 @@
     // Tuş atama: yalnızca simge, listenin sağ altında
     const keyBtn = document.getElementById('btnKeyBinds');
     if (keyBtn) {
-      keyBtn.textContent = '⌨';
+      keyBtn.textContent = '⌨\uFE0E';
       keyBtn.title = 'Tuş atama';
       keyBtn.setAttribute('aria-label', 'Tuş atama');
       const square = 'display:inline-flex;align-items:center;justify-content:center;width:40px;height:30px;margin:0;padding:0;font-size:18px;line-height:1';
@@ -3945,7 +3945,7 @@
     this.classList.toggle('active', placingPuddleMode);
     if (placingPuddleMode) {
       atisDrawer.classList.add('hidden');
-      pickBannerText.textContent = '💧 Su Birikintisi Ekleme Aktif: Pist/taksi yolunda istediğiniz yerlere tıklayın';
+      pickBannerText.textContent = 'Su Birikintisi Ekleme Aktif: Pist/taksi yolunda istediğiniz yerlere tıklayın';
       spawnPickBanner.classList.remove('hidden');
     } else {
       spawnPickBanner.classList.add('hidden');
@@ -4037,7 +4037,7 @@
     awCtx.stroke();
 
     awCtx.fillStyle = '#94a3b8';
-    awCtx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+    awCtx.font = 'bold 9px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
     awCtx.textAlign = 'center';
     awCtx.textBaseline = 'middle';
     awCtx.fillText('360', cx, cy - r - 8);
@@ -4074,9 +4074,9 @@
     awCtx.stroke();
 
     awCtx.fillStyle = '#f8fafc';
-    awCtx.font = 'bold 10.5px "Segoe UI", system-ui, sans-serif';
+    awCtx.font = 'bold 10.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
     awCtx.fillText(`${Math.round(speedKt)}`, cx, cy - 4);
-    awCtx.font = 'bold 7.5px "Segoe UI", system-ui, sans-serif';
+    awCtx.font = 'bold 7.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
     awCtx.fillStyle = isGust ? '#fde047' : '#7dd3fc';
     awCtx.fillText(isGust ? `G${gustMax}` : isVrb ? 'VRB' : 'KT', cx, cy + 6.5);
   }
@@ -4189,7 +4189,7 @@
       spSelect.value = 'A_V';
       wp = AIRPORT.WAYPOINT_MAP['A_V'];
     }
-    document.getElementById('btnPickSpawnOnMap').textContent = `📍 Haritadan Seç: ${wp ? wp.label : '-'}`;
+    document.getElementById('btnPickSpawnOnMap').textContent = `Haritadan Seç: ${wp ? wp.label : '-'}`;
 
     document.getElementById('spCallsign').value = generateClientUniqueCallsign(selectedSpawnMode);
     document.getElementById('spSquawk').value = generateClientUniqueSquawk(selectedSpawnMode);
@@ -4278,7 +4278,7 @@
     placingPuddleMode = false;
     pickingSpawnPoint = true;
     spawnDrawer.classList.add('hidden');
-    pickBannerText.textContent = '🎯 Unsurun doğacağı noktaya tıklayın (Geliş/Gidiş ICAO otomatik atanır)';
+    pickBannerText.textContent = 'Unsurun doğacağı noktaya tıklayın (Geliş/Gidiş ICAO otomatik atanır)';
     spawnPickBanner.classList.remove('hidden');
   });
 
@@ -4288,7 +4288,7 @@
     spawnAfterPick = true;
     pickingSpawnPoint = true;
     spawnDrawer.classList.add('hidden');
-    pickBannerText.textContent = '🎯 Nokta seç';
+    pickBannerText.textContent = 'Nokta seç';
     spawnPickBanner.classList.remove('hidden');
   });
 
@@ -4512,7 +4512,7 @@
       ctx.lineWidth = nm >= 5 ? 1.3 : 1;
       ctx.stroke();
       ctx.fillStyle = nm >= 5 ? 'rgba(160, 171, 182, 0.55)' : 'rgba(139, 148, 158, 0.4)';
-      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.font = 'bold 10px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
       ctx.fillText(`${nm} NM`, datum.sx + 6, datum.sy - rPx + 12);
     });
     ctx.restore();
@@ -4784,7 +4784,7 @@
 
         if (!isFarLabelZoom()) {
           ctx.fillStyle = '#f8fafc';
-          ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px "Segoe UI", system-ui, sans-serif`;
+          ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(rwy.thr03.name, p1.sx + 8, p1.sy);
@@ -4834,7 +4834,7 @@
 
     if (showTwyNames && !layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
-      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -4921,9 +4921,9 @@
 
         ctx.rotate(-(cz.angleRad || 0));
         ctx.fillStyle = '#fed7aa';
-        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.font = 'bold 9.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`🚧 ${cz.label || 'İNŞAAT KAPALI'}`, 0, -hPx * 0.5 - 6);
+        ctx.fillText(`${cz.label || 'İNŞAAT KAPALI'}`, 0, -hPx * 0.5 - 6);
         ctx.restore();
       });
       ctx.restore();
@@ -4941,7 +4941,7 @@
       ctx.stroke();
       if (camera.scale > 0.12) {
         ctx.fillStyle = '#bae6fd';
-        ctx.font = 'bold 4.75px "Segoe UI", system-ui, sans-serif';
+        ctx.font = 'bold 4.75px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('TWR', tp.sx, tp.sy + 9);
       }
@@ -5009,7 +5009,7 @@
           ctx.save();
           ctx.translate(p.sx - Math.cos(nose) * dist, p.sy - Math.sin(nose) * dist);
           ctx.rotate(ta);
-          ctx.font = `bold ${fpx}px "Segoe UI", system-ui, sans-serif`;
+          ctx.font = `bold ${fpx}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#ffffff';
@@ -5035,7 +5035,7 @@
         (!wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : !isFarLabelZoom())));
 
       if (showLbl) {
-        ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px "Segoe UI", system-ui, sans-serif' : '9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif' : '9.5px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = wp.type === 'air' ? '#7dd3fc' : '#fca5a5';
         const txt = wp.category === 'outer_nm' ? `${wp.label} (${wp.altFt}FT)` : wp.label;
@@ -5047,7 +5047,7 @@
     // Yer noktaları açıkken taxiway isimleri noktaların altında kalmasın: yola yan tarafa, noktaların ÜSTÜNE çiz
     if (showTwyNames && layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
-      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -5291,7 +5291,7 @@
       ctx.beginPath();
       ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + len, y); ctx.lineTo(x + len, y - 4);
       ctx.stroke();
-      ctx.font = '10px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '10px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`${nm} NM`, x + 4, y - 3);
@@ -5328,7 +5328,7 @@
       if (distToPath(ac.rx, ac.ry, hp.path) > 28) continue;
       const p = worldToScreen(hp.x, hp.y);
       ctx.save();
-      ctx.font = 'bold 14px "Segoe UI", system-ui, sans-serif';
+      ctx.font = 'bold 14px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f0abfc';
       ctx.strokeStyle = '#0b0f14';
@@ -5499,11 +5499,11 @@
     const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
     const line2 = !isVeh ? [ac.aircraftType || '', ...((ac.z || 0) > 4 ? [String(Math.round((ac.altFt || 0) / 100)).padStart(3, '0'), Math.round(ac.speedKt || 0)] : [])].join('  ') : '';
-    ctx.font = isVeh ? `${8.5 * vs}px "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = isVeh ? `${8.5 * vs}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
     const w1 = ctx.measureText(line1).width;
     let w2 = 0;
     if (!isVeh && line2) {
-      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `${11 * ls}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
       w2 = ctx.measureText(line2).width;
     }
     const w = Math.max(w1, w2) + (isVeh ? 8 * vs : 14 * ls);
@@ -5953,7 +5953,7 @@
         ctx.arc(lp.sx, lp.sy, 3, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
-        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.font = 'bold 9px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(String(ac.callsign || '') + ' ' + String(cmd || ''), lp.sx + 6, lp.sy - 5);
@@ -5993,7 +5993,7 @@
     // Merkezde: tamamlanan tam tur sayısı (uçak seçili olsun olmasın)
     ctx.save();
     ctx.fillStyle = '#93c5fd';
-    ctx.font = `bold ${Math.max(7, Math.min(10, R * 0.9))}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `bold ${Math.max(7, Math.min(10, R * 0.9))}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(o.revs || 0), c.sx, c.sy);
@@ -6145,7 +6145,7 @@
         ctx.fillStyle = '#f59e0b';
         ctx.fill();
         ctx.fillStyle = '#091017';
-        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        ctx.font = 'bold 10px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(idx + 1), p.sx + 9, p.sy - 9);
@@ -6376,7 +6376,7 @@
     ctx.save();
     // Bekleyen (NDW_5 / SDW_5'te duran) uçak: aynı renkte yavaşça solup belirir
     if (ac.waitHold) ctx.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(nowMs * 0.004));
-    ctx.font = isVeh ? `${8.5 * vs}px "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = isVeh ? `${8.5 * vs}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
 
     // Connect leader line cleanly from aircraft symbol to nearest point on tag box!
     let nearX = Math.max(tagX, Math.min(tagX + boxW, p.sx));
@@ -6431,13 +6431,13 @@
     }
 
     if (!isVeh && line2) {
-      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `${11 * ls}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
     }
     // LOCAL uçak: tipin altında, aynı boyda, turuncu
     if (line3) {
-      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `${11 * ls}px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fb923c';
       ctx.fillText(line3, tagX + boxW / 2, tagY + (line2 ? 32 : 20) * ls);
