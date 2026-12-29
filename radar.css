@@ -1486,7 +1486,7 @@ body.phone-land #settingsDrawer { left: 68px; }
   grid-column: 4; grid-row: 1 / span 2; padding: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 3px; font-size: 10px; line-height: 1;
-  background: #d97706; border-color: #fbbf24; color: #fff;
+  background: #16a34a; border-color: #4ade80; color: #fff;
 }
 .cmd-main-grid .cmd-pas { background: #b91c1c; border-color: #f87171; color: #fff; }
 .cmd-main-grid .cmd-tag { background: #14235c; border-color: #4b6bdc; color: #fff; }
@@ -1534,7 +1534,7 @@ body.phone-land #settingsDrawer { left: 68px; }
   font: 800 9px/1 var(--font-mono); border-radius: 4px;
   background: #4b5563; border: 1px solid #9ca3af; color: #f3f4f6;
 }
-.atc-toggle.on { background: #d97706; border-color: #fbbf24; color: #fff; }
+.atc-toggle.on { background: #16a34a; border-color: #4ade80; color: #fff; }
 .ac-events { flex: 1 1 0; min-width: 0; contain: size; display: flex; flex-direction: column; justify-content: space-evenly; overflow: hidden; }
 .ev-row { display: flex; justify-content: flex-start; gap: 5px; font-size: 9.5px; letter-spacing: 0.35px; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
 .ev-row b { color: #fff; font-weight: 700; user-select: none; }
