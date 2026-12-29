@@ -1212,7 +1212,7 @@ html, body {
   font-size: 10px;
 }
 .ac-speed-lbl { color: #93c5fd; font-weight: 700; }
-.ac-speed-row b { color: #fde047; white-space: nowrap; min-width: 46px; text-align: right; }
+.ac-speed-row b { color: #fff; white-space: nowrap; min-width: 46px; text-align: right; }
 .ac-speed-row input[type="range"] { flex: 1; min-width: 60px; accent-color: #38bdf8; height: 5px; cursor: pointer; }
 .ac-speed-row .auto-spd-btn { padding: 1px 6px; font-size: 9.5px; }
 .ac-speed-row .icon-close-btn { width: 20px; height: 20px; font-size: 13px; }
