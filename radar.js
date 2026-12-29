@@ -5281,6 +5281,22 @@
     drawIncursionAlerts(W, nowMs || performance.now());
     drawCornerWindRose(W - 83, H - 83, serverState.atis || {});
     drawCornerExtras(serverState.atis || {});
+    {
+      const nm = [0.1, 0.25, 0.5, 1, 2, 5].find((n) => n * 1852 * camera.scale >= 60) || 5;
+      const len = nm * 1852 * camera.scale, x = 16, y = cssH - 18;
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = ctx.fillStyle = '#8b949e';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + len, y); ctx.lineTo(x + len, y - 4);
+      ctx.stroke();
+      ctx.font = '10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`${nm} NM`, x + 4, y - 3);
+      ctx.restore();
+    }
     requestAnimationFrame(renderRadar);
   }
 
@@ -5482,7 +5498,7 @@
     // Follow Me kutusu zoom'a göre ölçeklenir: uzaklaşınca küçücük kalır, yakınlaşınca tam boyut
     const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
-    const line2 = !isVeh ? (ac.aircraftType || '') : '';
+    const line2 = !isVeh ? [ac.aircraftType || '', ...((ac.z || 0) > 4 ? [String(Math.round((ac.altFt || 0) / 100)).padStart(3, '0'), Math.round(ac.speedKt || 0)] : [])].join('  ') : '';
     ctx.font = isVeh ? `${8.5 * vs}px "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "Segoe UI", system-ui, sans-serif`;
     const w1 = ctx.measureText(line1).width;
     let w2 = 0;
@@ -6180,16 +6196,16 @@
       : isVeh
       ? (unitColors[ac.unitType] || '#facc15')
       : ac.z > 4 // havadaki: yerden kalkan açık mavi, havadan gelen açık pembe
-      ? (seenDeparted.has(ac.id) ? '#7dd3fc' : '#ffb6d9')
+      ? (seenDeparted.has(ac.id) ? '#7dd3fc' : '#e3a9c0')
       : seenAirborne.has(ac.id) // yeni inmiş: cırtlak yeşil
-      ? '#b1d67f'
+      ? '#a9c28a'
       : ac.isLocal
-      ? '#4ade80'
+      ? '#7fc99a'
       : ac.isHeli
       ? '#f87171'
       : ac.rules === 'VFR'
-      ? '#4ade80'
-      : '#38bdf8';
+      ? '#7fc99a'
+      : '#7ab4d6';
     ac._tagColor = color;
 
     // Draw attached Pushback Tug & Towbar right in front of aircraft nose when pushing back!

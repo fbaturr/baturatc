@@ -1588,3 +1588,16 @@ body.phone-land #settingsDrawer { left: 68px; }
 .radar-topbar :is(.hub-back-btn,.cam-preset-btn,.spd-btn,.drawer-toggle-btn,.perm-toggle-btn,.open-tower-link,.open-tower-link.link-strip){height:28px;box-sizing:border-box;justify-content:center;padding:0 9px;border-radius:4px;font-size:11px;font-weight:600;letter-spacing:.02em;background:transparent;color:var(--text-muted);border-color:var(--border-btn);}
 .radar-topbar :is(.hub-back-btn,.cam-preset-btn,.spd-btn,.drawer-toggle-btn,.perm-toggle-btn,.open-tower-link):hover{background:var(--bg-btn-hover);color:var(--text-main);}
 .radar-topbar :is(.cam-preset-btn,.spd-btn,.drawer-toggle-btn).active{background:#22344a;color:var(--text-main);border-color:var(--accent-cyan);box-shadow:none;}
+
+/* Yan paneller: tek genişlik ve stil */
+.side-drawer{top:8px;right:8px;width:340px;padding:10px;border-color:var(--border-slate);border-radius:6px;box-shadow:none;}
+.drawer-header h3,.drawer-sub-title{color:var(--text-main);}
+/* Alt komut paneli: kompakt; renk = görev grubu (yer / kule / yaklaşma) */
+.aircraft-panel{border-color:var(--border-slate);border-radius:6px;box-shadow:none;}
+.cmd-main-grid{gap:3px;}
+.cmd-main-grid .cmd-btn{padding:3px 2px;border-radius:4px;}
+.aircraft-panel :is(.cmd-taxi,.cmd-pushback){background:#3a3222;border-color:#8a7440;color:#eadfbe;}
+.aircraft-panel .cmd-lineup{background:#22382c;border-color:#4d8a66;color:#cdeadb;}
+.aircraft-panel :is(.cmd-fly,.cmd-tp,.cmd-orbit-l,.cmd-orbit-r,.cmd-hold){background:#22344a;border-color:#4d6f96;color:#d3e4f7;}
+/* Bildirimler: sağ üstte, küçük */
+.toast-container{left:auto;right:10px;transform:none;align-items:flex-end;font-size:11px;}
