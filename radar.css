@@ -665,7 +665,7 @@ html, body {
   white-space: nowrap;
 }
 .cmd-btn:active { transform: scale(0.95); }
-.cmd-btn.active-cmd { box-shadow: 0 0 0 2px #fff inset; }
+.cmd-btn.active-cmd { box-shadow: none; }
 
 .cmd-taxi { background: #854d0e; border-color: #eab308; color: #fef9c3; }
 .cmd-pushback { background: #9a3412; border-color: #fb923c; color: #ffedd5; }
@@ -1491,7 +1491,7 @@ body.phone-land #settingsDrawer { left: 68px; }
 .cmd-main-grid .cmd-pas { background: #b91c1c; border-color: #f87171; color: #fff; }
 .cmd-main-grid .cmd-tag { background: #14235c; border-color: #4b6bdc; color: #fff; }
 .cmd-main-grid .cmd-orbit-r, .cmd-main-grid .cmd-orbit-l { background: #f5ecd2; border-color: #fffaf0; color: #3b2f14; }
-.cmd-main-grid .cmd-tp { background: #40e0d0; border-color: #a7fff4; color: #053b36; }
+.cmd-main-grid .cmd-tp { background: #4f98a3; border-color: #86bcc4; color: #04252a; }
 @media (max-width: 1100px) { .cmd-main-grid .cmd-otg { padding: 0; } }
 
 .ac-id-block { display: none !important; }
@@ -1546,9 +1546,9 @@ body.phone-land #settingsDrawer { left: 68px; }
 /* Panel ilk boyutunda sabit (824 x 89): yeni eklenenler yazılar küçültülerek içine sığdırılır */
 @media (min-width: 1101px) {
   #aircraftPanel { box-sizing: border-box; width: 824px; height: 89px; }
-  #aircraftPanel .ac-left { flex: 0 0 118px; width: 118px; gap: 4px; }
+  #aircraftPanel .ac-left { flex: 0 0 142px; width: 142px; gap: 4px; }
   #aircraftPanel .ev-row { font-size: 8px; letter-spacing: 0; gap: 3px; }
-  #aircraftPanel .ac-fields-grid { flex: 0 0 354px; width: 354px; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px; }
+  #aircraftPanel .ac-fields-grid { flex: 0 0 330px; width: 330px; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 4px; }
   #aircraftPanel .ac-fields-grid .field-item { min-width: 0; }
   #aircraftPanel .ac-fields-grid .field-item label { font-size: 7.5px; }
   #aircraftPanel .ac-fields-grid .field-item input,
@@ -1564,4 +1564,12 @@ body.phone-land #settingsDrawer { left: 68px; }
 /* Uzun havalimanı adı alt satıra kayar (panel büyümez) */
 @media (min-width: 1101px) {
   #aircraftPanel .ac-fields-grid.ac-fields-grid .field-item .field-city { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; max-height: 2em; overflow: hidden; font-size: 8px; line-height: 1; }
+}
+
+/* Saat: başlıkla birebir aynı yazı, belirince önüne = gelir */
+.ev-row b { font: inherit; letter-spacing: inherit; }
+.ev-row b:not(:empty)::before { content: "= "; }
+@media (min-width: 1101px) {
+  /* Orbit yazıları iki satır: düğme boyutu değişmeden sığar */
+  #aircraftPanel .cmd-main-grid .cmd-orbit-r, #aircraftPanel .cmd-main-grid .cmd-orbit-l { white-space: normal; line-height: 1; text-overflow: clip; }
 }

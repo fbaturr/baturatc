@@ -6255,7 +6255,7 @@
       ctx.stroke();
     }
 
-    if (isHovered && !isSelected) {
+    if (isHovered || isSelected) {
       ctx.beginPath();
       ctx.arc(p.sx, p.sy, isVeh ? 7 : 12, 0, Math.PI * 2);
       ctx.save();
