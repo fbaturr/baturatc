@@ -6258,9 +6258,12 @@
     if (isHovered && !isSelected) {
       ctx.beginPath();
       ctx.arc(p.sx, p.sy, isVeh ? 7 : 12, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.save();
+      ctx.globalAlpha *= 0.6;
+      ctx.strokeStyle = color; // halka etiketle aynı renkte
       ctx.lineWidth = 1.8;
       ctx.stroke();
+      ctx.restore();
     }
 
     const vecLen = Math.max(12, Math.min(46, ac.speedKt * 0.22));
