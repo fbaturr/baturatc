@@ -434,7 +434,7 @@
       ctx.arc(p.sx, p.sy, 15 + n * 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(s.label, p.sx, p.sy + 27 + n * 14);
       ctx.restore();
@@ -4037,7 +4037,7 @@
     awCtx.stroke();
 
     awCtx.fillStyle = '#94a3b8';
-    awCtx.font = 'bold 9px Consolas, monospace';
+    awCtx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
     awCtx.textAlign = 'center';
     awCtx.textBaseline = 'middle';
     awCtx.fillText('360', cx, cy - r - 8);
@@ -4074,9 +4074,9 @@
     awCtx.stroke();
 
     awCtx.fillStyle = '#f8fafc';
-    awCtx.font = 'bold 10.5px Consolas, monospace';
+    awCtx.font = 'bold 10.5px "Segoe UI", system-ui, sans-serif';
     awCtx.fillText(`${Math.round(speedKt)}`, cx, cy - 4);
-    awCtx.font = 'bold 7.5px Consolas, monospace';
+    awCtx.font = 'bold 7.5px "Segoe UI", system-ui, sans-serif';
     awCtx.fillStyle = isGust ? '#fde047' : '#7dd3fc';
     awCtx.fillText(isGust ? `G${gustMax}` : isVrb ? 'VRB' : 'KT', cx, cy + 6.5);
   }
@@ -4495,7 +4495,7 @@
       ctx.beginPath();
       for (let gx = x0; gx <= W; gx += stepPx) { ctx.moveTo(Math.round(gx) + 0.5, 0); ctx.lineTo(Math.round(gx) + 0.5, H); }
       for (let gy = y0; gy <= H; gy += stepPx) { ctx.moveTo(0, Math.round(gy) + 0.5); ctx.lineTo(W, Math.round(gy) + 0.5); }
-      ctx.strokeStyle = 'rgba(96, 150, 200, 0.14)';
+      ctx.strokeStyle = 'rgba(139, 148, 158, 0.14)';
       ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
@@ -4508,11 +4508,11 @@
       if (rPx < 25) return;
       ctx.beginPath();
       ctx.arc(datum.sx, datum.sy, rPx, 0, Math.PI * 2);
-      ctx.strokeStyle = nm >= 5 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(42, 74, 98, 0.24)';
+      ctx.strokeStyle = nm >= 5 ? 'rgba(139, 148, 158, 0.22)' : 'rgba(139, 148, 158, 0.12)';
       ctx.lineWidth = nm >= 5 ? 1.3 : 1;
       ctx.stroke();
-      ctx.fillStyle = nm >= 5 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(86, 128, 160, 0.42)';
-      ctx.font = 'bold 10px Consolas, monospace';
+      ctx.fillStyle = nm >= 5 ? 'rgba(160, 171, 182, 0.55)' : 'rgba(139, 148, 158, 0.4)';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
       ctx.fillText(`${nm} NM`, datum.sx + 6, datum.sy - rPx + 12);
     });
     ctx.restore();
@@ -4529,7 +4529,7 @@
       });
       if (pline.longRange) {
         ctx.setLineDash([8, 10]);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.26)';
+        ctx.strokeStyle = 'rgba(139, 148, 158, 0.24)';
         ctx.lineWidth = 1.25;
       } else {
         // Pattern çizgileri: ince gri kesikli
@@ -4544,7 +4544,7 @@
 
     // --- APRONS, STAND SAFETY BOXES & TAXILANES ---
     AIRPORT.APRONS.forEach((ap) => {
-      drawPolygonWorld(ap.polygon, '#1a2632', '#2f465b', 1.3);
+      drawPolygonWorld(ap.polygon, '#1c2127', '#343c45', 1.3);
       if (false && camera.scale > 0.16 && ap.taxilanePts && ap.taxilanePts.length > 1) { // apron sarı bitişik çizgi kapatıldı
         ctx.save();
         ctx.beginPath();
@@ -4567,7 +4567,7 @@
       ctx.beginPath();
       ctx.moveTo(e1.sx, e1.sy);
       ctx.lineTo(e2.sx, e2.sy);
-      ctx.strokeStyle = '#1a2632';
+      ctx.strokeStyle = '#1c2127';
       ctx.lineWidth = 3.4;
       ctx.lineCap = 'butt';
       ctx.stroke();
@@ -4619,7 +4619,7 @@
     // --- FLARED TAXIWAY INTERSECTION FILLETS & TAXIWAYS ---
     if (AIRPORT.TAXIWAY_FILLETS) {
       AIRPORT.TAXIWAY_FILLETS.forEach((poly) => {
-        drawPolygonWorld(poly, '#22313f', '#46657f', Math.max(1.2, 3.0 * camera.scale));
+        drawPolygonWorld(poly, '#252b32', '#4a545f', Math.max(1.2, 3.0 * camera.scale));
       });
     }
 
@@ -4631,27 +4631,27 @@
       ctx.beginPath();
       ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '49, 69, 86', 0.28);
+      ctx.strokeStyle = taxiFadeStyle(twy, '62, 69, 77', 0.28);
       ctx.lineWidth = Math.max(3.0, (twy.width + 11) * camera.scale);
       ctx.stroke();
       // Kenar şeridi
       ctx.beginPath();
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '46, 65, 83', 1);
+      ctx.strokeStyle = taxiFadeStyle(twy, '58, 65, 73', 1);
       ctx.lineWidth = Math.max(2.0, (twy.width + 5) * camera.scale);
       ctx.stroke();
     });
     // Re-fill fillet asphalt over shoulder strokes so junctions blend seamlessly!
     if (AIRPORT.TAXIWAY_FILLETS) {
       AIRPORT.TAXIWAY_FILLETS.forEach((poly) => {
-        drawPolygonWorld(poly, '#1f2b36', null, 0);
+        drawPolygonWorld(poly, '#22272d', null, 0);
       });
     }
     AIRPORT.TAXIWAYS.forEach((twy) => {
       ctx.beginPath();
       ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '31, 43, 54', 1);
+      ctx.strokeStyle = taxiFadeStyle(twy, '34, 39, 45', 1);
       ctx.lineWidth = Math.max(1.4, twy.width * camera.scale);
       ctx.stroke();
     });
@@ -4659,7 +4659,7 @@
 
     // --- TERMINAL BUILDINGS & JETBRIDGES (PASSENGER BOARDING BRIDGES) ---
     AIRPORT.BUILDINGS.forEach((b) => {
-      drawPolygonWorld(b.polygon, b.color, '#2f5f8a', 1.3);
+      drawPolygonWorld(b.polygon, b.color, '#4a545f', 1.3);
     });
 
     if (!isFarLabelZoom() && AIRPORT.JETBRIDGES) {
@@ -4740,11 +4740,11 @@
       const halfH = Math.max(2.5, (rwy.width * 0.5) * camera.scale);
       const rwyLenPx = p2.sx - p1.sx;
 
-      ctx.fillStyle = '#2b4155';
+      ctx.fillStyle = '#2c333b';
       ctx.fillRect(p1.sx, p1.sy - halfH - 1.5, rwyLenPx, halfH * 2 + 3);
-      ctx.fillStyle = '#1b242e';
+      ctx.fillStyle = '#1e2329';
       ctx.fillRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
-      ctx.strokeStyle = '#8aa6bf';
+      ctx.strokeStyle = '#8b949e';
       ctx.lineWidth = 1.1;
       ctx.strokeRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
 
@@ -4784,7 +4784,7 @@
 
         if (!isFarLabelZoom()) {
           ctx.fillStyle = '#f8fafc';
-          ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px Consolas, monospace`;
+          ctx.font = `bold ${Math.max(9, Math.min(14, camera.scale * 40))}px "Segoe UI", system-ui, sans-serif`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(rwy.thr03.name, p1.sx + 8, p1.sy);
@@ -4834,7 +4834,7 @@
 
     if (showTwyNames && !layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
-      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
+      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "Segoe UI", system-ui, sans-serif`;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -4921,7 +4921,7 @@
 
         ctx.rotate(-(cz.angleRad || 0));
         ctx.fillStyle = '#fed7aa';
-        ctx.font = 'bold 9.5px Consolas, monospace';
+        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(`🚧 ${cz.label || 'İNŞAAT KAPALI'}`, 0, -hPx * 0.5 - 6);
         ctx.restore();
@@ -4941,7 +4941,7 @@
       ctx.stroke();
       if (camera.scale > 0.12) {
         ctx.fillStyle = '#bae6fd';
-        ctx.font = 'bold 4.75px Consolas, monospace';
+        ctx.font = 'bold 4.75px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('TWR', tp.sx, tp.sy + 9);
       }
@@ -5009,7 +5009,7 @@
           ctx.save();
           ctx.translate(p.sx - Math.cos(nose) * dist, p.sy - Math.sin(nose) * dist);
           ctx.rotate(ta);
-          ctx.font = `bold ${fpx}px Consolas, monospace`;
+          ctx.font = `bold ${fpx}px "Segoe UI", system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#ffffff';
@@ -5035,7 +5035,7 @@
         (!wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : !isFarLabelZoom())));
 
       if (showLbl) {
-        ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px Consolas, monospace' : '9.5px Consolas, monospace';
+        ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px "Segoe UI", system-ui, sans-serif' : '9.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = wp.type === 'air' ? '#7dd3fc' : '#fca5a5';
         const txt = wp.category === 'outer_nm' ? `${wp.label} (${wp.altFt}FT)` : wp.label;
@@ -5047,7 +5047,7 @@
     // Yer noktaları açıkken taxiway isimleri noktaların altında kalmasın: yola yan tarafa, noktaların ÜSTÜNE çiz
     if (showTwyNames && layers.groundNodes && !isFarLabelZoom()) {
       ctx.save();
-      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px Consolas, monospace`;
+      ctx.font = `bold ${Math.max(8, Math.min(10.5, camera.scale * 29))}px "Segoe UI", system-ui, sans-serif`;
       ctx.lineJoin = 'round';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -5312,7 +5312,7 @@
       if (distToPath(ac.rx, ac.ry, hp.path) > 28) continue;
       const p = worldToScreen(hp.x, hp.y);
       ctx.save();
-      ctx.font = 'bold 14px Consolas, monospace';
+      ctx.font = 'bold 14px "Segoe UI", system-ui, sans-serif';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f0abfc';
       ctx.strokeStyle = '#0b0f14';
@@ -5483,11 +5483,11 @@
     const vs = ac.unitType === 'FOLLOW_ME' ? followMeTagScale() : 1;
     const line1 = ac.callsign || '';
     const line2 = !isVeh ? (ac.aircraftType || '') : '';
-    ctx.font = isVeh ? `${8.5 * vs}px Consolas, monospace` : `bold ${15 * ls}px Consolas, monospace`;
+    ctx.font = isVeh ? `${8.5 * vs}px "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "Segoe UI", system-ui, sans-serif`;
     const w1 = ctx.measureText(line1).width;
     let w2 = 0;
     if (!isVeh && line2) {
-      ctx.font = `${11 * ls}px Consolas, monospace`;
+      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
       w2 = ctx.measureText(line2).width;
     }
     const w = Math.max(w1, w2) + (isVeh ? 8 * vs : 14 * ls);
@@ -5937,7 +5937,7 @@
         ctx.arc(lp.sx, lp.sy, 3, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
-        ctx.font = 'bold 9px Consolas, monospace';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(String(ac.callsign || '') + ' ' + String(cmd || ''), lp.sx + 6, lp.sy - 5);
@@ -5977,7 +5977,7 @@
     // Merkezde: tamamlanan tam tur sayısı (uçak seçili olsun olmasın)
     ctx.save();
     ctx.fillStyle = '#93c5fd';
-    ctx.font = `bold ${Math.max(7, Math.min(10, R * 0.9))}px Consolas, monospace`;
+    ctx.font = `bold ${Math.max(7, Math.min(10, R * 0.9))}px "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(o.revs || 0), c.sx, c.sy);
@@ -6129,7 +6129,7 @@
         ctx.fillStyle = '#f59e0b';
         ctx.fill();
         ctx.fillStyle = '#091017';
-        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(idx + 1), p.sx + 9, p.sy - 9);
@@ -6360,7 +6360,7 @@
     ctx.save();
     // Bekleyen (NDW_5 / SDW_5'te duran) uçak: aynı renkte yavaşça solup belirir
     if (ac.waitHold) ctx.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(nowMs * 0.004));
-    ctx.font = isVeh ? `${8.5 * vs}px Consolas, monospace` : `bold ${15 * ls}px Consolas, monospace`;
+    ctx.font = isVeh ? `${8.5 * vs}px "Segoe UI", system-ui, sans-serif` : `bold ${15 * ls}px "Segoe UI", system-ui, sans-serif`;
 
     // Connect leader line cleanly from aircraft symbol to nearest point on tag box!
     let nearX = Math.max(tagX, Math.min(tagX + boxW, p.sx));
@@ -6415,13 +6415,13 @@
     }
 
     if (!isVeh && line2) {
-      ctx.font = `${11 * ls}px Consolas, monospace`;
+      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText(line2, tagX + boxW / 2, tagY + 20 * ls);
     }
     // LOCAL uçak: tipin altında, aynı boyda, turuncu
     if (line3) {
-      ctx.font = `${11 * ls}px Consolas, monospace`;
+      ctx.font = `${11 * ls}px "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fb923c';
       ctx.fillText(line3, tagX + boxW / 2, tagY + (line2 ? 32 : 20) * ls);
