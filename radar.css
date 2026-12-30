@@ -1629,3 +1629,16 @@ body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; 
 /* Kule düğmesi: mavi-gri */
 #linkOpenTower, #linkOpenTower:hover { color: #a8b3c0; border-color: #a8b3c0; background: rgba(168, 179, 192, 0.16); }
 #linkOpenTower:hover { background: rgba(168, 179, 192, 0.28); }
+
+/* Üst çubuk kısayolları: keskin ve kompakt (alttaki uçak komut paneli hariç) */
+.radar-topbar :is(button, a) {
+  border-radius: 3px !important;
+  border-width: 1px;
+  border-style: solid;
+  height: 24px; min-height: 0; box-sizing: border-box;
+  padding-top: 0 !important; padding-bottom: 0 !important;
+  padding-left: 8px; padding-right: 8px;
+  line-height: 1;
+}
+.radar-topbar :is(button, a):not(.active):not(#linkOpenTower) { border-color: #56616d; }
+.topbar-left, .topbar-center, .topbar-right, .sim-speed-group { gap: 3px; }
