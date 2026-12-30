@@ -5251,6 +5251,30 @@
     for (const id of Array.from(tagModeState.keys())) { if (!liveIds.has(id)) tagModeState.delete(id); }
     for (const id of Array.from(tagHold.keys())) { if (!liveIds.has(id)) tagHold.delete(id); }
 
+    // Uçuş izi: 3 sn'de bir konum, son 12 nokta
+    {
+      const t = performance.now();
+      ctx.save();
+      ctx.fillStyle = '#8b949e';
+      for (const u of unitList) {
+        if (SIM.isGroundVehicleUnit(u.unitType)) continue;
+        const tr = trails.get(u.id) || { t: 0, pts: [] };
+        trails.set(u.id, tr);
+        const last = tr.pts[tr.pts.length - 1];
+        if (last && Math.hypot(u.rx - last.x, u.ry - last.y) > 800) tr.pts.length = 0; // ışınlanma
+        if (t - tr.t > 3000 && (!last || Math.hypot(u.rx - last.x, u.ry - last.y) > 5)) {
+          tr.t = t;
+          tr.pts.push({ x: u.rx, y: u.ry });
+          if (tr.pts.length > 12) tr.pts.shift();
+        }
+        tr.pts.forEach((q, i) => {
+          const s = worldToScreen(q.x, q.y);
+          ctx.globalAlpha = (0.6 * (i + 1)) / tr.pts.length;
+          ctx.fillRect(s.sx - 1.5, s.sy - 1.5, 3, 3);
+        });
+      }
+      ctx.restore();
+    }
     const tagLayout = computeLabelLayout(unitList, W, H);
     for (let i = 0; i < unitList.length; i++) {
       drawUnitTarget(unitList[i], nowMs || 0, tagLayout.get(unitList[i].id));
@@ -6175,6 +6199,8 @@
     ctx.restore();
   }
 
+  const trails = new Map();
+
   function drawUnitTarget(ac, nowMs, layoutItem) {
     const p = worldToScreen(ac.rx, ac.ry);
     const isSelected = ac.id === selectedAircraftId;
@@ -6442,6 +6468,13 @@
       ctx.fillStyle = '#fb923c';
       ctx.fillText(line3, tagX + boxW / 2, tagY + (line2 ? 32 : 20) * ls);
     }
+    // Komut bekleyen uçak: etikette küçük nokta
+    if (!isVeh && (ac.waitHold || (ac.activeCommand === 'HOLD' && (ac.speedKt || 0) < 1))) {
+      ctx.beginPath();
+      ctx.arc(tagX + boxW - 3 * ls, tagY + 4 * ls, 3 * ls, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2b84b';
+      ctx.fill();
+    }
     // Seçili uçak: yazılara teğet dikdörtgen kutu (üstteki üçgen dahil)
     if (selBox && isSelected && !isVeh) {
       ctx.strokeStyle = selColor;
@@ -6680,7 +6713,11 @@
     ctx.strokeRect(r.x, r.y, r.w, r.h);
     ctx.font = '16px Segoe UI, Arial, "Segoe UI Emoji", sans-serif';
     ctx.fillStyle = '#d7dde3';
-    ctx.fillText('🌧', r.x + r.w / 2, r.y + r.h / 2 + 1);
+    ctx.strokeStyle = '#d7dde3';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = -1; i <= 1; i++) { const x = r.x + r.w / 2 + i * 6, y = r.y + r.h / 2; ctx.moveTo(x + 2, y - 5); ctx.lineTo(x - 2, y + 5); }
+    ctx.stroke();
 
     // QNH ve saat kutuları
     const q = lay.qnh, t = lay.time;
