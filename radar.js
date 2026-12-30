@@ -5050,7 +5050,7 @@
       } else {
         const isOuterNm = wp.category === 'outer_nm';
         const baseR = wp.isSubNode ? 1.7 : isOuterNm ? 2.8 : 2.4;
-        const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 5.6 : baseR;
+        const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 4.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.globalAlpha = inDraftIdx >= 0 ? 1 : 0.45;
@@ -5060,6 +5060,16 @@
         ctx.strokeStyle = '#e0f2fe';
         ctx.stroke();
         ctx.globalAlpha = 1;
+      }
+
+      // Seçim sırası: nokta üstte çizildiği için numara burada yazılır
+      if (inDraftIdx >= 0) {
+        ctx.fillStyle = wp.type === 'air' || patternKeepDot ? '#091017' : '#ffffff';
+        ctx.font = 'bold 8px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(inDraftIdx + 1), p.sx, p.sy + 0.5);
+        ctx.textBaseline = 'alphabetic';
       }
 
       const showLbl =
@@ -6158,7 +6168,7 @@
         const p = worldToScreen(w.x, w.y);
         const green = w.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(w.id) && !(hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(w.id));
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, 6, 0, Math.PI * 2);
+        ctx.arc(p.sx, p.sy, w.type === 'air' ? 4.8 : 6, 0, Math.PI * 2);
         ctx.fillStyle = w.type === 'air' ? (w.isSubNode || w.category === 'outer_nm' ? '#38bdf8' : '#0ea5e9') : green ? '#c1fdc2' : '#ef4444';
         ctx.fill();
         ctx.fillStyle = w.type === 'air' || green ? '#091017' : '#ffffff';
