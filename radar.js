@@ -3723,7 +3723,7 @@
       num.min = min;
       num.max = max;
       num.value = value;
-      num.style.cssText = 'width:62px;margin-left:4px;padding:1px 4px;background:#1f2528;color:#e2edf7;border:1px solid #3a444a;border-radius:4px;font:inherit';
+      num.style.cssText = 'width:62px;margin-left:4px;padding:1px 4px;background:#1f2528;color:#f1f2f4;border:1px solid #3a444a;border-radius:4px;font:inherit';
       const inp = document.createElement('input');
       inp.type = 'range';
       inp.min = min;
