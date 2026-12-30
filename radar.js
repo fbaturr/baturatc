@@ -4572,7 +4572,7 @@
 
     // --- APRONS, STAND SAFETY BOXES & TAXILANES ---
     AIRPORT.APRONS.forEach((ap) => {
-      drawPolygonWorld(ap.polygon, '#1a2632', '#2f465b', 1.3);
+      drawPolygonWorld(ap.polygon, '#2d3133', '#62696d', 1.3);
       if (false && camera.scale > 0.16 && ap.taxilanePts && ap.taxilanePts.length > 1) { // apron sarı bitişik çizgi kapatıldı
         ctx.save();
         ctx.beginPath();
@@ -4595,7 +4595,7 @@
       ctx.beginPath();
       ctx.moveTo(e1.sx, e1.sy);
       ctx.lineTo(e2.sx, e2.sy);
-      ctx.strokeStyle = '#1a2632';
+      ctx.strokeStyle = '#2d3133';
       ctx.lineWidth = 3.4;
       ctx.lineCap = 'butt';
       ctx.stroke();
@@ -4637,7 +4637,7 @@
           if (i === 0) ctx.moveTo(p.sx, p.sy);
           else ctx.lineTo(p.sx, p.sy);
         });
-        ctx.strokeStyle = 'rgba(30, 41, 59, 0.92)';
+        ctx.strokeStyle = 'rgba(58, 62, 65, 0.92)';
         ctx.lineWidth = Math.max(3.0, sr.width * camera.scale);
         ctx.stroke();
       });
@@ -4647,7 +4647,7 @@
     // --- FLARED TAXIWAY INTERSECTION FILLETS & TAXIWAYS ---
     if (AIRPORT.TAXIWAY_FILLETS) {
       AIRPORT.TAXIWAY_FILLETS.forEach((poly) => {
-        drawPolygonWorld(poly, '#22313f', '#46657f', Math.max(1.2, 3.0 * camera.scale));
+        drawPolygonWorld(poly, '#45494c', '#6d7377', Math.max(1.2, 3.0 * camera.scale));
       });
     }
 
@@ -4659,27 +4659,27 @@
       ctx.beginPath();
       ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '49, 69, 86', 0.28);
+      ctx.strokeStyle = taxiFadeStyle(twy, '96, 102, 106', 0.28);
       ctx.lineWidth = Math.max(3.0, (twy.width + 11) * camera.scale);
       ctx.stroke();
       // Kenar şeridi
       ctx.beginPath();
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '46, 65, 83', 1);
+      ctx.strokeStyle = taxiFadeStyle(twy, '96, 102, 106', 1);
       ctx.lineWidth = Math.max(2.0, (twy.width + 5) * camera.scale);
       ctx.stroke();
     });
     // Re-fill fillet asphalt over shoulder strokes so junctions blend seamlessly!
     if (AIRPORT.TAXIWAY_FILLETS) {
       AIRPORT.TAXIWAY_FILLETS.forEach((poly) => {
-        drawPolygonWorld(poly, '#1f2b36', null, 0);
+        drawPolygonWorld(poly, '#45494c', null, 0);
       });
     }
     AIRPORT.TAXIWAYS.forEach((twy) => {
       ctx.beginPath();
       ctx.lineCap = APRON3_JOIN_Y[twy.id] !== undefined ? 'butt' : 'round';
       traceTaxiPath(taxiDrawPts(twy), twy.width);
-      ctx.strokeStyle = taxiFadeStyle(twy, '31, 43, 54', 1);
+      ctx.strokeStyle = taxiFadeStyle(twy, '69, 73, 76', 1);
       ctx.lineWidth = Math.max(1.4, twy.width * camera.scale);
       ctx.stroke();
     });
@@ -4687,7 +4687,7 @@
 
     // --- TERMINAL BUILDINGS & JETBRIDGES (PASSENGER BOARDING BRIDGES) ---
     AIRPORT.BUILDINGS.forEach((b) => {
-      drawPolygonWorld(b.polygon, b.color, '#2f5f8a', 1.3);
+      drawPolygonWorld(b.polygon, '#50565a', '#8d9499', 1.3);
     });
 
     if (!isFarLabelZoom() && AIRPORT.JETBRIDGES) {
@@ -4768,11 +4768,11 @@
       const halfH = Math.max(2.5, (rwy.width * 0.5) * camera.scale);
       const rwyLenPx = p2.sx - p1.sx;
 
-      ctx.fillStyle = '#2b4155';
+      ctx.fillStyle = '#62686c';
       ctx.fillRect(p1.sx, p1.sy - halfH - 1.5, rwyLenPx, halfH * 2 + 3);
-      ctx.fillStyle = '#1b242e';
+      ctx.fillStyle = '#383b3e';
       ctx.fillRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
-      ctx.strokeStyle = '#8aa6bf';
+      ctx.strokeStyle = '#b9bfc3';
       ctx.lineWidth = 1.1;
       ctx.strokeRect(p1.sx, p1.sy - halfH, rwyLenPx, halfH * 2);
 
