@@ -239,6 +239,18 @@
   }
   const lblEta = document.getElementById('lblEta');
   const etaFieldWrap = document.getElementById('etaFieldWrap');
+  // Alan başlıkları kesilmesin: sığmayan yazı küçültülür, panel büyümez
+  function fitFieldLabels() {
+    document.querySelectorAll('#acFieldsGrid .field-item label').forEach((el) => {
+      el.style.fontSize = el.style.letterSpacing = '';
+      if (!el.clientWidth || el.scrollWidth <= el.clientWidth) return;
+      el.style.letterSpacing = '-0.2px';
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth && size > 5.5) el.style.fontSize = (size -= 0.25) + 'px';
+    });
+  }
+  const fieldsGrid = document.getElementById('acFieldsGrid');
+  if (fieldsGrid && window.ResizeObserver) new ResizeObserver(fitFieldLabels).observe(fieldsGrid);
   const acHeaderType = document.getElementById('acHeaderType');
   // Tahmini Varış / Geliş Tahmini: sunucu eta alanını taşımazsa yerelde saklanır
   const etaLocal = new Map();
@@ -1469,6 +1481,7 @@
     if (inpEta) inpEta.disabled = isVeh;
     if (etaFieldWrap) etaFieldWrap.classList.toggle('hidden', isVeh);
     if (lblEta) lblEta.textContent = acFlightDir(ac) === 'ARR' ? 'Geliş Tahmini' : 'Gidiş Tahmini';
+    requestAnimationFrame(fitFieldLabels);
     // Gelen uçakta "Gidiş Meydanı", kalkan uçakta "Geldiği Meydan" kalkar; kalan meydan boşluğu ortalar
     const dirNow = isVeh ? '' : acFlightDir(ac);
     acFieldsGrid.classList.toggle('dir-arr', dirNow === 'ARR');
