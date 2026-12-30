@@ -1580,3 +1580,25 @@ body.phone-land #settingsDrawer { left: 68px; }
 #inpSimSpeed::-webkit-slider-thumb, #inpSpeedSlider::-webkit-slider-thumb { -webkit-appearance: none; width: 5px; height: 12px; margin-top: -5px; background: #cbd8e4; border: 0; border-radius: 1px; }
 #inpSimSpeed::-moz-range-track, #inpSpeedSlider::-moz-range-track { height: 2px; background: #3b5368; }
 #inpSimSpeed::-moz-range-thumb, #inpSpeedSlider::-moz-range-thumb { width: 5px; height: 12px; background: #cbd8e4; border: 0; border-radius: 1px; }
+
+/* Köşeler keskin */
+button, input, select, a.open-tower-link, a.hub-back-btn, .aircraft-panel, .side-drawer, .strip-bay-panel,
+.hud-chip, .toast-msg, .replay-bar, .puddle-box, .spd-pop, .keybind-list, .ac-type-pill, .role-badge { border-radius: 0 !important; }
+
+/* Alt kısayol çubuğu yazı tipi (olay saatleri ile aynı) */
+#aircraftPanel, #aircraftPanel :is(button, input, select, label, span, b, div) { font-family: var(--font-ui) !important; font-weight: 400 !important; }
+
+/* Kısayol ipuçları */
+.spd-btn, .drawer-toggle-btn { position: relative; }
+.radar-topbar .cmd-key { right: 2px; bottom: 0; }
+.cmd-main-grid .cmd-taxi-split .cmd-key { display: block; right: 1px; bottom: 0; font-size: 6px; }
+
+.bg-swatch { width: 20px; height: 20px; border: 1px solid #94a3b8; cursor: pointer; }
+#inpRadarBg { width: 26px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* Temiz ekran: yalnızca alt kısayol çubuğu (ve sağ alt ATIS) kalır */
+#btnCleanExit { display: none; position: absolute; top: 8px; right: 8px; z-index: 40; width: 30px; height: 26px;
+  background: rgba(11, 22, 34, 0.6); color: #8196ab; border: 1px solid #2b4d6b; cursor: pointer; }
+body.clean-screen #btnCleanExit { display: block; }
+body.clean-screen :is(.radar-topbar, .radar-hud-top-left, .side-drawer, .strip-bay-panel, .replay-bar, .help-btn, #phRail) { display: none !important; }
+body.clean-screen .radar-stage { height: 100%; }
