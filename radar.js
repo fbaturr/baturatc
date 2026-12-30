@@ -3445,6 +3445,20 @@
     });
   }
 
+  let radarBg = '#050b12';
+  try { radarBg = localStorage.getItem('baturatc_bg') || radarBg; } catch (_) { /* yoksay */ }
+  (function initRadarBg() {
+    const inp = document.getElementById('inpRadarBg');
+    if (!inp) return;
+    const set = (v) => {
+      radarBg = inp.value = v;
+      try { localStorage.setItem('baturatc_bg', v); } catch (_) { /* yoksay */ }
+    };
+    inp.value = radarBg;
+    inp.addEventListener('input', () => set(inp.value));
+    document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => set(b.dataset.bg)));
+  })();
+
   let gridBgOn = false;
   try { gridBgOn = localStorage.getItem('baturatc_gridBg') === '1'; } catch (_) { /* yoksay */ }
   (function initGridBg() {
@@ -4481,7 +4495,7 @@
       }
     }
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-    ctx.fillStyle = '#050b12';
+    ctx.fillStyle = radarBg;
     ctx.fillRect(0, 0, W, H);
 
     // Kareli defter zemini (haritayla birlikte kayar; kapatılabilir)
@@ -4985,14 +4999,17 @@
           ? Math.max(2.8, Math.min(4.8, camera.scale * 13))
           : Math.max(2.4, Math.min(4.0, camera.scale * 11));
         const greenR = Math.max(4.6, Math.min(6.9, camera.scale * 25.3)); // yakınlaşınca aşırı büyümesin, uzakta da fark edilsin
-        const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
+        const dimRed = !selectedAircraftId && !patternKeepDot && inDraftIdx < 0; // uçak seçili değilken küçük ve soluk
+        const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : dimRed ? baseR * 0.65 : baseR;
+        ctx.globalAlpha = dimRed ? 0.45 : 1;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#c1fdc2' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
         ctx.fill();
         ctx.lineWidth = isStand ? 1.1 : 1.0;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#3f6b40' : '#450a0a';
+        ctx.strokeStyle = patternKeepDot ? '#3f6b40' : '#450a0a';
         ctx.stroke();
+        ctx.globalAlpha = 1;
 
         // Crisp stand number label when zoomed in on apron
         if (wp.category === 'stand' && wp.standNum && !isFarLabelZoom() && !isHovered && inDraftIdx < 0) {
@@ -5018,21 +5035,22 @@
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
-        const baseR = wp.isSubNode ? 2.8 : isOuterNm ? 4.6 : 4;
+        const baseR = wp.isSubNode ? 1.7 : isOuterNm ? 2.8 : 2.4;
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 5.6 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
+        ctx.globalAlpha = inDraftIdx >= 0 ? 1 : 0.45;
         ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#38bdf8' : isOuterNm ? '#38bdf8' : '#0ea5e9';
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#e0f2fe';
+        ctx.strokeStyle = '#e0f2fe';
         ctx.stroke();
+        ctx.globalAlpha = 1;
       }
 
       const showLbl =
         isHovered ||
-        inDraftIdx >= 0 ||
-        (!wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : !isFarLabelZoom())));
+        (inDraftIdx < 0 && !wp.isSubNode && layers.labels && (wp.category === 'outer_nm' || (wp.type === 'air' ? camera.scale > 0.08 : !isFarLabelZoom())));
 
       if (showLbl) {
         ctx.font = wp.category === 'outer_nm' || isHovered ? 'bold 10px Consolas, monospace' : '9.5px Consolas, monospace';
@@ -6124,15 +6142,16 @@
 
       resolvedDraft.forEach((w, idx) => {
         const p = worldToScreen(w.x, w.y);
+        const green = w.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(w.id) && !(hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(w.id));
         ctx.beginPath();
-        ctx.arc(p.sx + 9, p.sy - 9, 8, 0, Math.PI * 2);
-        ctx.fillStyle = '#f59e0b';
+        ctx.arc(p.sx, p.sy, 6, 0, Math.PI * 2);
+        ctx.fillStyle = w.type === 'air' ? (w.isSubNode || w.category === 'outer_nm' ? '#38bdf8' : '#0ea5e9') : green ? '#c1fdc2' : '#ef4444';
         ctx.fill();
-        ctx.fillStyle = '#091017';
-        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.fillStyle = w.type === 'air' || green ? '#091017' : '#ffffff';
+        ctx.font = 'bold 9px Consolas, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(idx + 1), p.sx + 9, p.sy - 9);
+        ctx.fillText(String(idx + 1), p.sx, p.sy + 0.5);
       });
     } else if (ac.splinePreview && ac.splinePreview.length > 1) {
       let startIdx = 0;

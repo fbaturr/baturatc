@@ -58,12 +58,9 @@
     </div>
 
     <div class="topbar-center">
-      <button class="cam-preset-btn" data-preset="area10">10 NM SAHA</button>
       <button class="cam-preset-btn" data-preset="area5">5 NM SAHA</button>
       <button class="cam-preset-btn active" data-preset="pattern">PATERN</button>
       <button class="cam-preset-btn" data-preset="ground">MEYDAN</button>
-      <button class="cam-preset-btn" data-preset="thr03">03 EŞİĞİ</button>
-      <button class="cam-preset-btn" data-preset="thr21">21 EŞİĞİ</button>
       <div class="divider-v"></div>
       <button type="button" class="drawer-toggle-btn" id="btnQuickDefault" title="Varsayılan senaryoya dön">VARSAYILAN</button>
     </div>
@@ -73,7 +70,7 @@
         <button class="spd-btn" id="btnPause" title="Duraklat / Devam Et"><svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg></button>
         <button class="spd-btn" data-speed="0.5" title="Yavaş çekim (hata analizi)">0.5x</button>
         <button class="spd-btn" data-speed="1">1x</button>
-        <span style="display:inline-block;width:110px;align-self:center">
+        <span style="display:inline-block;width:110px;margin-left:12px;align-self:center">
           <input type="range" id="inpSimSpeed" min="2" max="10" step="2" value="2" title="Simülasyon hızı (2–10)" style="width:100%;margin:0;display:block;position:relative" />
           <span aria-hidden="true" style="display:flex;justify-content:space-between;padding:1px 7px 0"><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i></span>
         </span>
@@ -345,6 +342,13 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;">
         <input type="checkbox" id="chkGridBg" checked style="width:13px;height:13px;margin:0;"> Kareli defter zemini
       </label>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8">
+        <input type="color" id="inpRadarBg" value="#050b12" style="width:30px;height:22px;padding:0;border:0;background:none;cursor:pointer" />
+        <span>Zemin rengi</span>
+        <button type="button" data-bg="#1e2425" title="30 36 37" aria-label="Zemin 30 36 37" style="width:22px;height:22px;padding:0;border:1px solid #64748b;border-radius:4px;background:#1e2425;cursor:pointer"></button>
+        <button type="button" data-bg="#161818" title="22 24 24" aria-label="Zemin 22 24 24" style="width:22px;height:22px;padding:0;border:1px solid #64748b;border-radius:4px;background:#161818;cursor:pointer"></button>
+        <button type="button" data-bg="#181b1b" title="24 27 27" aria-label="Zemin 24 27 27" style="width:22px;height:22px;padding:0;border:1px solid #64748b;border-radius:4px;background:#181b1b;cursor:pointer"></button>
+      </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;">
         <input type="checkbox" id="chkIlsLines" checked style="width:13px;height:13px;margin:0;"> ILS yaklaşma hattı
       </label>
@@ -588,6 +592,6 @@
 
   <script src="engine.js?v=20261453"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261471"></script>
+  <script src="radar.js?v=20261472"></script>
 </body>
 </html>
