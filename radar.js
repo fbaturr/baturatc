@@ -3089,7 +3089,7 @@
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'cleanScreen')) {
       e.preventDefault();
-      if (!e.repeat) document.body.classList.toggle('clean-screen');
+      if (!e.repeat) { document.body.classList.toggle('clean-screen'); resizeCanvas(); }
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {

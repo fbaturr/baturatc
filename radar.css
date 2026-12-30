@@ -1614,3 +1614,8 @@ body.clean-screen .radar-stage > :not(canvas):not(#aircraftPanel):not(#toastCont
   #aircraftPanel .ac-fields-grid { flex: 0 1 314px; width: 314px; min-width: 0; }
   #aircraftPanel .ac-ctrl-block { flex: 0 1 318px; width: 318px; min-width: 0; }
 }
+
+/* Temiz ekran: radar zemini en üste kadar uzanır, hız düğmeleri üstünde yüzer */
+body.clean-screen .radar-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; pointer-events: none; }
+body.clean-screen .radar-topbar .sim-speed-group { pointer-events: auto; }
+body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; }
