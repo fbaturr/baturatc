@@ -4556,12 +4556,12 @@
         else ctx.lineTo(p.sx, p.sy);
       });
       if (pline.longRange) {
-        ctx.setLineDash([8, 10]);
+        { const nmPx = AIRPORT.NM_TO_M * camera.scale; ctx.setLineDash([0.11 * nmPx, 0.14 * nmPx]); } // zoomda çizgi sayısı sabit
         ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
         ctx.lineWidth = 1.25;
       } else {
         // Pattern çizgileri: ince gri kesikli
-        ctx.setLineDash([6, 6]);
+        { const nmPx = AIRPORT.NM_TO_M * camera.scale; ctx.setLineDash([0.0625 * nmPx, 0.0625 * nmPx]); }
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
         ctx.lineWidth = 0.9;
       }
