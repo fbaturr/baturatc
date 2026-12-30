@@ -5971,7 +5971,7 @@
           ctx.lineTo(p.sx, p.sy);
         });
         ctx.strokeStyle = col;
-        ctx.lineWidth = (ac.cmdTag || ac.activeCommand) === 'TOUCHGO' ? 1.86 : 0.93;
+        ctx.lineWidth = (ac.cmdTag || ac.activeCommand) === 'TOUCHGO' ? 0.93 : 0.93;
         ctx.stroke();
         const last = rest[rest.length - 1];
         const lp = worldToScreen(last[0], last[1]);
@@ -6194,7 +6194,7 @@
         ctx.lineTo(p.sx, p.sy);
       });
       ctx.strokeStyle = routeColor(ac);
-      ctx.lineWidth = (ac.cmdTag || ac.activeCommand) === 'TOUCHGO' ? 3.34 : 1.67;
+      ctx.lineWidth = (ac.cmdTag || ac.activeCommand) === 'TOUCHGO' ? 1.67 : 1.67;
       ctx.stroke();
     } else if ((ac.activeCommand === 'ORBIT_L' || ac.activeCommand === 'ORBIT_R' || ac.activeCommand === 'ORBIT') && ac.orbitCenter) {
       drawOrbitRing(ac, 1.33);
