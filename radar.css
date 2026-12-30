@@ -1606,3 +1606,11 @@ body.clean-screen .radar-stage > :not(canvas):not(#aircraftPanel):not(#toastCont
 
 /* Akıcılık: canlı radarın üstünde bulanıklık efekti her karede yeniden hesaplanıyordu */
 .aircraft-panel, .strip-bay-panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Panel kaydırmasız: en az genişleme, dar ekranda alanlar ve düğmeler daralır */
+@media (min-width: 1101px) {
+  #aircraftPanel { width: 824px; height: auto; min-height: 89px; overflow: hidden; }
+  #aircraftPanel .ac-left { flex: 0 0 158px; width: 158px; }
+  #aircraftPanel .ac-fields-grid { flex: 0 1 314px; width: 314px; min-width: 0; }
+  #aircraftPanel .ac-ctrl-block { flex: 0 1 318px; width: 318px; min-width: 0; }
+}
