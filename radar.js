@@ -783,7 +783,6 @@
     if (pauseBtn.dataset.paused !== String(!!msg.simPaused)) {
       pauseBtn.dataset.paused = String(!!msg.simPaused);
       pauseBtn.innerHTML = msg.simPaused ? '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>' : '<svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg>';
-      pauseBtn.insertAdjacentHTML('beforeend', `<span class="cmd-key" data-act="pause">${keyLabel(keyBinds.pause)}</span>`);
     }
     pauseBtn.classList.toggle('active', msg.simPaused);
     document.querySelectorAll('.spd-btn[data-speed]').forEach((b) => {
@@ -2951,13 +2950,13 @@
     pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x', 
     speed6: 'Hız 6x', speed8: 'Hız 8x', 
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
-    pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi', clean: 'Temiz ekran'
+    pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
   };
   const KEY_DEFAULTS = {
     pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4', 
     speed6: 'Digit6', speed8: 'Digit8', 
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
-    undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab', clean: 'KeyV'
+    undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
   };
   const KEY_RESERVED = new Set(['Escape', 'Backspace', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
   var keyBinds = Object.assign({}, KEY_DEFAULTS);
@@ -2965,7 +2964,6 @@
     const sk = JSON.parse(localStorage.getItem('baturatc_keys') || 'null');
     if (sk && typeof sk === 'object') {
       if (!sk.otg && sk.focus === 'KeyO') delete sk.focus; // O artık OTG
-      if (!sk.clean) { delete sk.pas; delete sk.otg; } // PAS = P, OTG = O
       Object.keys(KEY_DEFAULTS).forEach((a) => { if (typeof sk[a] === 'string' && sk[a]) keyBinds[a] = sk[a]; });
     }
   } catch (_) { /* yoksay */ }
@@ -2986,9 +2984,6 @@
       const el = document.querySelector('.cmd-btn[data-cmd="' + cmd + '"] .cmd-key');
       if (el) el.textContent = keyLabel(keyBinds[act]);
     });
-    const tag = document.querySelector('.cmd-btn[data-cmd="TOUCHGO"] .cmd-key');
-    if (tag) tag.textContent = keyLabel(keyBinds.taxi);
-    document.querySelectorAll('.cmd-key[data-act]').forEach((el) => { el.textContent = keyLabel(keyBinds[el.dataset.act]); });
   }
   function saveKeyBinds() {
     try { localStorage.setItem('baturatc_keys', JSON.stringify(keyBinds)); } catch (_) { /* yoksay */ }
@@ -3083,11 +3078,6 @@
       sendNet({ type: 'SET_HEADING_STOP', id: selectedAircraftId, dir: headingDir });
       return;
     }
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'clean')) {
-      e.preventDefault();
-      toggleClean();
-      return;
-    }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {
       e.preventDefault();
       if (btnTwyNames) btnTwyNames.click();
@@ -3151,13 +3141,6 @@
       }
     }
   });
-
-  function toggleClean() {
-    document.body.classList.toggle('clean-screen');
-    window.dispatchEvent(new Event('resize'));
-  }
-  document.getElementById('btnClean').addEventListener('click', toggleClean);
-  document.getElementById('btnCleanExit').addEventListener('click', toggleClean);
 
   function exitSpecialPickModes() {
     pickingSpawnPoint = false;
@@ -3461,20 +3444,6 @@
       sendNet({ type: 'SIM_CONTROL', autoTaxiYield: autoStopWanted });
     });
   }
-
-  let radarBg = '#050b12';
-  try { radarBg = localStorage.getItem('baturatc_radarBg') || radarBg; } catch (_) { /* yoksay */ }
-  (function initRadarBg() {
-    const inp = document.getElementById('inpRadarBg');
-    if (!inp) return;
-    const set = (c) => {
-      radarBg = inp.value = c;
-      try { localStorage.setItem('baturatc_radarBg', c); } catch (_) { /* yoksay */ }
-    };
-    inp.value = radarBg;
-    inp.addEventListener('input', () => set(inp.value));
-    document.querySelectorAll('.bg-swatch').forEach((b) => b.addEventListener('click', () => set(b.dataset.bg)));
-  })();
 
   let gridBgOn = false;
   try { gridBgOn = localStorage.getItem('baturatc_gridBg') === '1'; } catch (_) { /* yoksay */ }
@@ -4512,7 +4481,7 @@
       }
     }
     ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
-    ctx.fillStyle = radarBg;
+    ctx.fillStyle = '#050b12';
     ctx.fillRect(0, 0, W, H);
 
     // Kareli defter zemini (haritayla birlikte kayar; kapatılabilir)
@@ -5016,8 +4985,7 @@
           ? Math.max(2.8, Math.min(4.8, camera.scale * 13))
           : Math.max(2.4, Math.min(4.0, camera.scale * 11));
         const greenR = Math.max(4.6, Math.min(6.9, camera.scale * 25.3)); // yakınlaşınca aşırı büyümesin, uzakta da fark edilsin
-        const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR * 0.65;
-        ctx.globalAlpha = patternKeepDot || inDraftIdx >= 0 ? 1 : 0.5;
+        const r = isHovered ? 6.5 : patternKeepDot ? greenR : inDraftIdx >= 0 ? 5.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.fillStyle = isHovered ? '#fde047' : isPb ? '#ef4444' : patternKeepDot ? '#c1fdc2' : wp.isSubNode ? 'rgba(248, 113, 113, 0.85)' : '#ef4444';
@@ -5025,7 +4993,6 @@
         ctx.lineWidth = isStand ? 1.1 : 1.0;
         ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : isPb ? '#450a0a' : patternKeepDot ? '#3f6b40' : '#450a0a';
         ctx.stroke();
-        ctx.globalAlpha = 1;
 
         // Crisp stand number label when zoomed in on apron
         if (wp.category === 'stand' && wp.standNum && !isFarLabelZoom() && !isHovered && inDraftIdx < 0) {
@@ -5051,9 +5018,8 @@
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
-        const baseR = wp.isSubNode ? 1.8 : isOuterNm ? 3 : 2.6;
+        const baseR = wp.isSubNode ? 2.8 : isOuterNm ? 4.6 : 4;
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 5.6 : baseR;
-        ctx.globalAlpha = inDraftIdx >= 0 ? 1 : 0.45;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
         ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#38bdf8' : isOuterNm ? '#38bdf8' : '#0ea5e9';
@@ -5061,7 +5027,6 @@
         ctx.lineWidth = 1;
         ctx.strokeStyle = inDraftIdx >= 0 ? '#fde047' : '#e0f2fe';
         ctx.stroke();
-        ctx.globalAlpha = 1;
       }
 
       const showLbl =
@@ -5078,25 +5043,6 @@
       }
     });
 
-
-    // Seçilen rota noktaları: noktanın üstünde, kendi renginde, içinde sıra numarası
-    if (selectedAircraftId && renderAcMap.get(selectedAircraftId)) {
-      ctx.save();
-      ctx.font = 'bold 8.5px Arial';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      draftRoute.map(resolveRouteItem).filter(Boolean).forEach((w, idx) => {
-        const p = worldToScreen(w.x, w.y);
-        const green = w.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(w.id);
-        ctx.beginPath();
-        ctx.arc(p.sx, p.sy, w.type === 'air' ? 5.6 : 5.8, 0, Math.PI * 2);
-        ctx.fillStyle = w.type === 'air' ? '#0ea5e9' : green ? '#c1fdc2' : '#ef4444';
-        ctx.fill();
-        ctx.fillStyle = green ? '#052e16' : '#ffffff';
-        ctx.fillText(String(idx + 1), p.sx, p.sy + 0.5);
-      });
-      ctx.restore();
-    }
 
     // Yer noktaları açıkken taxiway isimleri noktaların altında kalmasın: yola yan tarafa, noktaların ÜSTÜNE çiz
     if (showTwyNames && layers.groundNodes && !isFarLabelZoom()) {
@@ -6176,6 +6122,18 @@
         ctx.setLineDash([]);
       }
 
+      resolvedDraft.forEach((w, idx) => {
+        const p = worldToScreen(w.x, w.y);
+        ctx.beginPath();
+        ctx.arc(p.sx + 9, p.sy - 9, 8, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+        ctx.fillStyle = '#091017';
+        ctx.font = 'bold 10px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx + 1), p.sx + 9, p.sy - 9);
+      });
     } else if (ac.splinePreview && ac.splinePreview.length > 1) {
       let startIdx = 0;
       let bestD = Infinity;

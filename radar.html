@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <script src="pwa.js?v=20261231" defer></script>
-  <link rel="stylesheet" href="radar.css?v=20261501" />
+  <link rel="stylesheet" href="radar.css?v=20261443" />
 <style>
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
@@ -58,20 +58,22 @@
     </div>
 
     <div class="topbar-center">
+      <button class="cam-preset-btn" data-preset="area10">10 NM SAHA</button>
       <button class="cam-preset-btn" data-preset="area5">5 NM SAHA</button>
       <button class="cam-preset-btn active" data-preset="pattern">PATERN</button>
       <button class="cam-preset-btn" data-preset="ground">MEYDAN</button>
+      <button class="cam-preset-btn" data-preset="thr03">03 EŞİĞİ</button>
+      <button class="cam-preset-btn" data-preset="thr21">21 EŞİĞİ</button>
       <div class="divider-v"></div>
-      <button type="button" class="drawer-toggle-btn" id="btnClean" title="Temiz ekran">TEMİZ<span class="cmd-key" data-act="clean">V</span></button>
       <button type="button" class="drawer-toggle-btn" id="btnQuickDefault" title="Varsayılan senaryoya dön">VARSAYILAN</button>
     </div>
 
     <div class="topbar-right">
       <div class="sim-speed-group">
-        <button class="spd-btn" id="btnPause" title="Duraklat / Devam Et"><svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg><span class="cmd-key" data-act="pause"></span></button>
+        <button class="spd-btn" id="btnPause" title="Duraklat / Devam Et"><svg class="ico" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx=".6"/><rect x="7.2" y="1.5" width="2.8" height="9" rx=".6"/></svg></button>
         <button class="spd-btn" data-speed="0.5" title="Yavaş çekim (hata analizi)">0.5x</button>
-        <button class="spd-btn" data-speed="1">1x<span class="cmd-key" data-act="speed1">1</span></button>
-        <span style="display:inline-block;width:110px;margin-left:10px;align-self:center">
+        <button class="spd-btn" data-speed="1">1x</button>
+        <span style="display:inline-block;width:110px;align-self:center">
           <input type="range" id="inpSimSpeed" min="2" max="10" step="2" value="2" title="Simülasyon hızı (2–10)" style="width:100%;margin:0;display:block;position:relative" />
           <span aria-hidden="true" style="display:flex;justify-content:space-between;padding:1px 7px 0"><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i><i style="width:1px;height:5px;background:#94a3b8"></i></span>
         </span>
@@ -83,14 +85,13 @@
       <button type="button" class="perm-toggle-btn" id="btnPermBirdsEye" title="Kule ekranında Kuşbakışı (Bird's-Eye) görüş butonuna izin ver / kapat">Kuşbakışı</button>
       <button class="drawer-toggle-btn" id="btnToggleAtis" title="ATIS &amp; Hava" aria-label="HAVA">HAVA</button>
       <button class="drawer-toggle-btn accent" id="btnToggleSpawn" title="Trafik / Araç Ekle" aria-label="EKLE">EKLE</button>
-      <button class="drawer-toggle-btn" id="btnToggleAcList" title="Tüm uçak ve araçların listesi">LİSTE (<span id="acListCount">0</span>)<span class="cmd-key" data-act="acList">Tab</span></button>
+      <button class="drawer-toggle-btn" id="btnToggleAcList" title="Tüm uçak ve araçların listesi">LİSTE (<span id="acListCount">0</span>)</button>
       <a href="./strips.html" id="linkOpenStrips" target="_blank" rel="opener" class="open-tower-link link-strip" title="Dijital Strip Holder Ekranını Aç">STRİP<svg class="ico-ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="./tower.html" id="linkOpenTower" class="open-tower-link" title="Kule POV Ekranını Aç">KULE<svg class="ico-ext" viewBox="0 0 12 12" width="9" height="9" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
   </header>
 
   <main class="radar-stage">
-    <button type="button" id="btnCleanExit" title="Panelleri geri getir">▣<span class="cmd-key" data-act="clean">V</span></button>
     <canvas id="radarCanvas"></canvas>
 
     <div class="radar-hud-top-left">
@@ -225,10 +226,10 @@
 
         <div class="command-buttons-row">
           <div class="cmd-main-grid">
-            <button type="button" class="cmd-btn cmd-pas" data-cmd="GOAROUND" title="PAS — Pas geç (go-around): inişi iptal et, mevcut yönde tırman" aria-label="Pas geç"><span>P</span><span>A</span><span>S</span><span class="cmd-key" aria-hidden="true">P</span></button>
-            <button type="button" class="cmd-btn cmd-tag" data-cmd="TOUCHGO" title="TAG — Touch and go: piste teker koy (~3 sn), tekrar kalk ve devam et" aria-label="Touch and go"><span>T</span><span>A</span><span>G</span><span class="cmd-key" aria-hidden="true">T</span></button>
-            <button type="button" class="cmd-btn cmd-extd" data-cmd="EXTEND" title="EXTD — Extend: tüm komutları bırak, mevcut yönde düz uç" aria-label="Extend"><span>E</span><span>X</span><span>T</span><span>D</span><span class="cmd-key" aria-hidden="true">E</span></button>
-            <button type="button" class="cmd-btn cmd-otg" data-cmd="OTG" title="OTG — base leg ve final yapıp piste in" aria-label="OTG"><span>O</span><span>T</span><span>G</span><span class="cmd-key" aria-hidden="true">O</span></button>
+            <button type="button" class="cmd-btn cmd-pas" data-cmd="GOAROUND" title="PAS — Pas geç (go-around): inişi iptal et, mevcut yönde tırman" aria-label="Pas geç"><span>P</span><span>A</span><span>S</span></button>
+            <button type="button" class="cmd-btn cmd-tag" data-cmd="TOUCHGO" title="TAG — Touch and go: piste teker koy (~3 sn), tekrar kalk ve devam et" aria-label="Touch and go"><span>T</span><span>A</span><span>G</span></button>
+            <button type="button" class="cmd-btn cmd-extd" data-cmd="EXTEND" title="EXTD — Extend: tüm komutları bırak, mevcut yönde düz uç" aria-label="Extend"><span>E</span><span>X</span><span>T</span><span>D</span></button>
+            <button type="button" class="cmd-btn cmd-otg" data-cmd="OTG" title="OTG — base leg ve final yapıp piste in" aria-label="OTG"><span>O</span><span>T</span><span>G</span></button>
             <div class="cmd-taxi-split" id="taxiSplit">
               <button type="button" class="cmd-btn cmd-taxi" data-cmd="TAXI" title="Kısayol: T">TAXI<span class="cmd-key" aria-hidden="true">T</span></button>
               <button type="button" class="cmd-btn cmd-fasttaxi" data-cmd="FASTTAXI" title="HIZLI TAKSİ — önce haritadan varış noktasına tıklayın, sonra buna basın: en kısa yoldan taksi" aria-label="Hızlı taksi">HIZLI</button>
@@ -245,7 +246,7 @@
             <button type="button" class="fx-btn" id="btnToggleFire" title="Yangın: Kapalı">🔥</button>
             <button type="button" class="fx-btn" id="btnToggleSmoke" title="Duman: Kapalı">💨</button>
           </div>
-          <button type="button" class="cmd-btn cmd-kill" id="btnKillAc" title="KILL — simülasyondan kaldır (Kısayol: DEL)" aria-label="KILL">✕<span class="cmd-key" data-act="kill">DEL</span></button>
+          <button type="button" class="cmd-btn cmd-kill" id="btnKillAc" title="KILL — simülasyondan kaldır (Kısayol: DEL)" aria-label="KILL">✕</button>
         </div>
 
 
@@ -350,7 +351,6 @@
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8;cursor:pointer;">
         <input type="checkbox" id="chkRangeRings" checked style="width:13px;height:13px;margin:0;"> Mesafe halkaları
       </label>
-      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:#94a3b8">Zemin rengi <button type="button" class="bg-swatch" data-bg="#050b12" style="background:#050b12" title="#050b12"></button><button type="button" class="bg-swatch" data-bg="#909090" style="background:#909090" title="#909090"></button><button type="button" class="bg-swatch" data-bg="#3d3d3d" style="background:#3d3d3d" title="#3d3d3d"></button><button type="button" class="bg-swatch" data-bg="#555756" style="background:#555756" title="#555756"></button><input type="color" id="inpRadarBg" value="#050b12" title="Özel renk" /></div>
       <button type="button" id="btnKeyBinds" class="keybind-toggle">⌨ Tuş atama ▾</button>
       <div id="keyBindList" class="keybind-list hidden"></div>
       <label class="panel-alpha-wrap" title="Panel saydamlığı" style="margin-top:8px;font-size:11px;color:#94a3b8">
@@ -588,6 +588,6 @@
 
   <script src="engine.js?v=20261453"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261500"></script>
+  <script src="radar.js?v=20261471"></script>
 </body>
 </html>
