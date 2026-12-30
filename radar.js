@@ -3459,17 +3459,19 @@
     });
   }
 
-  let radarBg = '#050b12';
-  try { radarBg = localStorage.getItem('baturatc_bg') || radarBg; } catch (_) { /* yoksay */ }
+  let radarBg = '#1e2425';
+  try { radarBg = localStorage.getItem('baturatc_bg2') || radarBg; } catch (_) { /* yoksay */ }
   (function initRadarBg() {
     const inp = document.getElementById('inpRadarBg');
     if (!inp) return;
+    const mark = () => document.querySelectorAll('[data-bg]').forEach((b) => { b.style.borderColor = b.dataset.bg === radarBg ? '#e6edf5' : '#3a444a'; });
     const set = (v) => {
       radarBg = inp.value = v;
-      try { localStorage.setItem('baturatc_bg', v); } catch (_) { /* yoksay */ }
+      mark();
+      try { localStorage.setItem('baturatc_bg2', v); } catch (_) { /* yoksay */ }
     };
     inp.value = radarBg;
-    inp.addEventListener('input', () => set(inp.value));
+    mark();
     document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => set(b.dataset.bg)));
   })();
 
