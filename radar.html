@@ -24,9 +24,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <script src="pwa.js?v=20261231" defer></script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="radar.css?v=20261504" />
-<link rel="stylesheet" href="theme.css?v=1" />
+  <link rel="stylesheet" href="radar.css?v=20261443" />
 <style>
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
@@ -103,7 +101,7 @@
       <div class="hud-crash-lines" id="hudCrashLines" role="alert"></div>
       <div class="hud-chip" id="hoverNodeBadge">Uçak veya yer aracı yönetmek için üzerine tıklayın</div>
       <div class="hud-chip spawn-pick-banner hidden" id="spawnPickBanner">
-        <span id="pickBannerText">Haritadan nokta seçin</span>
+        <span id="pickBannerText">🎯 Haritadan nokta seçin</span>
         <button id="btnCancelPick">Bitir / Kapat</button>
       </div>
     </div>
@@ -112,9 +110,9 @@
 
     <!-- FLOATING REWIND & FULL SCENARIO REPLAY BAR -->
     <div id="replayBar" class="replay-bar hidden" aria-label="Geri Sar ve Senaryo Replay">
-      <button type="button" class="rpl-btn rpl-rewind" id="btnRewind10" title="10 saniye geri sar ve oradan canlı devam et">-10sn</button>
-      <button type="button" class="rpl-btn rpl-rewind" id="btnRewind30" title="30 saniye geri sar ve oradan canlı devam et">-30sn</button>
-      <button type="button" class="rpl-btn rpl-play" id="btnReplayStart" title="Tüm senaryoyu 00:00'dan itibaren tekrar oynat">BAŞTAN REPLAY</button>
+      <button type="button" class="rpl-btn rpl-rewind" id="btnRewind10" title="10 saniye geri sar ve oradan canlı devam et">⏪ -10sn</button>
+      <button type="button" class="rpl-btn rpl-rewind" id="btnRewind30" title="30 saniye geri sar ve oradan canlı devam et">⏪ -30sn</button>
+      <button type="button" class="rpl-btn rpl-play" id="btnReplayStart" title="Tüm senaryoyu 00:00'dan itibaren tekrar oynat">🎬 BAŞTAN REPLAY</button>
       <button type="button" class="rpl-btn" id="btnReplayPlayPause" title="Replay Oynat / Duraklat">▶</button>
       <div class="rpl-scrubber-wrap">
         <input type="range" id="inpReplayScrub" min="0" max="1" step="0.5" value="0" />
@@ -127,7 +125,7 @@
         <button type="button" class="rpl-btn" data-rspd="8">8x</button>
       </div>
       <button type="button" class="rpl-btn rpl-resume hidden" id="btnReplayResumeHere" title="Seçili andan itibaren canlı senaryoya devam et (sonrası silinir)">▶ BURADAN DEVAM</button>
-      <button type="button" class="rpl-btn rpl-exit hidden" id="btnReplayExit" title="Replay'i kapat ve canlı akışa dön">CANLI</button>
+      <button type="button" class="rpl-btn rpl-exit hidden" id="btnReplayExit" title="Replay'i kapat ve canlı akışa dön">⏹ CANLI</button>
       <button type="button" class="icon-close-btn" id="btnHideReplayBar" title="Çubuğu Gizle">✕</button>
     </div>
 
@@ -255,7 +253,7 @@
         <!-- HELICOPTER VTOL, HOVER-TAXI (30m) & ±10m ALTITUDE BAR -->
         <div class="heli-controls-box hidden" id="heliControlsBox">
           <div class="heli-ctrl-header">
-            <span>HELİKOPTER DİKEY KONTROL (VTOL / HOVER-TAKSİ)</span>
+            <span>🚁 HELİKOPTER DİKEY KONTROL (VTOL / HOVER-TAKSİ)</span>
             <b id="lblHeliAltMeters">0m (0 FT)</b>
           </div>
           <div class="heli-ctrl-row">
@@ -295,7 +293,7 @@
     <!-- RIGHT-SIDE LIVE FLIGHT PROGRESS STRIP BAY (DEP / ARR / GND / LOCAL) -->
     <aside id="stripBayPanel" class="strip-bay-panel hidden" aria-label="ATC Uçuş Strip Paneli">
       <div class="strip-bay-header">
-        <div class="strip-bay-title">UÇUŞ STRİPLERİ</div>
+        <div class="strip-bay-title">📋 UÇUŞ STRİPLERİ</div>
         <div class="strip-bay-actions">
           <button type="button" class="strip-fold-btn" id="btnFoldStripBay" title="Küçült / Büyüt">▾</button>
           <button type="button" class="icon-close-btn" id="btnCloseStripBay" title="Gizle">✕</button>
@@ -316,7 +314,7 @@
     <!-- RIGHT DRAWER 1: ATIS, WEATHER & PUDDLES -->
     <aside id="settingsDrawer" class="side-drawer hidden">
       <div class="drawer-header">
-        <h3>AYARLAR</h3>
+        <h3>⚙ AYARLAR</h3>
         <button class="icon-close-btn" data-close="settingsDrawer">✕</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between">
@@ -362,19 +360,19 @@
 
     <aside id="atisDrawer" class="side-drawer hidden">
       <div class="drawer-header">
-        <h3>ATIS, YAĞIŞ & SU BİRİKİNTİSİ</h3>
+        <h3>🌧 ATIS, YAĞIŞ & SU BİRİKİNTİSİ</h3>
         <button class="icon-close-btn" data-close="atisDrawer">✕</button>
       </div>
 
       <div class="drawer-sub-title">Yağış Kontrolü (Sadece Görsel — Fiziği Etkilemez)</div>
       <div class="weather-btns-row">
-        <button type="button" class="wx-btn active" data-wx="NONE">Yağış Yok</button>
-        <button type="button" class="wx-btn" data-wx="RAIN">Yağmur</button>
-        <button type="button" class="wx-btn" data-wx="SNOW">Kar Yağışı</button>
+        <button type="button" class="wx-btn active" data-wx="NONE">☀ Yağış Yok</button>
+        <button type="button" class="wx-btn" data-wx="RAIN">🌧 Yağmur</button>
+        <button type="button" class="wx-btn" data-wx="SNOW">❄ Kar Yağışı</button>
       </div>
 
       <div style="display:none">
-      <div class="drawer-sub-title">ATIS Değerleri</div>
+      <div class="drawer-sub-title">📡 ATIS Değerleri</div>
       <div class="atis-editor-grid">
         <div class="atis-wind-preview-wrap">
           <canvas id="adminWindCanvas" width="126" height="126"></canvas>
@@ -425,26 +423,26 @@
 
         <div class="locked-zulu-field">
           <div class="locked-label">
-            <span>Correct Time (Z Zamanı)</span>
+            <span>🔒 Correct Time (Z Zamanı)</span>
             <span class="locked-tag">DEĞİŞTİRİLEMEZ</span>
           </div>
           <input type="text" id="atisZuluLocked" value="--:-- Z" disabled readonly />
         </div>
 
-        <button type="button" class="primary-action-btn" id="btnApplyAtis">ATIS BİLGİLERİNİ YAYINLA</button>
+        <button type="button" class="primary-action-btn" id="btnApplyAtis">✓ ATIS BİLGİLERİNİ YAYINLA</button>
 
       </div>
       </div>
 
-      <div class="drawer-sub-title">Islak Zemin & Fiziksel Yansıma (Kule 3D)</div>
+      <div class="drawer-sub-title">🪞 Islak Zemin & Fiziksel Yansıma (Kule 3D)</div>
       <div class="puddle-box" style="margin-bottom:8px;">
         <div class="puddle-row">
-          <button type="button" class="wx-btn" style="flex:1" id="btnToggleWetGround">Yer Islak: Kapalı</button>
-          <button type="button" class="wx-btn active" style="flex:1" id="btnToggleReflections">Yansıma: AÇIK</button>
+          <button type="button" class="wx-btn" style="flex:1" id="btnToggleWetGround">☀ Yer Islak: Kapalı</button>
+          <button type="button" class="wx-btn active" style="flex:1" id="btnToggleReflections">✨ Yansıma: AÇIK</button>
         </div>
       </div>
 
-      <div class="drawer-sub-title">Pist / Taksi Yolu Su Birikintisi (Görsel)</div>
+      <div class="drawer-sub-title">💧 Pist / Taksi Yolu Su Birikintisi (Görsel)</div>
       <div class="puddle-box">
         <div class="puddle-row">
           <select id="selPuddleRadius">
@@ -452,15 +450,15 @@
             <option value="32" selected>Orta Birikinti (32m)</option>
             <option value="52">Büyük Birikinti (52m)</option>
           </select>
-          <button type="button" class="puddle-btn" id="btnPlacePuddleMode">Haritaya Ekle</button>
+          <button type="button" class="puddle-btn" id="btnPlacePuddleMode">💧 Haritaya Ekle</button>
         </div>
         <div class="puddle-row">
           <button type="button" class="secondary-btn" style="flex:1" id="btnUndoPuddle">↶ Sonuncuyu Sil</button>
-          <button type="button" class="secondary-btn danger" style="flex:1" id="btnClearPuddles">Tümünü Sil</button>
+          <button type="button" class="secondary-btn danger" style="flex:1" id="btnClearPuddles">🗑 Tümünü Sil</button>
         </div>
       </div>
 
-      <div class="drawer-sub-title">İnşaat Sahası (Kapalı Manevra Alanı + İş Makineleri)</div>
+      <div class="drawer-sub-title">🚧 İnşaat Sahası (Kapalı Manevra Alanı + İş Makineleri)</div>
       <div class="puddle-box" style="margin-bottom:8px;">
         <div class="puddle-row">
           <select id="selConstrSize">
@@ -476,11 +474,11 @@
           </select>
         </div>
         <div class="puddle-row">
-          <button type="button" class="puddle-btn" id="btnPlaceConstrMode" style="background:#7c2d12;border-color:#f97316;color:#ffedd5;">Haritadan Sahayı Kapat</button>
+          <button type="button" class="puddle-btn" id="btnPlaceConstrMode" style="background:#7c2d12;border-color:#f97316;color:#ffedd5;">🚧 Haritadan Sahayı Kapat</button>
         </div>
         <div class="puddle-row">
           <button type="button" class="secondary-btn" style="flex:1" id="btnUndoConstr">↶ Son İnşaatı Sil</button>
-          <button type="button" class="secondary-btn danger" style="flex:1" id="btnClearConstr">Tüm İnşaatları Sil</button>
+          <button type="button" class="secondary-btn danger" style="flex:1" id="btnClearConstr">🗑 Tüm İnşaatları Sil</button>
         </div>
       </div>
     </aside>
@@ -488,7 +486,7 @@
     <!-- RIGHT DRAWER 3: UÇAK / ARAÇ LİSTESİ -->
     <aside id="acListDrawer" class="side-drawer hidden">
       <div class="drawer-header">
-        <h3>UÇAK & ARAÇ LİSTESİ</h3>
+        <h3>✈ UÇAK & ARAÇ LİSTESİ</h3>
         <button class="icon-close-btn" data-close="acListDrawer">✕</button>
       </div>
       <input type="text" id="acListSearch" placeholder="Çağrı işareti ara…" autocomplete="off" />
@@ -505,15 +503,15 @@
       </div>
 
       <div class="unit-type-grid">
-        <button type="button" class="preset-tab active" data-utype="IFR">IFR Trafik</button>
-        <button type="button" class="preset-tab" data-utype="VFR">VFR Trafik</button>
-        <button type="button" class="preset-tab" data-utype="HELI">Helikopter</button>
-        <button type="button" class="preset-tab" data-utype="FOLLOW_ME">Follow Me</button>
-        <button type="button" class="preset-tab" data-utype="FIRE_TRUCK">İtfaiye</button>
-        <button type="button" class="preset-tab" data-utype="AMBULANCE">Ambulans</button>
-        <button type="button" class="preset-tab" data-utype="PUSHBACK">Pushback</button>
-        <button type="button" class="preset-tab" data-utype="PERSON">İnsan</button>
-        <button type="button" class="preset-tab" data-utype="TRUCK">Tır</button>
+        <button type="button" class="preset-tab active" data-utype="IFR">✈ IFR Trafik</button>
+        <button type="button" class="preset-tab" data-utype="VFR">🛩 VFR Trafik</button>
+        <button type="button" class="preset-tab" data-utype="HELI">🚁 Helikopter</button>
+        <button type="button" class="preset-tab" data-utype="FOLLOW_ME">🚕 Follow Me</button>
+        <button type="button" class="preset-tab" data-utype="FIRE_TRUCK">🚒 İtfaiye</button>
+        <button type="button" class="preset-tab" data-utype="AMBULANCE">🚑 Ambulans</button>
+        <button type="button" class="preset-tab" data-utype="PUSHBACK">🚜 Pushback</button>
+        <button type="button" class="preset-tab" data-utype="PERSON">🚶 İnsan</button>
+        <button type="button" class="preset-tab" data-utype="TRUCK">🚛 Tır</button>
       </div>
 
       <div class="spawn-form">
@@ -528,7 +526,7 @@
         <label class="full-lbl">Doğacağı Nokta (Seçilen Yöne Göre ICAO Otomatik Atanır!)
           <div class="spawn-point-row">
             <select id="spWaypointSelect"></select>
-            <button type="button" class="pick-map-btn" id="btnPickSpawnOnMap">Haritadan Seç</button>
+            <button type="button" class="pick-map-btn" id="btnPickSpawnOnMap">📍 Haritadan Seç</button>
           </div>
         </label>
 
@@ -583,14 +581,13 @@
       <hr class="drawer-sep" hidden />
       <div class="scenario-actions" hidden><!-- BATURATC-GIZLI -->
         <button type="button" class="secondary-btn" id="btnResetScenario">↺ Varsayılan Senaryoyu Yükle</button>
-        <button type="button" class="secondary-btn danger" id="btnClearAllTraffic">Tüm Unsurları Temizle</button>
+        <button type="button" class="secondary-btn danger" id="btnClearAllTraffic">🗑 Tüm Unsurları Temizle</button>
       </div>
     </aside>
   </main>
 
   <script src="engine.js?v=20261453"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261504"></script>
-  <script src="features.js?v=1"></script>
+  <script src="radar.js?v=20261471"></script>
 </body>
 </html>
