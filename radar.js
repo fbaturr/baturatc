@@ -4557,7 +4557,7 @@
       });
       if (pline.longRange) {
         ctx.setLineDash([8, 10]);
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.26)';
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
         ctx.lineWidth = 1.25;
       } else {
         // Pattern çizgileri: ince gri kesikli
