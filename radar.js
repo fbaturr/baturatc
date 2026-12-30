@@ -4536,10 +4536,10 @@
       if (rPx < 25) return;
       ctx.beginPath();
       ctx.arc(datum.sx, datum.sy, rPx, 0, Math.PI * 2);
-      ctx.strokeStyle = nm >= 5 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(42, 74, 98, 0.24)';
+      ctx.strokeStyle = nm >= 5 ? 'rgba(170, 177, 182, 0.45)' : 'rgba(170, 177, 182, 0.3)';
       ctx.lineWidth = nm >= 5 ? 1.3 : 1;
       ctx.stroke();
-      ctx.fillStyle = nm >= 5 ? 'rgba(125, 211, 252, 0.55)' : 'rgba(86, 128, 160, 0.42)';
+      ctx.fillStyle = nm >= 5 ? 'rgba(196, 202, 206, 0.7)' : 'rgba(170, 177, 182, 0.55)';
       ctx.font = 'bold 10px Consolas, monospace';
       ctx.fillText(`${nm} NM`, datum.sx + 6, datum.sy - rPx + 12);
     });
@@ -4962,10 +4962,10 @@
       ctx.save();
       ctx.beginPath();
       ctx.arc(tp.sx, tp.sy, 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#0ea5e9';
+      ctx.fillStyle = '#aab1b6';
       ctx.fill();
       ctx.lineWidth = 0.9;
-      ctx.strokeStyle = '#e0f2fe';
+      ctx.strokeStyle = '#e5e7e9';
       ctx.stroke();
       if (camera.scale > 0.12) {
         ctx.fillStyle = '#bae6fd';
@@ -5053,11 +5053,11 @@
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 4.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
-        ctx.globalAlpha = inDraftIdx >= 0 ? 1 : 0.45;
-        ctx.fillStyle = isHovered ? '#bae6fd' : wp.isSubNode ? '#38bdf8' : isOuterNm ? '#38bdf8' : '#0ea5e9';
+        ctx.globalAlpha = inDraftIdx >= 0 ? 1 : 0.8;
+        ctx.fillStyle = isHovered ? '#e5e7e9' : '#aab1b6';
         ctx.fill();
         ctx.lineWidth = 1;
-        ctx.strokeStyle = '#e0f2fe';
+        ctx.strokeStyle = '#e5e7e9';
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
