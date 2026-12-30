@@ -239,6 +239,44 @@
   }
   const lblEta = document.getElementById('lblEta');
   const etaFieldWrap = document.getElementById('etaFieldWrap');
+  // Follow Me: verilen taksi bitince 10 sn sonra otomatik olarak yerine (FM_BASE) döner
+  const fmReturn = new Map(); // id -> { moved, idleSince }
+  const fmTrail = new Map(); // id -> yerinden çıktığından beri gittiği noktalar
+  function trackFollowMe(msg) {
+    if (!msg || msg.type !== 'ASSIGN_COMMAND' || msg.command === 'HOLD') return;
+    const u = renderAcMap.get(msg.id);
+    if (!u || u.unitType !== 'FOLLOW_ME') return;
+    const r = msg.route || [];
+    if (msg.command === 'TAXI' && r.length && r[r.length - 1] !== 'FM_BASE') {
+      const trail = fmTrail.get(msg.id) || [];
+      r.forEach((p) => {
+        const k = trail.indexOf(p);
+        if (k >= 0) trail.length = k; // aynı noktadan tekrar geçtiyse döngüyü at
+        trail.push(p);
+      });
+      fmTrail.set(msg.id, trail);
+      fmReturn.set(msg.id, { moved: false, idleSince: 0 });
+    } else {
+      fmReturn.delete(msg.id);
+      fmTrail.delete(msg.id);
+    }
+  }
+  function stepFollowMeReturn(list) {
+    fmReturn.forEach((st, id) => {
+      const u = list.find((a) => a.id === id);
+      if (!u || u.crashed) { fmReturn.delete(id); return; }
+      if (u.speedKt > 1) st.moved = true;
+      const idle = st.moved && !u.paused && u.speedKt < 0.5 && !(u.activeRoute && u.routeIndex < u.activeRoute.length);
+      if (!idle) { st.idleSince = 0; return; }
+      if (!st.idleSince) st.idleSince = Date.now();
+      if (Date.now() - st.idleSince < 10000) return;
+      fmReturn.delete(id);
+      // Geldiği yoldan geri döner (FM_BASE taksi ağına bağlı değil)
+      const route = (fmTrail.get(id) || []).slice(0, -1).reverse().concat('FM_BASE');
+      fmTrail.delete(id);
+      sendNet({ type: 'ASSIGN_COMMAND', id, command: 'TAXI', route });
+    });
+  }
   // Alan başlıkları kesilmesin: sığmayan yazı küçültülür, panel büyümez
   function fitFieldLabels() {
     document.querySelectorAll('#acFieldsGrid .field-item label').forEach((el) => {
@@ -413,6 +451,7 @@
   }
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
+    trackFollowMe(obj);
     net.send(obj);
   }
 
@@ -718,6 +757,7 @@
   function onStateUpdate(msg) {
     serverState = msg;
     // Taksi rotası dolu ara yoldan çıkmasın diye yerdeki trafiği bildir
+    stepFollowMeReturn(msg.aircraft);
     if (window.TAXI_ROUTE) window.TAXI_ROUTE.setTraffic(msg.aircraft.filter((a) => a.z < 3).map((a) => [a.x, a.y]));
 
     const activeIds = new Set();
@@ -2666,6 +2706,7 @@
   function dotContext() {
     const sel = selectedAircraftId ? renderAcMap.get(selectedAircraftId) : null;
     return {
+      followMe: !!(sel && sel.unitType === 'FOLLOW_ME'),
       airSel: !!(sel && sel.z > 2.5 && !SIM.isGroundVehicleUnit(sel.unitType)),
       pattern: camera.scale <= (cssW || window.innerWidth) / 7000,
       apronNear: camera.scale >= 0.6,
@@ -2741,6 +2782,11 @@
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return isAirDotCrowded(wp); // patern hava noktaları yalnızca birbirine çok yaklaşınca seyreltilir
     if (wp.type !== 'ground') return false;
+    // Follow Me seçiliyken: park yeri noktaları gizli; pistlerde yalnızca eşik (THR) noktaları
+    if (dc.followMe) {
+      if (wp.category === 'stand' || wp.category === 'pushback') return true;
+      if (/^R(03|21)[LR]_/.test(wp.id)) return !/^R(03|21)[LR]_THR$/.test(wp.id);
+    }
     if (dc.allow && (wp.category === 'stand' || wp.category === 'apron') && !dc.allow.has(wp.id) && !/K2_MID|B2_MID|AC_DON/.test(wp.id)) return true;
     if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
