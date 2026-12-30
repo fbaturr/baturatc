@@ -3510,7 +3510,7 @@
     if (colorWheel) { colorWheel.remove(); colorWheel = null; return; }
     const size = 180, R = size / 2;
     colorWheel = document.createElement('div');
-    colorWheel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;background:#0b1620;border:1px solid #475569;border-radius:8px;padding:10px;text-align:center';
+    colorWheel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;background:#1f2528;border:1px solid #3a444a;border-radius:8px;padding:10px;text-align:center';
     const cv = document.createElement('canvas');
     cv.width = cv.height = size;
     cv.style.cssText = 'display:block;cursor:crosshair;touch-action:none';
@@ -3692,7 +3692,7 @@
     clearUiPreview();
     if (uiPanel) uiPanel.remove();
     uiPanel = document.createElement('div');
-    uiPanel.style.cssText = `position:fixed;left:8px;top:${topLeftY()}px;z-index:10000;width:250px;max-height:calc(100vh - ${topLeftY() + 8}px);overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#0b1620;color:#e2e8f0;border:1px solid #475569;border-radius:8px;padding:10px;font:12px Consolas,monospace`;
+    uiPanel.style.cssText = `position:fixed;left:8px;top:${topLeftY()}px;z-index:10000;width:250px;max-height:calc(100vh - ${topLeftY() + 8}px);overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#1f2528;color:#e2e8f0;border:1px solid #3a444a;border-radius:8px;padding:10px;font:12px Consolas,monospace`;
     const add = (el) => { uiPanel.appendChild(el); return el; };
     const button = (text, fn, full) => {
       const b = document.createElement('button');
@@ -3723,7 +3723,7 @@
       num.min = min;
       num.max = max;
       num.value = value;
-      num.style.cssText = 'width:62px;margin-left:4px;padding:1px 4px;background:#0f1d2a;color:#e2edf7;border:1px solid #2e4f6d;border-radius:4px;font:inherit';
+      num.style.cssText = 'width:62px;margin-left:4px;padding:1px 4px;background:#1f2528;color:#e2edf7;border:1px solid #3a444a;border-radius:4px;font:inherit';
       const inp = document.createElement('input');
       inp.type = 'range';
       inp.min = min;
