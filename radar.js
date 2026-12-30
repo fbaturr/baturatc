@@ -1542,7 +1542,7 @@
         btnLineupCmd.dataset.luKey = luKey;
         btnLineupCmd.classList.toggle('lineup-reverse', luRev);
         if (luRev) {
-          btnLineupCmd.innerHTML = '<span class="lu-main"></span><span class="lu-rev">TERS PİST KALKIŞI</span>';
+          btnLineupCmd.innerHTML = '<span class="lu-main"></span><svg class="lu-rev" viewBox="0 0 200 22" role="img" aria-label="TERS PİST KALKIŞI"><text x="100" y="17" text-anchor="middle" textLength="194" lengthAdjust="spacingAndGlyphs">TERS PİST KALKIŞI</text></svg>';
           btnLineupCmd.querySelector('.lu-main').textContent = luText;
         } else {
           btnLineupCmd.textContent = luText;

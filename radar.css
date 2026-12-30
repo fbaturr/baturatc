@@ -1619,3 +1619,7 @@ body.clean-screen .radar-stage > :not(canvas):not(#aircraftPanel):not(#toastCont
 body.clean-screen .radar-topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; pointer-events: none; }
 body.clean-screen .radar-topbar .sim-speed-group { pointer-events: auto; }
 body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; }
+
+/* Ters pist uyarısı SVG: tarayıcının en küçük yazı ayarından etkilenmez, kutuya göre ölçeklenir */
+#aircraftPanel .cmd-main-grid .cmd-lineup.lineup-reverse .lu-rev { display: block; width: 94%; height: 9px; flex: 0 0 auto; }
+.lineup-reverse .lu-rev text { font-size: 18px; font-weight: 700; fill: #ffe600; }
