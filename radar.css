@@ -1627,5 +1627,5 @@ body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; 
 .lineup-reverse .lu-rev text { font-size: 18px; font-weight: 700; fill: #ffe600; }
 
 /* Kule düğmesi: mavi-gri */
-#linkOpenTower, #linkOpenTower:hover { color: #6e7b8b; border-color: #6e7b8b; background: rgba(110, 123, 139, 0.12); }
-#linkOpenTower:hover { background: rgba(110, 123, 139, 0.22); }
+#linkOpenTower, #linkOpenTower:hover { color: #a8b3c0; border-color: #a8b3c0; background: rgba(168, 179, 192, 0.16); }
+#linkOpenTower:hover { background: rgba(168, 179, 192, 0.28); }
