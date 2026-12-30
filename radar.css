@@ -1625,3 +1625,7 @@ body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; 
 /* Ters pist uyarısı SVG: tarayıcının en küçük yazı ayarından etkilenmez, kutuya göre ölçeklenir */
 #aircraftPanel .cmd-main-grid .cmd-lineup.lineup-reverse .lu-rev { display: block; width: 94%; height: 9px; flex: 0 0 auto; }
 .lineup-reverse .lu-rev text { font-size: 18px; font-weight: 700; fill: #ffe600; }
+
+/* Kule düğmesi: mavi-gri */
+#linkOpenTower, #linkOpenTower:hover { color: #6e7b8b; border-color: #6e7b8b; background: rgba(110, 123, 139, 0.12); }
+#linkOpenTower:hover { background: rgba(110, 123, 139, 0.22); }
