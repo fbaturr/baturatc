@@ -2227,7 +2227,8 @@
       return;
     }
     if (leftDownPos) {
-      if (Math.hypot(mx - leftDownPos.mx, my - leftDownPos.my) > 7) {
+      if (leftDownPos.dragged || Math.hypot(mx - leftDownPos.mx, my - leftDownPos.my) > 4) {
+        if (!leftDownPos.dragged) { leftDownPos.mx = mx; leftDownPos.my = my; } // eşik kadar sıçramasın
         leftDownPos.dragged = true;
         camera.x = leftDownPos.camX - (mx - leftDownPos.mx) / camera.scale;
         camera.y = leftDownPos.camY - (my - leftDownPos.my) / camera.scale;
@@ -2950,13 +2951,13 @@
     pause: 'Duraklat / devam', speed1: 'Hız 1x', speed2: 'Hız 2x', speed4: 'Hız 4x', 
     speed6: 'Hız 6x', speed8: 'Hız 8x', 
     taxi: 'TAXI', fly: 'FLY', hold: 'HOLD', teleport: 'IŞINLA', kill: 'Uçağı kaldır (KILL)',
-    pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi'
+    pas: 'PAS', extend: 'EXTD', otg: 'OTG', undoStep: 'Geri al (adım adım)', focus: 'Odak modu', twyNames: 'Taxiway adları', acList: 'Uçak listesi', cleanScreen: 'Temiz ekran'
   };
   const KEY_DEFAULTS = {
     pause: 'Space', speed1: 'Digit1', speed2: 'Digit2', speed4: 'Digit4', 
     speed6: 'Digit6', speed8: 'Digit8', 
     taxi: 'KeyT', fly: 'KeyF', hold: 'KeyH', teleport: 'KeyG', kill: 'Delete',
-    undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab'
+    undoStep: 'KeyZ', focus: 'KeyI', pas: 'KeyP', extend: 'KeyE', otg: 'KeyO', twyNames: 'KeyN', acList: 'Tab', cleanScreen: 'KeyV'
   };
   const KEY_RESERVED = new Set(['Escape', 'Backspace', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']);
   var keyBinds = Object.assign({}, KEY_DEFAULTS);
@@ -2965,6 +2966,14 @@
     if (sk && typeof sk === 'object') {
       if (!sk.otg && sk.focus === 'KeyO') delete sk.focus; // O artık OTG
       Object.keys(KEY_DEFAULTS).forEach((a) => { if (typeof sk[a] === 'string' && sk[a]) keyBinds[a] = sk[a]; });
+    }
+    // Bir kereye mahsus: PAS = P, OTG = O (eski kayıtlı atamaların üstüne)
+    if (!localStorage.getItem('baturatc_keys_po')) {
+      Object.keys(keyBinds).forEach((a) => { if (keyBinds[a] === 'KeyP' || keyBinds[a] === 'KeyO') keyBinds[a] = KEY_DEFAULTS[a]; });
+      keyBinds.pas = 'KeyP';
+      keyBinds.otg = 'KeyO';
+      localStorage.setItem('baturatc_keys', JSON.stringify(keyBinds));
+      localStorage.setItem('baturatc_keys_po', '1');
     }
   } catch (_) { /* yoksay */ }
 
@@ -3076,6 +3085,11 @@
       e.preventDefault();
       draftRoute.length = 0;
       sendNet({ type: 'SET_HEADING_STOP', id: selectedAircraftId, dir: headingDir });
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'cleanScreen')) {
+      e.preventDefault();
+      if (!e.repeat) document.body.classList.toggle('clean-screen');
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && matchKey(e, 'twyNames')) {

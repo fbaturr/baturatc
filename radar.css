@@ -1580,3 +1580,29 @@ body.phone-land #settingsDrawer { left: 68px; }
 #inpSimSpeed::-webkit-slider-thumb, #inpSpeedSlider::-webkit-slider-thumb { -webkit-appearance: none; width: 5px; height: 12px; margin-top: -5px; background: #cbd8e4; border: 0; border-radius: 1px; }
 #inpSimSpeed::-moz-range-track, #inpSpeedSlider::-moz-range-track { height: 2px; background: #3b5368; }
 #inpSimSpeed::-moz-range-thumb, #inpSpeedSlider::-moz-range-thumb { width: 5px; height: 12px; background: #cbd8e4; border: 0; border-radius: 1px; }
+
+/* Temiz ekran (V): hız/duraklat, alt kısayol çubuğu ve ATIS dışında her şey gizli */
+body.clean-screen .radar-topbar { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; }
+body.clean-screen .radar-topbar * { visibility: hidden; }
+body.clean-screen .radar-topbar .sim-speed-group, body.clean-screen .radar-topbar .sim-speed-group * { visibility: visible; }
+body.clean-screen .radar-stage > :not(canvas):not(#aircraftPanel):not(#toastContainer) { display: none !important; }
+
+/* Boş rota kutucuğu kaldırıldı */
+#routeStatusBox { display: none !important; }
+
+/* Olay saatleri: saat tam görünür, "=" boşluğu dar */
+.ev-row b:not(:empty)::before { content: "="; margin-right: 1px; }
+@media (min-width: 1101px) {
+  #aircraftPanel { width: 836px; }
+  #aircraftPanel .ac-fields-grid { flex: 0 0 320px; width: 320px; }
+  #aircraftPanel .ac-left { flex: 0 0 166px; width: 166px; }
+  #aircraftPanel .ev-row { font-size: 9.5px; letter-spacing: 0.3px; gap: 2px; }
+}
+
+/* Ters pist yazısı kutuya sığsın */
+.cmd-main-grid .cmd-lineup.lineup-reverse { padding-left: 0; padding-right: 0; line-height: 1; }
+#aircraftPanel .cmd-main-grid .cmd-lineup.lineup-reverse .lu-main { font-size: 7px; letter-spacing: 0; }
+#aircraftPanel .cmd-main-grid .cmd-lineup.lineup-reverse .lu-rev { font-size: 4.8px; font-weight: 500; letter-spacing: -0.1px; white-space: nowrap; }
+
+/* Akıcılık: canlı radarın üstünde bulanıklık efekti her karede yeniden hesaplanıyordu */
+.aircraft-panel, .strip-bay-panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
