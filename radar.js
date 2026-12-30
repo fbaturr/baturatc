@@ -4558,7 +4558,7 @@
         else ctx.lineTo(p.sx, p.sy);
       });
       if (pline.longRange) {
-        { const nmPx = AIRPORT.NM_TO_M * camera.scale; ctx.setLineDash([0.11 * nmPx, 0.14 * nmPx]); } // zoomda çizgi sayısı sabit
+        { const nmPx = AIRPORT.NM_TO_M * camera.scale; ctx.setLineDash([0.075 * nmPx, 0.175 * nmPx]); } // zoomda çizgi sayısı sabit
         ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
         ctx.lineWidth = 1.25;
       } else {
@@ -5051,7 +5051,8 @@
         }
       } else {
         const isOuterNm = wp.category === 'outer_nm';
-        const baseR = wp.isSubNode ? 1.7 : isOuterNm ? 2.8 : 2.4;
+        const is5nm = /^([NS]|[WE]_(03|21)[LR])_5NM$/.test(wp.id);
+        const baseR = is5nm ? 4.2 : wp.isSubNode ? 1.7 : isOuterNm ? 2.8 : 2.4;
         const r = isHovered ? 6.2 : inDraftIdx >= 0 ? 4.8 : baseR;
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2);
