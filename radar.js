@@ -6594,13 +6594,13 @@
     if (a.extd) return '#a78bfa';
     const t = cmdColorOn && a.cmdTag;
     if (!t) return null;
-    const fixed = { TOUCHGO: '#4b6bdc', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
+    const fixed = { TOUCHGO: '#4059ad', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2' };
     return fixed[t] || shortcutColors(t, { bg: null }).bg || null;
   }
   // Uçuş izi rengi: süren talimatın kısayol düğmesiyle aynı
   function routeColor(a) {
     const t = a.extd ? 'EXTEND' : a.cmdTag || a.activeCommand;
-    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#2f6bff', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
+    const fixed = { EXTEND: '#a78bfa', TOUCHGO: '#4059ad', GOAROUND: '#ef4444', OTG: '#22c55e', ORBIT_R: '#f5ecd2', ORBIT_L: '#f5ecd2', FLY: '#22c55e' };
     return fixed[t] || shortcutColors(t, { bd: '#22c55e' }).bd;
   }
   // EXTD uçağının önünde gideceği yönün izi (EXTD düğmesinin renginde)
