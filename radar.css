@@ -1661,3 +1661,9 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
   #aircraftPanel .ac-fields-grid .field-item label { overflow: visible; text-overflow: clip; white-space: nowrap; }
   #aircraftPanel .ac-fields-grid .field-item :is(input, select) { width: 0; min-width: 100%; }
 }
+
+/* Buton renkleri: IŞINLA neon turkuaz, LINE UP koyu gri, TAG çerçevesi açık lacivert */
+#aircraftPanel .cmd-main-grid .cmd-tp { background: #5fe6ec !important; border-color: #c4fbff !important; color: #04292e !important; }
+#aircraftPanel .cmd-main-grid .cmd-tp .cmd-key { color: #04292e; }
+#aircraftPanel .cmd-main-grid .cmd-lineup { background: #3a3f45 !important; border-color: #565d65 !important; color: #e5e7eb !important; box-shadow: none; }
+#aircraftPanel .cmd-main-grid .cmd-tag { border-color: #6f86d6 !important; }
