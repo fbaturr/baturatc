@@ -1642,3 +1642,13 @@ body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; 
 }
 .radar-topbar :is(button, a):not(.active):not(#linkOpenTower) { border-color: #56616d; }
 .topbar-left, .topbar-center, .topbar-right, .sim-speed-group { gap: 3px; }
+
+/* Tüm kutular keskin ve kompakt (alt uçak paneli hariç) */
+body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [type=radio]),
+  .hud-chip, .atis-mini-strip, .replay-bar, .route-status-box, .strip-bay-panel, .side-drawer,
+  .atis-wind-preview-wrap, .wind-fx-options, .locked-zulu-field, .locked-tag, .puddle-box):not(#aircraftPanel, #aircraftPanel *) {
+  border-radius: 2px !important;
+}
+.side-drawer :is(button, select, input:not([type=range], [type=checkbox], [type=radio]), a) {
+  padding-top: 3px !important; padding-bottom: 3px !important; min-height: 0;
+}
