@@ -1708,3 +1708,10 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
   #aircraftPanel .cmd-main-grid .cmd-taxi-split:not(.fast-off) .cmd-btn { padding: 0; font-size: 8px; letter-spacing: -0.2px; }
   #aircraftPanel .cmd-main-grid .cmd-taxi-split:not(.fast-off) .cmd-key { display: none; }
 }
+
+/* Hız satırı komut düğmelerinin genişliğine sıkışır (sağda boşluk kalmaz) */
+@media (min-width: 1101px) {
+  #aircraftPanel .ac-ctrl-block .ac-speed-row { width: 0; min-width: 100%; gap: 4px; }
+  #aircraftPanel .ac-speed-row input[type="range"] { min-width: 0; width: 0; flex: 1 1 0; }
+  #aircraftPanel .ac-speed-row b { min-width: 0; }
+}
