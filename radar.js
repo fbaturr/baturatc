@@ -240,6 +240,7 @@
   const lblEta = document.getElementById('lblEta');
   const etaFieldWrap = document.getElementById('etaFieldWrap');
   // Follow Me: verilen taksi bitince 3 sn sonra otomatik olarak yerine (FM_BASE) döner
+  const lastCmd = new Map(); // id -> son verilen komut (düğme yanıp söner)
   const fmReturn = new Map(); // id -> { moved, idleSince }
   const fmTrail = new Map(); // id -> yerinden çıktığından beri gittiği noktalar
   function trackFollowMe(msg) {
@@ -452,6 +453,7 @@
   function sendNet(obj) {
     if (VIEW_ONLY) { showHudInfo('İzleme modu: müdahale kapalı'); return; }
     trackFollowMe(obj);
+    if (obj && obj.type === 'ASSIGN_COMMAND' && obj.command !== 'HOLD' && obj.command !== 'TELEPORT') lastCmd.set(obj.id, obj.command);
     net.send(obj);
   }
 
@@ -1631,6 +1633,9 @@
 
     document.querySelectorAll('.cmd-btn[data-cmd]').forEach((btn) => {
       btn.classList.toggle('active-cmd', draftRoute.length === 0 && btn.dataset.cmd === ac.activeCommand);
+      // Verilen son komut, yenisi gelene kadar kırmızı yanıp söner
+      const on = ac.paused ? 'HOLD' : (lastCmd.get(ac.id) || ac.activeCommand);
+      btn.classList.toggle('cmd-on', btn.dataset.cmd === on);
     });
 
     if (draftRoute.length > 0) {

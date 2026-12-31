@@ -1681,3 +1681,19 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
 .orb-ico .orb-line { fill: none; stroke: currentColor; stroke-width: 4.5; }
 .lu-arrow { width: 17px; height: 7px; fill: currentColor; }
 .lu-is-rev .lu-arrow { fill: #ff3b30; }
+
+/* Verili komutun düğmesi: kendi renginde yanıp söner */
+#aircraftPanel .cmd-main-grid .cmd-btn.cmd-on:not(:disabled) { animation: cmdOnBlink 1s ease-in-out infinite; }
+.cmd-fly, .cmd-otg { --glow: #2bff7a; }
+.cmd-taxi { --glow: #ffc21a; }
+.cmd-hold { --glow: #c45cff; }
+.cmd-pushback { --glow: #e0914f; }
+.cmd-lineup { --glow: #c3cad2; }
+.cmd-pas { --glow: #ff3b3b; }
+.cmd-tag { --glow: #6f8cff; }
+.cmd-extd { --glow: #b79bff; }
+.cmd-orbit-r, .cmd-orbit-l { --glow: #ffe9a8; }
+@keyframes cmdOnBlink {
+  0%, 100% { box-shadow: 0 0 0 1px transparent, 0 0 2px transparent; }
+  50% { box-shadow: 0 0 0 2px var(--glow), 0 0 10px 2px var(--glow); }
+}
