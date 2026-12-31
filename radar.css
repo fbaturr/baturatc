@@ -1697,3 +1697,14 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
   0%, 100% { box-shadow: 0 0 0 1px transparent, 0 0 2px transparent; }
   50% { box-shadow: 0 0 0 2px var(--glow), 0 0 10px 2px var(--glow); }
 }
+
+/* Komut düğmeleri eşit ve dar: yazıların tam sığdığı genişlik */
+@media (min-width: 1101px) {
+  #aircraftPanel .ac-ctrl-block { flex: 0 0 auto; width: min-content; }
+  #aircraftPanel .cmd-main-grid { flex: 0 0 auto; }
+  #aircraftPanel .cmd-main-grid.in-air { grid-template-columns: 19px repeat(3, 58px) 25px; }
+  #aircraftPanel .cmd-main-grid:not(.in-air) { grid-template-columns: repeat(2, 58px) 25px; }
+  #aircraftPanel .cmd-main-grid:not(.in-air) .cmd-taxi-split { gap: 2px; }
+  #aircraftPanel .cmd-main-grid .cmd-taxi-split:not(.fast-off) .cmd-btn { padding: 0; font-size: 8px; letter-spacing: -0.2px; }
+  #aircraftPanel .cmd-main-grid .cmd-taxi-split:not(.fast-off) .cmd-key { display: none; }
+}
