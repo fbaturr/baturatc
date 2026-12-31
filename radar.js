@@ -239,7 +239,7 @@
   }
   const lblEta = document.getElementById('lblEta');
   const etaFieldWrap = document.getElementById('etaFieldWrap');
-  // Follow Me: verilen taksi bitince 10 sn sonra otomatik olarak yerine (FM_BASE) döner
+  // Follow Me: verilen taksi bitince 3 sn sonra otomatik olarak yerine (FM_BASE) döner
   const fmReturn = new Map(); // id -> { moved, idleSince }
   const fmTrail = new Map(); // id -> yerinden çıktığından beri gittiği noktalar
   function trackFollowMe(msg) {
@@ -269,7 +269,7 @@
       const idle = st.moved && !u.paused && u.speedKt < 0.5 && !(u.activeRoute && u.routeIndex < u.activeRoute.length);
       if (!idle) { st.idleSince = 0; return; }
       if (!st.idleSince) st.idleSince = Date.now();
-      if (Date.now() - st.idleSince < 10000) return;
+      if (Date.now() - st.idleSince < 3000) return;
       fmReturn.delete(id);
       // Geldiği yoldan geri döner (FM_BASE taksi ağına bağlı değil)
       const route = (fmTrail.get(id) || []).slice(0, -1).reverse().concat('FM_BASE');
@@ -2782,11 +2782,8 @@
     // Patern uzaklığında ve daha uzakta mavi hava noktaları da gizlenir
     if (wp.type === 'air') return isAirDotCrowded(wp); // patern hava noktaları yalnızca birbirine çok yaklaşınca seyreltilir
     if (wp.type !== 'ground') return false;
-    // Follow Me seçiliyken: park yeri noktaları gizli; pistlerde yalnızca eşik (THR) noktaları
-    if (dc.followMe) {
-      if (wp.category === 'stand' || wp.category === 'pushback') return true;
-      if (/^R(03|21)[LR]_/.test(wp.id)) return !/^R(03|21)[LR]_THR$/.test(wp.id);
-    }
+    // Follow Me seçiliyken yalnızca 4 pist başı (THR) noktası
+    if (dc.followMe) return !/^R(03|21)[LR]_THR$/.test(wp.id);
     if (dc.allow && (wp.category === 'stand' || wp.category === 'apron') && !dc.allow.has(wp.id) && !/K2_MID|B2_MID|AC_DON/.test(wp.id)) return true;
     if (PATTERN_ZOOM_KEEP_IDS.has(wp.id) && camera.scale < zoom5nm()) return true;
     // Havadaki (inişe gelen) uçak seçiliyken: inene kadar yalnızca pistteki pembe noktalar görünür;
@@ -5059,7 +5056,7 @@
       if ((isHiddenAirDot(wp) || isHiddenGroundDot(wp)) && inDraftIdx < 0) return;
       if (isDotSuppressedByContext(wp, dotCtxNow) && inDraftIdx < 0) return;
       const patternKeepDot = wp.type === 'ground' && PATTERN_ZOOM_KEEP_IDS.has(wp.id) && !(hide03L21R && PATTERN_ZOOM_KEEP_IDS_UPPER.has(wp.id));
-      if (wp.type === 'ground' && isFarLabelZoom() && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
+      if (wp.type === 'ground' && !dotCtxNow.followMe && isFarLabelZoom() && !patternKeepDot && !isHovered && inDraftIdx < 0) return;
       if (wp.type === 'ground' && wp.isSubNode && !patternKeepDot && isFarLabelZoom() && !isHovered && inDraftIdx < 0) return;
       if ((wp.category === 'stand' || wp.category === 'pushback') && isFarLabelZoom() && !isHovered && inDraftIdx < 0) return;
 

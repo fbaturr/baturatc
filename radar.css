@@ -1611,9 +1611,9 @@ body.clean-screen .radar-stage > :not(canvas):not(#aircraftPanel):not(#toastCont
 
 /* Panel kaydırmasız: en az genişleme, dar ekranda alanlar ve düğmeler daralır */
 @media (min-width: 1101px) {
-  #aircraftPanel { width: 824px; height: auto; min-height: 89px; overflow: hidden; }
+  #aircraftPanel { width: 874px; height: auto; min-height: 89px; overflow: hidden; }
   #aircraftPanel .ac-left { flex: 0 0 158px; width: 158px; }
-  #aircraftPanel .ac-fields-grid { flex: 0 1 314px; width: 314px; min-width: 0; }
+  #aircraftPanel .ac-fields-grid { flex: 0 1 364px; width: 364px; min-width: 0; }
   #aircraftPanel .ac-ctrl-block { flex: 0 1 318px; width: 318px; min-width: 0; }
 }
 
@@ -1632,12 +1632,12 @@ body.clean-screen .radar-stage { height: 100vh; height: 100dvh; flex: 1 1 auto; 
 
 /* Üst çubuk kısayolları: keskin ve kompakt (alttaki uçak komut paneli hariç) */
 .radar-topbar :is(button, a) {
-  border-radius: 3px !important;
+  border-radius: 2px !important;
   border-width: 1px;
   border-style: solid;
-  height: 24px; min-height: 0; box-sizing: border-box;
+  height: 22px; min-height: 0; box-sizing: border-box;
   padding-top: 0 !important; padding-bottom: 0 !important;
-  padding-left: 8px; padding-right: 8px;
+  padding-left: 6px; padding-right: 6px;
   line-height: 1;
 }
 .radar-topbar :is(button, a):not(.active):not(#linkOpenTower) { border-color: #56616d; }
