@@ -1633,8 +1633,13 @@
 
     document.querySelectorAll('.cmd-btn[data-cmd]').forEach((btn) => {
       btn.classList.toggle('active-cmd', draftRoute.length === 0 && btn.dataset.cmd === ac.activeCommand);
-      // Verilen son komut, yenisi gelene kadar kırmızı yanıp söner
-      const on = ac.paused ? 'HOLD' : (lastCmd.get(ac.id) || ac.activeCommand);
+      // Verilen komut yalnızca uygulanırken yanıp söner (reddedilen veya biten komut yanmaz)
+      const last = lastCmd.get(ac.id), act = ac.activeCommand;
+      const routeLeft = !!(ac.activeRoute && ac.routeIndex < ac.activeRoute.length);
+      let on = null;
+      if (ac.paused) on = 'HOLD';
+      else if (last === act) on = act === 'FLY' && !routeLeft ? null : last;
+      else if (act === 'FLY' && routeLeft && ['GOAROUND', 'TOUCHGO', 'OTG'].includes(last)) on = last;
       btn.classList.toggle('cmd-on', btn.dataset.cmd === on);
     });
 
