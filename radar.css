@@ -1653,3 +1653,11 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
   padding-top: 3px !important; padding-bottom: 3px !important; min-height: 0;
 }
 #aircraftPanel :is(.ac-type-pill, .heli-controls-box, .strip-cat-assign-box) { border-radius: 2px !important; }
+
+/* Alan başlıkları hiçbir yazı boyutunda kesilmez: sütun, başlık kadar genişler */
+@media (min-width: 1101px) {
+  #aircraftPanel { width: max-content; max-width: calc(100vw - 12px); }
+  #aircraftPanel .ac-fields-grid { flex: 0 0 auto; width: auto; grid-template-columns: repeat(5, minmax(70px, max-content)); }
+  #aircraftPanel .ac-fields-grid .field-item label { overflow: visible; text-overflow: clip; white-space: nowrap; }
+  #aircraftPanel .ac-fields-grid .field-item :is(input, select) { width: 0; min-width: 100%; }
+}
