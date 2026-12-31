@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <script src="pwa.js?v=20261231" defer></script>
-  <link rel="stylesheet" href="radar.css?v=20261456" />
+  <link rel="stylesheet" href="radar.css?v=20261457" />
 <style>
 #btnToggleReplay { display: none !important; }
 .btn-ico { display: block; width: 18px; height: 18px; }
@@ -232,12 +232,12 @@
               <button type="button" class="cmd-btn cmd-fasttaxi" data-cmd="FASTTAXI" title="HIZLI TAKSİ — önce haritadan varış noktasına tıklayın, sonra buna basın: en kısa yoldan taksi" aria-label="Hızlı taksi">HIZLI</button>
             </div>
             <button type="button" class="cmd-btn cmd-tp" data-cmd="TELEPORT" title="Kısayol: G — Hedef noktaya ışınla (Bekleme noktalarında piste giriş yönünde)">IŞINLA<span class="cmd-key" aria-hidden="true">G</span></button>
-            <button type="button" class="cmd-btn cmd-orbit-r" data-cmd="ORBIT_R" title="Sağa (Saat yönünde) 360° Orbit">SAĞA ORBİT</button>
-            <button type="button" class="cmd-btn cmd-pushback" data-cmd="PUSHBACK" title="Önüne Pushback Tug takarak seçili PB noktalarına gerçekçi geri itme yap">PUSHBACK</button>
+            <button type="button" class="cmd-btn cmd-orbit-r" data-cmd="ORBIT_R" title="Sağa (Saat yönünde) 360° Orbit" aria-label="Sağa orbit"><svg class="orb-ico" viewBox="0 0 24 24" aria-hidden="true"><g><path class="orb-line" d="M2 7H11a6 6 0 0 1 6 6v2"/><path d="M11.5 14h11L17 22z"/></g></svg></button>
+            <button type="button" class="cmd-btn cmd-pushback" data-cmd="PUSHBACK" title="Önüne Pushback Tug takarak seçili PB noktalarına gerçekçi geri itme yap">PSH</button>
             <button type="button" class="cmd-btn cmd-fly" data-cmd="FLY" title="Kısayol: F">FLY<span class="cmd-key" aria-hidden="true">F</span></button>
             <button type="button" class="cmd-btn cmd-hold" data-cmd="HOLD" title="Kısayol: H">HOLD<span class="cmd-key" aria-hidden="true">H</span></button>
-            <button type="button" class="cmd-btn cmd-orbit-l" data-cmd="ORBIT_L" title="Sola (Saat yönü tersine) 360° Orbit">SOLA ORBİT</button>
-            <button type="button" class="cmd-btn cmd-lineup" data-cmd="LINEUP" title="Seçili kalkış pistine gir ve pist merkez hattına hizalan">LINE UP</button>
+            <button type="button" class="cmd-btn cmd-orbit-l" data-cmd="ORBIT_L" title="Sola (Saat yönü tersine) 360° Orbit" aria-label="Sola orbit"><svg class="orb-ico" viewBox="0 0 24 24" aria-hidden="true"><g transform="matrix(1 0 0 -1 0 24)"><path class="orb-line" d="M2 7H11a6 6 0 0 1 6 6v2"/><path d="M11.5 14h11L17 22z"/></g></svg></button>
+            <button type="button" class="cmd-btn cmd-lineup" data-cmd="LINEUP" title="Seçili kalkış pistine gir ve pist merkez hattına hizalan">LUP</button>
           </div>
           <div class="fx-col">
             <button type="button" class="fx-btn" id="btnToggleFire" title="Yangın: Kapalı">🔥</button>
@@ -592,6 +592,6 @@
 
   <script src="engine.js?v=20261453"></script>
   <script src="taxi-route.js?v=20261462"></script>
-  <script src="radar.js?v=20261487"></script>
+  <script src="radar.js?v=20261488"></script>
 </body>
 </html>

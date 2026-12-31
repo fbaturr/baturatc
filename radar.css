@@ -1667,3 +1667,17 @@ body :is(button, a, select, textarea, input:not([type=range], [type=checkbox], [
 #aircraftPanel .cmd-main-grid .cmd-tp .cmd-key { color: #04292e; }
 #aircraftPanel .cmd-main-grid .cmd-lineup { background: #3a3f45 !important; border-color: #565d65 !important; color: #e5e7eb !important; box-shadow: none; }
 #aircraftPanel .cmd-main-grid .cmd-tag { border-color: #6f86d6 !important; }
+
+/* Orbit, PSH ve LUP kare düğmeler */
+#aircraftPanel .cmd-main-grid.in-air { grid-template-columns: 19px repeat(3, minmax(58px, 1fr)) 25px; }
+#aircraftPanel .cmd-main-grid:not(.in-air) { grid-template-columns: repeat(2, minmax(62px, 1fr)) 25px; }
+#aircraftPanel .cmd-main-grid :is(.cmd-orbit-r, .cmd-orbit-l, .cmd-pushback, .cmd-lineup) {
+  width: 25px; height: 25px; min-width: 0; padding: 0; align-self: center; justify-self: center;
+}
+#aircraftPanel .cmd-main-grid .cmd-pushback { background: #7b4a22 !important; border-color: #a9744a !important; color: #fff !important; }
+#aircraftPanel .cmd-main-grid .cmd-lineup { flex-direction: column; justify-content: center; align-items: center; gap: 2px; line-height: 1; }
+#aircraftPanel .cmd-main-grid:not(.in-air) .cmd-lineup { display: flex; }
+.orb-ico { width: 19px; height: 19px; fill: currentColor; display: block; margin: auto; }
+.orb-ico .orb-line { fill: none; stroke: currentColor; stroke-width: 4.5; }
+.lu-arrow { width: 17px; height: 7px; fill: currentColor; }
+.lu-is-rev .lu-arrow { fill: #ff3b30; }

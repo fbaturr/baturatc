@@ -1579,27 +1579,22 @@
       btnLineupCmd.classList.toggle('lineup-ready', canUseLineup && !!ac.lineupReady && !ac.linedUpRunway);
       btnLineupCmd.classList.toggle('lined-up', canUseLineup && !!ac.linedUpRunway);
       const luRev = canUseLineup && !!ac.lineupReverse;
-      let luText;
+      const luRwy = ac.linedUpRunway || depRwy;
       if (ac.linedUpRunway) {
-        luText = `✓ ${ac.linedUpRunway} HİZALI`;
         btnLineupCmd.title = `${ac.linedUpRunway} pistinde kalkışa hazır! FLY butonuna basarak kalkış verebilirsiniz.`;
       } else if (canUseLineup && ac.lineupReady) {
-        luText = `LINE UP ${depRwy}`;
         btnLineupCmd.title = `Hazır: Tek tıkla ${depRwy} pistine gir ve hizalan!`;
       } else {
-        luText = `LINE UP (${depRwy})`;
         btnLineupCmd.title = `${depRwy} pist başı bekleme noktasına gelince tek tıkla hizalanır.`;
       }
-      const luKey = (luRev ? 'R|' : 'N|') + luText;
+      if (luRev) btnLineupCmd.title += ' (TERS PİST KALKIŞI)';
+      // Ok, hizalanılacak yönü gösterir (03 → sağa, 21 → sola); ters pistte kırmızı
+      const luKey = (luRev ? 'R|' : 'N|') + luRwy;
       if (btnLineupCmd.dataset.luKey !== luKey) {
         btnLineupCmd.dataset.luKey = luKey;
-        btnLineupCmd.classList.toggle('lineup-reverse', luRev);
-        if (luRev) {
-          btnLineupCmd.innerHTML = '<span class="lu-main"></span><svg class="lu-rev" viewBox="0 0 200 22" role="img" aria-label="TERS PİST KALKIŞI"><text x="100" y="17" text-anchor="middle" textLength="194" lengthAdjust="spacingAndGlyphs">TERS PİST KALKIŞI</text></svg>';
-          btnLineupCmd.querySelector('.lu-main').textContent = luText;
-        } else {
-          btnLineupCmd.textContent = luText;
-        }
+        btnLineupCmd.classList.toggle('lu-is-rev', luRev);
+        const flip = String(luRwy).startsWith('21') ? ' transform="matrix(-1 0 0 1 24 0)"' : '';
+        btnLineupCmd.innerHTML = `<span>LUP</span><svg class="lu-arrow" viewBox="0 0 24 10" aria-hidden="true"><path${flip} d="M3 3.5h11V0l8 5-8 5V6.5H3z"/></svg>`;
       }
     }
 
